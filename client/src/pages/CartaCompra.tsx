@@ -7,6 +7,7 @@ import type { CartItem, Delivery } from './Home';
 import { getB3MobileApiBase } from '@/lib/storefront/api-base';
 import {
   canCheckout, cancelGuestOrder, checkFirstDecision, checkPaymentDecision, clearForNextOrder,
+  clearClosedOrder, resumeGuestCreation, readGuestOrders,
   newGuestOrder, normalizedPhone, orderCode, paymentForm, readActiveOrder, sendPaymentForm,
   uploadReceipt, validateGuestPerson, webOrderEnabled,
   type B3GuestOrder, type GuestDestination, type GuestPerson,
@@ -103,8 +104,24 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(blocked){setInfo('Tu solicitud está en curso. Puedes continuar esperando o cancelarla de forma confirmada.');return;}
     if(index===0)onClose();else setStep(steps[index-1]);
   };
+  const recover=async()=>{
+    if(!order||order.stage!=='CREATING'||busy.current)return;
+    busy.current=true;setWorking(true);setWarning('');setInfo('Recuperando la solicitud con su misma clave segura…');
+    try{
+      const result=await resumeGuestCreation(order);
+      setOrder({...result});setInfo('Solicitud recuperada. Esperando aceptación de la sede.');
+    }catch(err){
+      setOrder(readActiveOrder());
+      setWarning(err instanceof Error?err.message:'No se pudo recuperar la solicitud.');
+      setInfo('');
+    }finally{busy.current=false;setWorking(false);}
+  };
   const cancel=async()=>{
     if(!order||busy.current)return;
+    if(order.stage==='CREATING'){
+      setWarning('Recupera primero la solicitud inicial; no podemos asegurar si el servidor la creó.');
+      return;
+    }
     if(!window.confirm('¿Deseas cancelar esta solicitud de Pollos B3?'))return;
     busy.current=true;setWorking(true);setWarning('');
     try{
@@ -183,6 +200,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             <div className="b3-ci-buyflow-quantity"><button type="button" aria-label={'Quitar '+item.name} onClick={()=>setQty(item.key,item.qty-1)}><Minus size={15}/></button><b>{item.qty}</b><button type="button" aria-label={'Sumar '+item.name} onClick={()=>setQty(item.key,item.qty+1)}><Plus size={15}/></button></div>
           </article>;
         })}
+        {enabled&&readGuestOrders().length>0&&<div className="b3-ci-buyflow-summary">
+          <h2>Pedidos confirmados en esta pestaña</h2>
+          {readGuestOrders().map(previous=><div key={previous.interactionId}>
+            <span>{previous.code} · {previous.storeName} · {previous.mode==='pickup'?'Recojo':'Delivery'}</span>
+            <b>{soles(previous.total)}</b>
+          </div>)}
+          <small>Últimas confirmaciones guardadas en esta pestaña. El estado de preparación debe consultarse con la sede; no es seguimiento en tiempo real.</small>
+        </div>}
         {!cart.length&&<div className="b3-ci-buyflow-empty"><ShoppingBag size={42}/><p>Descubre tu próximo antojo.</p><button onClick={onClose}>Volver a la carta <ArrowRight size={16}/></button></div>}
         {!!cart.length&&<button className="b3-ci-buyflow-clear" onClick={()=>cart.forEach(item=>setQty(item.key,0))}>Vaciar pedido</button>}
         {enabled&&!published&&!!cart.length&&<p className="b3-ci-buyflow-note" role="alert">Este carrito contiene productos o precios de demostración. Solo pueden enviarse artículos vigentes del Integrador.</p>}
@@ -280,8 +305,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <div className="b3-ci-buyflow-warning"><ShieldCheck size={21}/><div><b>La sede valida cada pago</b><p>Adjuntar el comprobante no equivale a aprobarlo. Espera la segunda aceptación antes de considerar confirmado el pedido.</p></div></div>
             </>}
             {order.stage==='CONFIRMED'&&<div className="b3-ci-buyflow-success"><CheckCircle2 size={25}/><span>Compra registrada localmente tras la respuesta verificada del asesor. Consulta el código para seguimiento.</span></div>}
-            {!['CONFIRMED','REJECTED','CANCELLED'].includes(order.stage)&&<button className="b3-ci-cancel-order" type="button" disabled={working} onClick={()=>void cancel()}>Cancelar solicitud</button>}
-            {['REJECTED','CANCELLED'].includes(order.stage)&&<button className="b3-ci-cancel-order" type="button" onClick={()=>{setOrder(null);setStep('cart');setWarning('');}}>Volver a intentar con mi carrito</button>}
+            {order.stage==='CREATING'&&<button className="b3-ci-cancel-order" type="button" disabled={working} onClick={()=>void recover()}>Retomar creación segura del pedido</button>}
+          {order.stage==='RECEIPT_UNCERTAIN'&&<p className="b3-ci-buyflow-warning" role="alert">El envío del comprobante tuvo un resultado incierto. No debe subirse nuevamente sin verificar si el Integrador lo recibió.</p>}
+          {!['CONFIRMED','REJECTED','CANCELLED','CREATING'].includes(order.stage)&&<button className="b3-ci-cancel-order" type="button" disabled={working} onClick={()=>void cancel()}>Cancelar solicitud</button>}
+            {['REJECTED','CANCELLED'].includes(order.stage)&&<button className="b3-ci-cancel-order" type="button" onClick={()=>{clearClosedOrder(order);setOrder(null);setStep('cart');setWarning('');}}>Volver a intentar con mi carrito</button>}
           </>}
       </>}
       </motion.div></AnimatePresence>

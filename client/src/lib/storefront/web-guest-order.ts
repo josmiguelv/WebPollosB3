@@ -19,7 +19,7 @@ export type GuestMode='delivery'|'pickup';
 export type GuestPerson={firstName:string;lastName:string;phone:string;email:string;note:string};
 export type GuestDestination={mode:GuestMode;storeId:string;address:string;district:string;reference:string;coordinates?:{latitude:number;longitude:number}};
 export type WebQuote={revision:number;storeId:string;storeName:string;mode:GuestMode;deliveryFeePen:number;paymentMethods:string[];paymentOptions?:{method:string;imageUrl?:string|null}[];preparationMinutes?:number|null;distanceSource?:string|null;notice?:string};
-export type B3GuestStage='CREATING'|'FIRST_FORM_UNCERTAIN'|'FIRST_WAITING'|'PAYMENT_SELECTION'|'PAYMENT_FORM_UNCERTAIN'|'PAYMENT_WAITING'|'CONFIRMED'|'REJECTED'|'CANCELLED';
+export type B3GuestStage='CREATING'|'FIRST_FORM_UNCERTAIN'|'FIRST_WAITING'|'PAYMENT_SELECTION'|'RECEIPT_UNCERTAIN'|'PAYMENT_FORM_UNCERTAIN'|'PAYMENT_WAITING'|'CONFIRMED'|'REJECTED'|'CANCELLED';
 export type B3GuestOrder={
   requestId:string;firstMessageKey:string;paymentMessageKey:string;interactionId:string|null;stage:B3GuestStage;
   createdAt:number;firstAcknowledgedAt?:number;paymentAcknowledgedAt?:number;expiresAt?:string;
@@ -194,6 +194,43 @@ export async function quoteForGuest(data:B3Catalog,cart:CartItem[],dest:GuestDes
     preparationMinutes:typeof result.preparationMinutes==='number'?result.preparationMinutes:null,
     distanceSource:typeof result.distanceSource==='string'?result.distanceSource:null,notice:typeof result.notice==='string'?result.notice:undefined};
 }
+function createPayload(o:B3GuestOrder):Json {
+  const customer=o.person;
+  return {appId:POLLOS_B3_APP_ID,storeId:o.quote.storeId,catalogRevision:o.quote.revision,
+    customerExternalId:o.externalCustomerId,
+    items:o.cart.map(x=>({productId:x.id,quantity:x.qty})),
+    customer:{firstName:customer.firstName,lastName:customer.lastName,phone:customer.phone,
+      ...(customer.email?{email:customer.email}:{})}};
+}
+async function sendCreationOnce(o:B3GuestOrder):Promise<B3GuestOrder> {
+  if(o.stage!=='CREATING'||o.interactionId!==null)
+    throw Error('No se puede iniciar una segunda creación para esta solicitud.');
+  const r=expect(await api('POST','/interactions',{body:createPayload(o),key:o.requestId}),[200,201],
+    'No se pudo recuperar la solicitud inicial');
+  if(!isUuid(r.interactionId)||r.storeId!==o.quote.storeId||
+    !['PENDING','ACCEPTED'].includes(String(r.status)))
+    throw Error('No recibimos una interacción válida del Integrador.');
+  o.interactionId=r.interactionId;
+  o.stage='FIRST_FORM_UNCERTAIN';
+  saveActiveOrder(o);
+  return submitFirstForm(o);
+}
+/** Only a creation with an UNCERTAIN ACK is safe to replay using the EXACT
+ * same idempotency key and payload. Never replay a FORM without evidence.
+ */
+export async function resumeGuestCreation(o:B3GuestOrder):Promise<B3GuestOrder> {
+  ensureEnabled();
+  const current=readActiveOrder();
+  if(!current||current.requestId!==o.requestId||current.stage!=='CREATING'||current.interactionId)
+    throw Error('No hay una creación pendiente que pueda recuperarse.');
+  return sendCreationOnce(current);
+}
+export function clearClosedOrder(o:B3GuestOrder):void{
+  const current=readActiveOrder();
+  if(!current||current.requestId!==o.requestId||!['REJECTED','CANCELLED'].includes(current.stage))
+    throw Error('La solicitud todavía no está cerrada.');
+  saveActiveOrder(null);
+}
 export async function newGuestOrder(data:B3Catalog,cart:CartItem[],dest:GuestDestination,person:GuestPerson):Promise<B3GuestOrder>{
   ensureEnabled();
   const pending=readActiveOrder();
@@ -212,22 +249,9 @@ export async function newGuestOrder(data:B3Catalog,cart:CartItem[],dest:GuestDes
     form1Acknowledged:false,paymentFormAcknowledged:false,quote,cart:rows,person:customer,destination:dest,
     externalCustomerId:'web:'+secureId()};
   saveActiveOrder(o);
-  const body={appId:POLLOS_B3_APP_ID,storeId:quote.storeId,catalogRevision:quote.revision,
-    customerExternalId:o.externalCustomerId,items:rows.map(x=>({productId:x.id,quantity:x.qty})),
-    customer:{firstName:customer.firstName,lastName:customer.lastName,phone:customer.phone,
-      ...(customer.email?{email:customer.email}:{})}};
-  try{
-    const r=expect(await api('POST','/interactions',{body,key:o.requestId}),[200,201],'No se pudo crear la solicitud');
-    if(!isUuid(r.interactionId)||r.storeId!==quote.storeId||!['PENDING','ACCEPTED'].includes(String(r.status)))
-      throw Error('No recibimos una interacción válida del Integrador.');
-    o.interactionId=r.interactionId as string;
-    o.stage='FIRST_FORM_UNCERTAIN';saveActiveOrder(o);
-  }catch(error){
-    // Stable idempotency key and body are persisted. Never invent a new order
-    // on a timeout; the customer must resume/verify this attempt.
-    saveActiveOrder(o);throw error;
-  }
-  return submitFirstForm(o);
+  // The request is already persisted. A network timeout can recover only with
+  // its same UUID and immutable payload, never by creating a new order.
+  return sendCreationOnce(o);
 }
 export async function submitFirstForm(o:B3GuestOrder):Promise<B3GuestOrder>{
   if(!o.interactionId)throw Error('La creación de la solicitud aún no fue confirmada.');
@@ -296,12 +320,19 @@ export async function uploadReceipt(o:B3GuestOrder,file:File):Promise<string>{
   if(!o.interactionId)throw Error('Falta el identificador del pedido.');
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>4*1024*1024)
     throw Error('Selecciona un JPG, PNG o WebP válido de hasta 4 MB.');
+  if(o.receiptUrl&&signedReceiptImage(o.receiptUrl))return o.receiptUrl;
+  if(o.stage!=='PAYMENT_SELECTION')throw Error('No se puede subir un comprobante en este estado.');
+  // Upload is NOT idempotent on the current backend. Mark uncertainty before
+  // network I/O; never upload the same receipt blindly after a timeout.
+  o.stage='RECEIPT_UNCERTAIN';saveActiveOrder(o);
   const r=expect(await api('POST','/interactions/'+o.interactionId+'/payment-receipt/upload?'+binding(o),{
     bytes:file,access:o.requestId,
   }),[201],'No se pudo subir el comprobante');
   if(typeof r.imageUrl!=='string'||!signedReceiptImage(r.imageUrl))
     throw Error('El servidor no confirmó una URL firmada de comprobante.');
-  o.receiptUrl=r.imageUrl;saveActiveOrder(o);return r.imageUrl;
+  o.receiptUrl=r.imageUrl;
+  o.stage='PAYMENT_SELECTION';saveActiveOrder(o);
+  return r.imageUrl;
 }
 export function paymentForm(o:B3GuestOrder,method:string,cashAmount:number):Json{
   if(!o.interactionId)throw Error('Falta número de pedido.');
@@ -369,7 +400,8 @@ export async function checkPaymentDecision(o:B3GuestOrder):Promise<B3GuestOrder>
   return o;
 }
 export async function cancelGuestOrder(o:B3GuestOrder):Promise<B3GuestOrder>{
-  if(!o.interactionId){o.stage='CANCELLED';saveActiveOrder(null);return o;}
+  if(!o.interactionId)
+    throw Error('Aún no sabemos si el Integrador creó esta solicitud. Recupérala con la misma clave antes de cancelarla.');
   if(['CONFIRMED','REJECTED','CANCELLED'].includes(o.stage))return o;
   const r=expect(await api('POST','/interactions/'+o.interactionId+'/cancel',{
     body:{appId:POLLOS_B3_APP_ID,storeId:o.quote.storeId,reason:'CANCEL'},access:o.requestId,
