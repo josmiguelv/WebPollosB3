@@ -137,7 +137,7 @@ export function prepareImmediateWebOrder(input:{
  const checked=checkQuote(input.data,input.cart,input.quote,input.mode);
  const customer=customerOf(input.name,input.phone,input.email,false);
  const address=(input.address||'').trim(),district=(input.district||'').trim(),reference=(input.reference||'').trim();
- const note=(input.note||'').trim();
+ const note=(input.note||'').replace(/\s+/g,' ').trim();
  if(note.length>450||/[\x00-\x1f]/.test(note))throw Error('Las observaciones superan el límite permitido.');
  if(input.mode==='delivery'&&(address.length<6||district.length<2||address.length>180||
   district.length>80||reference.length>180))throw Error('Confirma tu dirección, distrito y referencia.');
@@ -296,7 +296,8 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
  ensureEnabled();
  if(s.kind!=='immediate'||s.stage!=='PAYMENT_PENDING'||!s.interactionId)
   throw Error('El pedido todavía no está autorizado para enviar pago.');
- if(!METHODS.has(input.method))throw Error('Medio de pago no válido.');
+ if(!METHODS.has(input.method)||!s.paymentMethods.includes(input.method))
+  throw Error('El método no está publicado para esta sede y modalidad.');
  if(input.method==='card')throw Error('No se ha confirmado una pasarela web para tarjeta.');
  const total=Math.round((s.subtotal+s.deliveryFeePen)*100)/100;
  const isCash=input.method==='cash';
