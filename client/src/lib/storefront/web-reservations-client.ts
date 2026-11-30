@@ -12,7 +12,7 @@ export type ReservationQuote = {
  preparationMinutes:number;provisional:true;
 };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function root(){return import.meta.env.DEV?'/b3-mobile-api':getB3MobileApiBase();}
+function root(){return import.meta.env.DEV||import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY==='true'?'/b3-mobile-api':getB3MobileApiBase();}
 function enabled(){if(import.meta.env.VITE_B3_WEB_ORDER_ENABLED!=='true')throw Error('Los pedidos web no están habilitados.');}
 async function api(path:string,method:'GET'|'POST',body?:unknown,access?:string,key?:string){
  const headers:Record<string,string>={Accept:'application/json'};
