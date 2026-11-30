@@ -28,6 +28,7 @@ export type B3WebSession = {
 };
 const SESSION_KEY='b3-web-commerce-session-v1';
 const CUSTOMER_KEY='b3-web-anon-identifier-v1';
+const HISTORY_KEY='b3-web-completed-orders-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const METHODS=new Set(['yape','plin','cash','card']);
 function uid(){if(!crypto?.randomUUID)throw Error('La compra necesita HTTPS para crear identificadores seguros.');return crypto.randomUUID();}
@@ -48,7 +49,21 @@ export function readWebSession():B3WebSession|null{
  }catch{return null;}
 }
 export function saveWebSession(value:B3WebSession):B3WebSession{
- sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));return value;
+ sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));
+ if(['CONFIRMED','REJECTED','EXPIRED','CANCELLED'].includes(value.stage)){
+  const history=readWebOrderHistory().filter(x=>x.createKey!==value.createKey);
+  // Session-only archive: keep scoped access keys private to this browser tab.
+  sessionStorage.setItem(HISTORY_KEY,JSON.stringify([value,...history].slice(0,15)));
+ }
+ return value;
+}
+export function readWebOrderHistory():B3WebSession[]{
+ try{
+  const rows:unknown=JSON.parse(sessionStorage.getItem(HISTORY_KEY)||'[]');
+  return Array.isArray(rows)?rows.filter((x):x is B3WebSession=>
+   !!x&&typeof x==='object'&&typeof x.accessKey==='string'&&UUID.test(x.accessKey)&&
+   x.appId===POLLOS_B3_APP_ID).slice(0,15):[];
+ }catch{return [];}
 }
 export function clearFinishedWebSession(){
  const s=readWebSession();
