@@ -10,6 +10,7 @@ export type B3MobileUpdate = {
   orderAcceptance?: {enabled:boolean;minutes:number|null};
   paymentTimeEnabled?:boolean;
   paymentWaitMinutes?:number|null;
+  paymentImages?: Record<string,string>;
   stores: B3Store[];
   products: B3Product[];
   categories: B3Category[];
@@ -115,6 +116,17 @@ export function normalizeMobileConfig(
             .filter(([,v]) => Array.isArray(v))
             .map(([k,v]) => [k,(v as unknown[]).filter(x => typeof x==='string') as string[]])) }
         : {}),
+      ...(object(raw.paymentOptions)?{paymentOptions:Object.fromEntries(
+        Object.entries(object(raw.paymentOptions)!).map(([mode,options])=>[
+          mode,Array.isArray(options)?options.flatMap(option=>{
+            const item=object(option);
+            const method=cleanText(item?.method);
+            if(!['yape','plin','cash','card'].includes(method))return [];
+            const url=imageUrl(item?.imageUrl,sourceUrl,imageProxy);
+            return [{method,...(url?{imageUrl:url}:{})}];
+          }):[],
+        ])
+      )}:{}),
       ...(pricing ? { deliveryPricingMode: pricing } : {}),
       ...(deliveryRate === undefined ? {} : { deliveryRatePerKmPen: deliveryRate }),
       ...(raw.deliveryFeePen === null || raw.delivery_fee_pen === null
@@ -149,6 +161,11 @@ export function normalizeMobileConfig(
   return {
     revision: typeof data.revision === 'number' && Number.isFinite(data.revision) ? data.revision : undefined,
     stores, categories, products,
+    paymentImages: Object.fromEntries(Object.entries(object(data.paymentImages)||{})
+      .flatMap(([method,url])=>{
+        const verified=imageUrl(url,sourceUrl,imageProxy);
+        return verified&&['yape','plin','cash','card'].includes(method)?[[method,verified]]:[];
+      })),
     orderAcceptance: {enabled: object(data.orderAcceptance)?.enabled !== false, minutes: Number.isSafeInteger(object(data.orderAcceptance)?.minutes) && Number(object(data.orderAcceptance)?.minutes)>0 ? Number(object(data.orderAcceptance)?.minutes):null},
     paymentTimeEnabled: data.paymentTimeEnabled === true,
     paymentWaitMinutes: Number.isSafeInteger(data.paymentWaitMinutes) && Number(data.paymentWaitMinutes)>0 ? Number(data.paymentWaitMinutes) : null,
@@ -178,5 +195,5 @@ export function applyMobileConfig(base: B3Catalog, update: B3MobileUpdate): B3Ca
     { ...base, products: demoProducts, categories: demoCategories },
     update.products, update.categories,
   );
-  return { ...current, stores: update.stores, revision: update.revision, orderAcceptance: update.orderAcceptance, paymentTimeEnabled: update.paymentTimeEnabled, paymentWaitMinutes: update.paymentWaitMinutes };
+  return { ...current, stores: update.stores, revision: update.revision, orderAcceptance: update.orderAcceptance, paymentTimeEnabled: update.paymentTimeEnabled, paymentWaitMinutes: update.paymentWaitMinutes, paymentImages: update.paymentImages };
 }
