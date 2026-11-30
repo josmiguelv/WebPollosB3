@@ -61,7 +61,7 @@ assert.ok(source.includes("sessionStorage.setItem(ACTIVE_KEY"),'Idempotencia dur
 assert.ok(source.includes("sessionStorage.setItem(HISTORY_KEY"),'Pedidos confirmados independientes');
 assert.ok(source.includes("messagesAvailable!==true"),'Un historial no verificado no autoriza compras');
 assert.ok(source.includes("key:o.firstMessageKey")&&source.includes("key:o.paymentMessageKey"),'Claves separadas por FORM');
-assert.ok(source.includes("r.delivered!==true")&&source.includes("!UUID.test(r.messageId)"),'ACK verificado');
+assert.ok(source.includes("r.delivered!==true")&&source.includes("!isUuid(r.messageId)"),'ACK verificado');
 assert.ok(source.includes("paymentBaselineIds"),'Segunda aceptación independiente');
 assert.ok(source.includes("ensureEnabled()"),'Mutaciones protegidas');
 assert.ok(ui.includes("type Step = 'cart' | 'delivery' | 'contact' | 'payment'"),'Misma estructura de cuatro pasos');
