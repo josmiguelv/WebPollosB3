@@ -50,7 +50,9 @@ assert.equal(publicChange.products[0].imageUrl, 'https://integrador.integra-b2g.
 
 const base = {
   products: Array.from({length: 14}, (_, i) => ({
-    id: 'demo-' + i, name: 'Ejemplo ' + i, kind: 'pollo', categoryId: 'pollo',
+    id: 'demo-' + i, name: 'Ejemplo ' + i,
+    kind: i < 6 ? 'pollo' : i < 11 ? 'combo' : 'bebida',
+    categoryId: i < 6 ? 'pollo' : i < 11 ? 'combo' : 'bebida',
     description: '', available: true, variants: [{id:'v',label:'V',price:20}],
   })),
   categories: [{id:'pollo',name:'Menú'},{id:'combo',name:'Combos'},{id:'bebida',name:'Bebidas'}],
