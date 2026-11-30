@@ -8,7 +8,7 @@ const file='client/src/lib/storefront/web-guest-order.ts';
 const raw=fs.readFileSync(file,'utf8');
 const compiled=ts.transpileModule(raw,{fileName:file,
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
-const source=compiled.outputText.replaceAll('import.meta','({env:{DEV:true,VITE_B3_WEB_ORDER_ENABLED:true}})');
+const source=compiled.outputText.replaceAll('import.meta','({env:{DEV:true,VITE_B3_WEB_ORDER_ENABLED:"true"}})');
 const original={fetch:globalThis.fetch,sessionStorage:globalThis.sessionStorage,window:globalThis.window,
   crypto:globalThis.crypto};
 const storage=new Map();
