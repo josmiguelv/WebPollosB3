@@ -1,0 +1,352 @@
+import type { B3Catalog } from './catalog';
+import type { CartItem } from '@/pages/Home';
+import type { CheckoutQuote } from './web-checkout-validation';
+import { validatePublishedCart, splitCustomerName, buildOrderApprovalForm } from './web-order-flow';
+import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
+import { getB3MobileApiBase } from './api-base';
+
+export type B3Mode = 'delivery'|'pickup';
+export type B3Method = 'yape'|'plin'|'cash'|'card';
+export type B3Stage = 'PREPARED'|'CREATING'|'FORM_UNCERTAIN'|'WAITING_APPROVAL'|'APPROVED'|
+ 'PAYMENT_PENDING'|'PAYMENT_UNCERTAIN'|'AWAITING_VERIFICATION'|'CONFIRMED'|'REJECTED'|'EXPIRED'|'CANCELLED';
+export type B3AgentMessage = {id:string;text:string;createdAt:string;type?:string;imageUrl?:string};
+export type B3WebSession = {
+ kind:'immediate'|'reservation';stage:B3Stage;appId:string;storeId:string;
+ interactionId?:string;reservationId?:string;
+ accessKey:string;createKey:string;formKey:string;paymentFormKey?:string;
+ createdAt:number;acceptedAt?:number;paymentExpiresAt?:string|null;
+ firstFormSent?:boolean;paymentFormSent?:boolean;paymentMethod?:B3Method;
+ approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
+ customerExternalId:string;revision:number;
+ items:Array<{productId:string;quantity:number;name:string;line:number}>;
+ subtotal:number;deliveryFeePen:number;mode:B3Mode;
+ address?:string;district?:string;reference?:string;date?:string;time?:string;
+ customer:{firstName:string;lastName:string;phone:string;email?:string};
+ messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string}>;
+ form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
+ fingerprint:string;
+};
+const SESSION_KEY='b3-web-commerce-session-v1';
+const CUSTOMER_KEY='b3-web-anon-identifier-v1';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const METHODS=new Set(['yape','plin','cash','card']);
+function uid(){if(!crypto?.randomUUID)throw Error('La compra necesita HTTPS para crear identificadores seguros.');return crypto.randomUUID();}
+function apiRoot(){return import.meta.env.DEV?'/b3-mobile-api':getB3MobileApiBase();}
+function ensureEnabled(){if(import.meta.env.VITE_B3_WEB_ORDER_ENABLED!=='true')throw Error('El envío de pedidos web está deshabilitado.');}
+function anonymousId(){
+ let id=sessionStorage.getItem(CUSTOMER_KEY);
+ if(!id||!/^web_[a-f0-9-]{36}$/.test(id)){id='web_'+uid();sessionStorage.setItem(CUSTOMER_KEY,id);}
+ return id;
+}
+export function readWebSession():B3WebSession|null{
+ try{
+  const saved:unknown=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))return null;
+  const x=saved as B3WebSession;
+  return UUID.test(x.accessKey)&&UUID.test(x.createKey)&&UUID.test(x.storeId)&&
+   x.appId===POLLOS_B3_APP_ID&&['immediate','reservation'].includes(x.kind)?x:null;
+ }catch{return null;}
+}
+export function saveWebSession(value:B3WebSession):B3WebSession{
+ sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));return value;
+}
+export function clearFinishedWebSession(){
+ const s=readWebSession();
+ if(s&&['CONFIRMED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage))
+  sessionStorage.removeItem(SESSION_KEY);
+}
+export function hasActiveWebSession(){
+ const s=readWebSession();
+ return !!s&&!['CONFIRMED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage);
+}
+async function request(path:string,opts:{
+ method?:'GET'|'POST';body?:unknown;accessKey?:string;idempotencyKey?:string;
+ signal?:AbortSignal;raw?:Blob;contentType?:string;
+}={}):Promise<Record<string,unknown>>{
+ const headers:Record<string,string>={Accept:'application/json'};
+ if(opts.accessKey)headers['X-Order-Access-Key']=opts.accessKey;
+ if(opts.idempotencyKey)headers['Idempotency-Key']=opts.idempotencyKey;
+ if(opts.body!==undefined)headers['Content-Type']='application/json';
+ if(opts.raw)headers['Content-Type']=opts.contentType||opts.raw.type;
+ let result:Response;
+ try{
+  result=await fetch(apiRoot()+path,{method:opts.method||'GET',credentials:'omit',cache:'no-store',redirect:'error',
+   headers,body:opts.raw??(opts.body===undefined?undefined:JSON.stringify(opts.body)),signal:opts.signal});
+ }catch{throw Error('No se confirmó la comunicación con Pollos B3. Conservamos la solicitud para verificarla sin duplicarla.');}
+ const data:unknown=await result.json().catch(()=>null);
+ if(!result.ok){
+  const detail=data&&typeof data==='object'&&'error' in data&&typeof data.error==='string'?
+   data.error:'Operación no disponible';
+  throw Error(detail+' (HTTP '+result.status+').');
+ }
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Respuesta inválida del Integrador.');
+ return data as Record<string,unknown>;
+}
+function phoneOk(phone:string){return /^9\d{8}$/.test(phone)||/^\+[1-9]\d{6,14}$/.test(phone);}
+function customerOf(name:string,phone:string,email:string|undefined,reservation:boolean){
+ const {firstName,lastName}=splitCustomerName(name);
+ const mobile=phone.trim();
+ if(!phoneOk(mobile)||reservation&&!/^9\d{8}$/.test(mobile))
+  throw Error(reservation?'La reserva requiere un número peruano de 9 dígitos.':
+   'Ingresa un teléfono válido con prefijo internacional o un móvil peruano de 9 dígitos.');
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))throw Error('Verifica el correo electrónico.');
+ return {firstName,lastName,phone:mobile,...(email?.trim()?{email:email.trim()}: {})};
+}
+function fieldsForPickup(s:B3WebSession,storeName:string){
+ const items=s.items.map(i=>i.quantity+' × '+i.name+' — S/ '+(i.line/100).toFixed(2)).join(' · ');
+ if(items.length>500)throw Error('Reduce el número de productos para enviar el formulario de recojo.');
+ return {title:'VALIDACIÓN DE RECOJO',subtitle:'Confirmar disponibilidad para recojo en tienda',
+  fields:[
+   {variable:'Tienda de recojo',value:storeName},
+   {variable:'Modalidad',value:'Recojo ahora'},
+   {variable:'Productos',value:items},
+   {variable:'Subtotal',value:'S/ '+s.subtotal.toFixed(2)},
+  ]};
+}
+function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mode){
+ const checked=validatePublishedCart(data,cart);
+ if(quote.revision!==checked.revision||quote.mode!==mode)throw Error('La cotización ya no corresponde al carrito.');
+ const store=data.stores.find(x=>x.id===quote.storeId&&x.available!==false&&x.open!==false);
+ if(!store||mode==='pickup'&&store.pickupEnabled===false||mode==='delivery'&&store.deliveryEnabled===false)
+  throw Error('La sede elegida no está habilitada.');
+ if(!Number.isFinite(quote.deliveryFeePen)||quote.deliveryFeePen<0)throw Error('La tarifa no está validada.');
+ return checked;
+}
+export function prepareImmediateWebOrder(input:{
+ data:B3Catalog;cart:CartItem[];quote:CheckoutQuote;mode:B3Mode;
+ address?:string;district?:string;reference?:string;name:string;phone:string;email?:string;
+}):B3WebSession{
+ ensureEnabled();
+ if(hasActiveWebSession())throw Error('Existe una solicitud en curso. Primero consulta o cancela el pedido anterior.');
+ const checked=checkQuote(input.data,input.cart,input.quote,input.mode);
+ const customer=customerOf(input.name,input.phone,input.email,false);
+ const address=(input.address||'').trim(),district=(input.district||'').trim(),reference=(input.reference||'').trim();
+ if(input.mode==='delivery'&&(address.length<6||district.length<2||address.length>180||
+  district.length>80||reference.length>180))throw Error('Confirma tu dirección, distrito y referencia.');
+ const snapshot=JSON.stringify({revision:checked.revision,items:checked.items.map(x=>[x.productId,x.quantity]),
+  storeId:input.quote.storeId,mode:input.mode,address,district});
+ const prepared:B3WebSession={
+  kind:'immediate',stage:'PREPARED',appId:POLLOS_B3_APP_ID,storeId:input.quote.storeId,
+  accessKey:uid(),createKey:'',formKey:uid(),createdAt:Date.now(),
+  customerExternalId:anonymousId(),revision:checked.revision,items:checked.items,
+  subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
+  ...(input.mode==='delivery'?{address,district,reference}:{}),
+  customer, fingerprint:snapshot,
+ };
+ prepared.createKey=prepared.accessKey; // CREATE idempotency key is also the scoped read access key.
+ const store=input.data.stores.find(x=>x.id===input.quote.storeId)!;
+ prepared.form=input.mode==='delivery'?
+  buildOrderApprovalForm(checked.items,checked.subtotal,address,district,reference):
+  fieldsForPickup(prepared,store.name);
+ return saveWebSession(prepared);
+}
+async function postForm(s:B3WebSession,form:B3WebSession['form'],key:string,receipt=false){
+ if(!s.interactionId||!form)throw Error('Interacción pendiente de confirmación.');
+ const body=receipt?{appId:s.appId,storeId:s.storeId,form}:
+  {appId:s.appId,storeId:s.storeId,type:'FORM',form};
+ const data=await request('/interactions/'+s.interactionId+(receipt?'/payment-receipt':'/message'),{
+  method:'POST',body,accessKey:s.accessKey,idempotencyKey:key});
+ if(data.delivered!==true||data.type!=='FORM'||data.interactionId!==s.interactionId||
+  typeof data.messageId!=='string'||!UUID.test(data.messageId))
+  throw Error('El Integrador no confirmó el formulario de pedido.');
+ return String(data.messageId);
+}
+export async function submitImmediateWebOrder(s:B3WebSession):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||!s.form||!['PREPARED','CREATING','FORM_UNCERTAIN'].includes(s.stage))
+  throw Error('Esta solicitud no se puede enviar nuevamente.');
+ const body={
+  appId:s.appId,storeId:s.storeId,catalogRevision:s.revision,
+  customerExternalId:s.customerExternalId,
+  items:s.items.map(({productId,quantity})=>({productId,quantity})),
+  customer:{...s.customer,mode:s.mode,...(s.mode==='delivery'?{
+   address:s.address,district:s.district,reference:s.reference}: {})},
+ };
+ if(!s.interactionId){
+  s.stage='CREATING';saveWebSession(s);
+  const response=await request('/interactions',{method:'POST',body,idempotencyKey:s.createKey});
+  if(typeof response.interactionId!=='string'||!UUID.test(response.interactionId)||
+    response.storeId!==s.storeId||!['PENDING','ACCEPTED'].includes(String(response.status)))
+   throw Error('El Integrador no confirmó la interacción.');
+  s.interactionId=response.interactionId;saveWebSession(s);
+ }
+ if(!s.firstFormSent){
+  // If acknowledgement is lost, never send another FORM blindly.
+  try{await postForm(s,s.form,s.formKey);s.firstFormSent=true;}
+  catch(error){s.stage='FORM_UNCERTAIN';saveWebSession(s);throw error;}
+ }
+ s.stage='WAITING_APPROVAL';saveWebSession(s);
+ return s;
+}
+export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false):Promise<B3WebSession>{
+ if(!s.interactionId)throw Error('No se recibió la interacción del pedido.');
+ const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
+ const response=await request('/interactions/'+s.interactionId+'/status?'+params,{
+  accessKey:s.accessKey});
+ if(response.interactionId!==s.interactionId||response.storeId!==s.storeId)
+  throw Error('El seguimiento corresponde a otra solicitud.');
+ const status=String(response.status||'');
+ if(status==='EXPIRED'||status==='CANCELLED'||status==='REJECTED'){
+  s.stage=status==='CANCELLED'?'CANCELLED':status==='EXPIRED'?'EXPIRED':'REJECTED';
+  return saveWebSession(s);
+ }
+ if(!['PENDING','ACCEPTED'].includes(status))
+  throw Error('Estado de atención desconocido.');
+ const messages=Array.isArray(response.agentMessages)?
+  response.agentMessages.filter((row):row is B3AgentMessage=>
+   !!row&&typeof row==='object'&&typeof row.id==='string'&&UUID.test(row.id)&&
+   typeof row.text==='string'&&typeof row.createdAt==='string').slice(-100):[];
+ if(response.messagesAvailable===true)s.messages=messages;
+ const agentDecision=(items:B3AgentMessage[])=>{
+  for(const msg of items){
+   const value=msg.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim();
+   if(['aceptar','acepto','aceptado','aceptada'].includes(value))return {kind:'ACCEPTED',message:msg};
+   if(['rechazar','rechazado','rechazada'].includes(value))return {kind:'REJECTED',message:msg};
+  }
+  return null;
+ };
+ if(['PREPARED','CREATING','FORM_UNCERTAIN','WAITING_APPROVAL'].includes(s.stage)){
+  if(!s.firstFormSent){saveWebSession(s);return s;}
+  const decided=agentDecision(messages);
+  if(decided?.kind==='REJECTED')s.stage='REJECTED';
+  else if(decided?.kind==='ACCEPTED'){
+   s.stage='APPROVED';s.approvalMessageId=decided.message.id;
+   s.acceptedAt=Date.parse(decided.message.createdAt)||Date.now();
+  }else if(approvalBypass){s.stage='APPROVED';s.acceptedAt=Date.now();}
+  else if(['CLOSED','RESOLVED'].includes(String(response.operationalConversationStatus))&&response.messagesAvailable===true)
+   s.stage='REJECTED';
+ }else if(['PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(s.stage)&&s.paymentFormSent){
+  const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id));
+  const decided=agentDecision(newer);
+  if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
+  if(decided?.kind==='REJECTED')s.stage='REJECTED';
+ }
+ return saveWebSession(s);
+}
+export async function beginImmediatePayment(s:B3WebSession):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||s.stage!=='APPROVED'||!s.interactionId)
+  throw Error('La solicitud debe ser aceptada antes de continuar al pago.');
+ const response=await request('/interactions/'+s.interactionId+'/payment',{
+  method:'POST',body:{appId:s.appId,storeId:s.storeId},accessKey:s.accessKey});
+ const status=String(response.status);
+ if(!['PAYMENT_PENDING','PAYMENT_AUTO_APPROVED'].includes(status))
+  throw Error('El servidor no confirmó el inicio de la etapa de pago.');
+ s.stage='PAYMENT_PENDING';s.paymentExpiresAt=
+  typeof response.expiresAt==='string'?response.expiresAt:null;
+ return saveWebSession(s);
+}
+function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
+ const destination=s.mode==='delivery'?[s.address,s.district].filter(Boolean).join(', '):
+  'Recojo en tienda';
+ const rows=[
+  {variable:'Solicitud',value:s.interactionId||''},
+  {variable:'Pedido',value:s.items.map(i=>i.quantity+' × '+i.name).join(' · ')},
+  {variable:'Subtotal',value:'S/ '+s.subtotal.toFixed(2)},
+  {variable:'Delivery',value:'S/ '+s.deliveryFeePen.toFixed(2)},
+  {variable:'Dirección',value:destination},
+  {variable:'Total',value:'S/ '+total.toFixed(2)},
+ ];
+ if(rows.some(r=>!r.value||r.value.length>500))
+  throw Error('El detalle del pago es demasiado largo para el formulario.');
+ if(cashAmount!==undefined){
+  if(!Number.isFinite(cashAmount)||cashAmount<total)throw Error('El efectivo no cubre el monto total.');
+  rows.push({variable:'Paga con',value:'S/ '+cashAmount.toFixed(2)},
+   {variable:'Vuelto',value:'S/ '+(cashAmount-total).toFixed(2)});
+ }
+ return rows;
+}
+export async function uploadWebReceipt(s:B3WebSession,file:File):Promise<string>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||s.stage!=='PAYMENT_PENDING'||!s.interactionId)
+  throw Error('No hay una solicitud aprobada para adjuntar un comprobante.');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<=0||file.size>4*1024*1024)
+  throw Error('Adjunta una imagen JPG, PNG o WebP de hasta 4 MB.');
+ const query=new URLSearchParams({appId:s.appId,storeId:s.storeId});
+ const response=await request('/interactions/'+s.interactionId+'/payment-receipt/upload?'+query,{
+  method:'POST',raw:file,contentType:file.type,accessKey:s.accessKey});
+ if(typeof response.imageUrl!=='string'||!response.imageUrl.startsWith('https://'))
+  throw Error('El comprobante no obtuvo una URL verificada del Integrador.');
+ return response.imageUrl;
+}
+export async function sendImmediatePayment(s:B3WebSession,input:{
+ method:B3Method;imageUrl?:string;cashAmount?:number;
+}):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||s.stage!=='PAYMENT_PENDING'||!s.interactionId)
+  throw Error('El pedido todavía no está autorizado para enviar pago.');
+ if(!METHODS.has(input.method))throw Error('Medio de pago no válido.');
+ if(input.method==='card')throw Error('No se ha confirmado una pasarela web para tarjeta.');
+ const total=Math.round((s.subtotal+s.deliveryFeePen)*100)/100;
+ const isCash=input.method==='cash';
+ if(!isCash&&!input.imageUrl)throw Error('Falta adjuntar el comprobante autorizado.');
+ const form={
+  title:isCash?'PAGO AL RECIBIR':'PAGO REALIZADO - '+input.method.toUpperCase(),
+  subtitle:isCash?'Confirmar pedido con pago en efectivo':'Comprobante adjunto',
+  ...(!isCash?{imageUrl:input.imageUrl}: {}),
+  fields:paymentFields(s,total,isCash?input.cashAmount:undefined),
+ };
+ if(!s.paymentFormKey)s.paymentFormKey=uid();
+ s.paymentMethod=input.method;saveWebSession(s);
+ // Baseline before second FORM; the first commercial ACCEPTED must not confirm payment.
+ const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
+ const status=await request('/interactions/'+s.interactionId+'/status?'+params,{accessKey:s.accessKey});
+ s.paymentBaseline=Array.isArray(status.agentMessages)?
+  status.agentMessages.filter((m):m is B3AgentMessage=>!!m&&typeof m==='object'&&typeof m.id==='string')
+   .map(m=>m.id):[];
+ saveWebSession(s);
+ try{
+  s.paymentMessageId=await postForm(s,form,s.paymentFormKey,!isCash);
+  s.paymentFormSent=true;s.stage='AWAITING_VERIFICATION';saveWebSession(s);
+ }catch(error){s.stage='PAYMENT_UNCERTAIN';saveWebSession(s);throw error;}
+ return s;
+}
+export async function readWebPaymentWindow(s:B3WebSession):Promise<B3WebSession>{
+ if(!s.interactionId)return s;
+ const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
+ const response=await request('/interactions/'+s.interactionId+'/payment?'+params,{accessKey:s.accessKey});
+ if(response.status==='EXPIRED')s.stage='EXPIRED';
+ if(typeof response.expiresAt==='string')s.paymentExpiresAt=response.expiresAt;
+ return saveWebSession(s);
+}
+export async function cancelWebOrder(s:B3WebSession):Promise<B3WebSession>{
+ ensureEnabled();
+ if(['REJECTED','CANCELLED','EXPIRED','CONFIRMED'].includes(s.stage))return s;
+ if(s.kind==='reservation'){
+  if(!s.reservationId){s.stage='CANCELLED';return saveWebSession(s);}
+  const response=await request('/reservations/'+s.reservationId+'/cancel',{
+   method:'POST',body:{appId:s.appId},accessKey:s.accessKey});
+  if(response.status!=='CANCELLED')throw Error('El servidor no confirmó la cancelación de la reserva.');
+ }else if(s.interactionId){
+  const response=await request('/interactions/'+s.interactionId+'/cancel',{
+   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'CANCEL'},accessKey:s.accessKey});
+  if(response.status!=='CANCELLED')throw Error('El servidor no confirmó la cancelación.');
+ }
+ s.stage='CANCELLED';return saveWebSession(s);
+}
+export async function sendWebOrderMessage(s:B3WebSession,text:string):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||!s.interactionId||
+  !['APPROVED','PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage))
+  throw Error('El chat de este pedido no está habilitado.');
+ const bodyText=text.trim();
+ if(!bodyText||bodyText.length>8000)throw Error('Ingresa un mensaje válido.');
+ const key=uid();
+ const response=await request('/interactions/'+s.interactionId+'/message',{
+  method:'POST',body:{appId:s.appId,storeId:s.storeId,type:'TEXT',text:bodyText},
+  accessKey:s.accessKey,idempotencyKey:key});
+ if(response.delivered!==true||response.type!=='TEXT')throw Error('El mensaje no fue confirmado.');
+ s.outgoing=[...(s.outgoing||[]),{id:key,text:bodyText,createdAt:new Date().toISOString()}].slice(-100);
+ return saveWebSession(s);
+}
+export async function closeDeliveredWebOrder(s:B3WebSession):Promise<B3WebSession>{
+ if(!s.interactionId||s.kind!=='immediate'||s.stage!=='CONFIRMED')throw Error('El pedido no está confirmado.');
+ const delivered=(s.messages||[]).some(m=>['entregado','pedido entregado'].includes(
+  m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+   .trim().toLowerCase().replace(/[.!]+$/,'').trim()));
+ if(!delivered)throw Error('El agente todavía no confirmó la entrega.');
+ await request('/interactions/'+s.interactionId+'/communication-close',{
+  method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
+  accessKey:s.accessKey});
+ return s;
+}
