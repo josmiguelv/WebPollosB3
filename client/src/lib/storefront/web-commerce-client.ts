@@ -158,6 +158,11 @@ export function prepareImmediateWebOrder(input:{
  prepared.form=input.mode==='delivery'?
   buildOrderApprovalForm(checked.items,checked.subtotal,address,district,reference):
   fieldsForPickup(prepared,store.name);
+ // The direct-form endpoint rejects control characters; the legacy template
+ // separates multiple products with newlines, so normalize for browser FORM.
+ prepared.form.fields=prepared.form.fields.map(field=>({
+  ...field,value:field.value.replace(/[\r\n]+/g,' · ').trim(),
+ }));
  if(note)prepared.form.fields.push({variable:'Observaciones',value:note});
  return saveWebSession(prepared);
 }
