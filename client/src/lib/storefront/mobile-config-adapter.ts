@@ -178,5 +178,5 @@ export function applyMobileConfig(base: B3Catalog, update: B3MobileUpdate): B3Ca
     { ...base, products: demoProducts, categories: demoCategories },
     update.products, update.categories,
   );
-  return { ...current, stores: update.stores, revision: update.revision };
+  return { ...current, stores: update.stores, revision: update.revision, orderAcceptance: update.orderAcceptance, paymentTimeEnabled: update.paymentTimeEnabled, paymentWaitMinutes: update.paymentWaitMinutes };
 }
