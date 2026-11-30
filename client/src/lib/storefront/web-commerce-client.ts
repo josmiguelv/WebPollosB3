@@ -20,7 +20,7 @@ export type B3WebSession = {
  customerExternalId:string;revision:number;
  items:Array<{productId:string;quantity:number;name:string;line:number}>;
  subtotal:number;deliveryFeePen:number;mode:B3Mode;paymentMethods:B3Method[];
- address?:string;district?:string;reference?:string;date?:string;time?:string;
+ address?:string;district?:string;reference?:string;note?:string;date?:string;time?:string;
  customer:{firstName:string;lastName:string;phone:string;email?:string};
  messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string}>;
  form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
@@ -129,13 +129,15 @@ function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mo
 }
 export function prepareImmediateWebOrder(input:{
  data:B3Catalog;cart:CartItem[];quote:CheckoutQuote;mode:B3Mode;
- address?:string;district?:string;reference?:string;name:string;phone:string;email?:string;
+ address?:string;district?:string;reference?:string;note?:string;name:string;phone:string;email?:string;
 }):B3WebSession{
  ensureEnabled();
  if(hasActiveWebSession())throw Error('Existe una solicitud en curso. Primero consulta o cancela el pedido anterior.');
  const checked=checkQuote(input.data,input.cart,input.quote,input.mode);
  const customer=customerOf(input.name,input.phone,input.email,false);
  const address=(input.address||'').trim(),district=(input.district||'').trim(),reference=(input.reference||'').trim();
+ const note=(input.note||'').trim();
+ if(note.length>450||/[\x00-\x1f]/.test(note))throw Error('Las observaciones superan el límite permitido.');
  if(input.mode==='delivery'&&(address.length<6||district.length<2||address.length>180||
   district.length>80||reference.length>180))throw Error('Confirma tu dirección, distrito y referencia.');
  const snapshot=JSON.stringify({revision:checked.revision,items:checked.items.map(x=>[x.productId,x.quantity]),
@@ -147,6 +149,7 @@ export function prepareImmediateWebOrder(input:{
   subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
   paymentMethods:input.quote.paymentMethods.map(x=>x.toLowerCase()==='efectivo'?'cash':x.toLowerCase() as B3Method).filter(x=>METHODS.has(x)),
   ...(input.mode==='delivery'?{address,district,reference}:{}),
+  ...(note?{note}:{}),
   customer, fingerprint:snapshot,
  };
  prepared.createKey=prepared.accessKey; // CREATE idempotency key is also the scoped read access key.
@@ -154,6 +157,7 @@ export function prepareImmediateWebOrder(input:{
  prepared.form=input.mode==='delivery'?
   buildOrderApprovalForm(checked.items,checked.subtotal,address,district,reference):
   fieldsForPickup(prepared,store.name);
+ if(note)prepared.form.fields.push({variable:'Observaciones',value:note});
  return saveWebSession(prepared);
 }
 async function postForm(s:B3WebSession,form:B3WebSession['form'],key:string,receipt=false){
