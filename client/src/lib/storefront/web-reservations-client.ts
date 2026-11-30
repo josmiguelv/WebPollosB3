@@ -95,6 +95,7 @@ export function prepareWebReservation(input:{
   accessKey:uid(),createKey:uid(),formKey:uid(),createdAt:Date.now(),
   customerExternalId:'web_'+uid(),revision:checked.revision,items:checked.items,
   subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
+  paymentMethods:input.quote.paymentMethods,
   date:input.quote.date,time:input.quote.time,
   customer:{firstName,lastName,phone,...(input.email?{email:input.email.trim()}: {})},
   ...(input.mode==='delivery'?{address:input.address?.trim(),district:input.district?.trim(),
