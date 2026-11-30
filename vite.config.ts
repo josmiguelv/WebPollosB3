@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 
-const defaultApiBase = 'https://surprise-kong-stories-brand.trycloudflare.com';
+const defaultApiBase = 'https://integrador.integra-b2g.com';
 
 export default defineConfig(({ mode }) => {
   // El .env está en la raíz del proyecto, no dentro de /client.

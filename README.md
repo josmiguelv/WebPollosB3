@@ -134,7 +134,7 @@ Las caras posteriores de las fotografías ahora tienen título, descripción bre
 
 ## Integración de API móvil de Pollos B3 (v1.3.0)
 
-**Fuente de datos:** `GET https://surprise-kong-stories-brand.trycloudflare.com/api/v1/mobile/config?appId=com.integrab2g.pollosb3` (sin credenciales). El endpoint expuesto mediante Quick Tunnel puede cambiar o expirar. Para apuntar al dominio HTTPS definitivo, configurar `VITE_B3_MOBILE_CONFIG_URL` en el entorno Vite.
+**Fuente de datos configurada:** `GET https://integrador.integra-b2g.com/api/v1/mobile/config?appId=com.integrab2g.pollosb3` (sin credenciales). Dominio del Integrador facilitado por Pollos B3; configurarlo mediante `VITE_B3_API_BASE_URL` en el `.env` de la raíz. Su disponibilidad debe comprobarse desde la red que usa la aplicación.
 
 **Semántica exacta:** cuando `ready=true`, el `appId` coincide y la respuesta es válida, `stores` **reemplaza por completo** las sedes visibles (incluso si trae una lista vacía); no se conservan locales antiguos. `products` se aplica por ID como **upsert aditivo**, sin eliminar ninguno que falte en la respuesta. Las categorías existentes se mantienen; categorías nuevas se agregan. Se retiene en `localStorage` una caché aditiva **solo de productos**, para sobrevivir una actualización o recarga del mismo navegador; no sustituye una base de datos y no se comparten registros entre usuarios.
 
@@ -193,7 +193,7 @@ Corrección estrictamente tipográfica: el nombre del producto destacado (antes 
 La Carta web utiliza **`VITE_B3_API_BASE_URL`** como URL única para el Administrador móvil. Controla locales, productos, imágenes y las rutas de validación de pedidos (estas últimas siguen sin activarse para clientes reales). Ejemplo:
 
 ```ini
-VITE_B3_API_BASE_URL=https://surprise-kong-stories-brand.trycloudflare.com
+VITE_B3_API_BASE_URL=https://integrador.integra-b2g.com
 ```
 
 **Primera configuración local en Windows, desde la raíz `WebPollosB3`:** `if (!(Test-Path .env)) { Copy-Item .env.example .env }` y `notepad .env`. El archivo real `.env` queda excluido de Git por seguridad y se conserva entre `git pull`; **solo la plantilla `.env.example` se publica**. No copiar tokens de administrador o de TU VERSO a variables `VITE_*`, porque el navegador puede leerlas.
@@ -201,3 +201,7 @@ VITE_B3_API_BASE_URL=https://surprise-kong-stories-brand.trycloudflare.com
 Al cambiar el túnel, editar únicamente esa línea a la nueva URL HTTPS **sin ruta** (`https://nuevo-host.trycloudflare.com`) y **reiniciar Vite**: `Ctrl+C`, `npm run dev`. El proxy de Vite (configuración, imágenes, pedidos) y el cliente se dirigirán al nuevo origen. Para `npm run build`, el valor se incorpora en la compilación y requiere volver a compilar. Para la API en hosting público se necesita HTTPS y CORS del Administrador o un proxy propio. `VITE_B3_MOBILE_CONFIG_URL` sigue leyéndose como compatibilidad para despliegues anteriores, pero no se necesita en la plantilla nueva.
 
 La variable opcional `VITE_B3_PUBLIC_CATALOG_URL` queda independiente porque representa **otro contrato de catálogo** con una ruta no confirmada; no se inventa su endpoint. No se modifican Android, TU VERSO, Administrador ni el diseño web.
+
+## Integrador con dominio permanente — WebPollosB3 v1.3.7
+
+El origen predeterminado del proxy Vite, el cliente web y la plantilla `.env.example` se actualizan a `https://integrador.integra-b2g.com`, según el dominio comunicado por Pollos B3. El archivo `.env` real está ignorado por Git y **no se modifica automáticamente**: al actualizar el repositorio cambiar manualmente `VITE_B3_API_BASE_URL` y reiniciar Vite. No se añade una imagen a un producto sin fotografía; la ficha conserva el indicador «IMAGEN POR PUBLICAR» si la API no publica una URL de imagen o si falla su carga. No se realizan cambios en el Integrador, Android, TU VERSO ni el diseño de la Carta.

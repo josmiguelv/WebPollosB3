@@ -4,7 +4,7 @@
  * Las rutas reales están definidas en código; solo cambia el host.
  * Nunca colocar claves o tokens administrativos en variables VITE_.
  */
-export const DEFAULT_B3_API_BASE_URL = 'https://surprise-kong-stories-brand.trycloudflare.com';
+export const DEFAULT_B3_API_BASE_URL = 'https://integrador.integra-b2g.com';
 
 export function getB3ApiOrigin(): string {
   const configured =

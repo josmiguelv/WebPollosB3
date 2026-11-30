@@ -17,7 +17,7 @@ const { normalizeMobileConfig, applyMobileConfig } = exports;
 assert.equal(typeof normalizeMobileConfig, 'function');
 assert.equal(typeof applyMobileConfig, 'function');
 
-const endpoint = 'https://surprise-kong-stories-brand.trycloudflare.com/api/v1/mobile/config?appId=com.integrab2g.pollosb3';
+const endpoint = 'https://integrador.integra-b2g.com/api/v1/mobile/config?appId=com.integrab2g.pollosb3';
 const payload = {
   ready: true, revision: 8, appId: 'com.integrab2g.pollosb3', schemaVersion: 1,
   stores: [{
@@ -46,7 +46,7 @@ assert.equal(change.products[0].variants[0].price, 13);
 assert.equal(change.products[0].categoryId, 'pollo');
 assert.equal(change.products[0].imageUrl, '/b3-mobile-images/856c343c-9c64-42cd-9dd3-7a7019ac6c61');
 const publicChange = normalizeMobileConfig(payload, endpoint);
-assert.equal(publicChange.products[0].imageUrl, 'https://surprise-kong-stories-brand.trycloudflare.com/api/v1/mobile/images/856c343c-9c64-42cd-9dd3-7a7019ac6c61');
+assert.equal(publicChange.products[0].imageUrl, 'https://integrador.integra-b2g.com/api/v1/mobile/images/856c343c-9c64-42cd-9dd3-7a7019ac6c61');
 
 const base = {
   products: Array.from({length: 14}, (_, i) => ({
