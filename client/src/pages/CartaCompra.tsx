@@ -3,6 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
+import { submitWebDeliveryApproval, pollWebApproval, cancelWebApproval, recoverWebApproval } from '@/lib/storefront/web-checkout-interaction';
+import type { InteractionEntry } from '@/lib/storefront/web-order-transport';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import './carta-compra.css';
@@ -26,6 +28,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [validating,setValidating] = useState(false);
   const [validationError,setValidationError] = useState('');
   const [validatedKey,setValidatedKey] = useState('');
+  const [approval,setApproval] = useState<InteractionEntry|null>(null);
+  const [approvalStatus,setApprovalStatus] = useState<'IDLE'|'SENDING'|'WAITING'|'ACCEPTED'|'REJECTED'|'EXPIRED'|'CANCELLED'>('IDLE');
+  const [approvalError,setApprovalError] = useState('');
+  const [clock,setClock] = useState(Date.now());
+  const orderEnabled = import.meta.env.VITE_B3_WEB_ORDER_ENABLED === 'true';
+  const approvalLimitMs = data?.orderAcceptance?.enabled === false ? null :
+    data?.orderAcceptance?.minutes ? data.orderAcceptance.minutes * 60_000 : null;
+  const approvalRemaining = approval && approvalLimitMs
+    ? Math.max(0, Math.ceil(((approval as InteractionEntry & {createdAt?:number}).createdAt ?? clock) + approvalLimitMs - clock) / 1000)
+    : null;
   const reduced = useReducedMotion();
   const index = steps.indexOf(step);
   const count = cart.reduce((sum,item)=>sum+item.qty,0);
@@ -52,6 +64,57 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       setQuote(response);setValidatedKey(snapshot);
     } catch(error) {setValidationError(error instanceof Error?error.message:'No se pudo validar el pedido.');}
     finally {setValidating(false);}
+  };
+  useEffect(() => {
+    if (!orderEnabled) return;
+    let active=true;
+    void recoverWebApproval().then(entry=>{
+      if(!active||!entry||!['SUBMITTING','PENDING','ACCEPTED'].includes(entry.status))return;
+      setApproval(entry);
+      // Existing acceptance is rechecked against server: a stored flag is not an authorization.
+      setApprovalStatus('WAITING');
+      setStep('payment');
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  }, [orderEnabled]);
+  useEffect(()=>{
+    if(approvalStatus!=='WAITING'||!approval)return;
+    let active=true, busy=false;
+    const poll=async()=>{
+      if(busy)return;busy=true;
+      try {
+        const status=await pollWebApproval(approval);
+        if(!active)return;
+        if(status!=='WAITING')setApprovalStatus(status);
+      }catch(error) {
+        if(active)setApprovalError(error instanceof Error?error.message:'No se pudo consultar al agente.');
+      }finally {busy=false;}
+    };
+    void poll();
+    const timer=window.setInterval(()=>{setClock(Date.now());void poll();},4000);
+    return ()=>{active=false;window.clearInterval(timer);};
+  },[approval,approvalStatus]);
+  const sendApproval=async()=>{
+    if(!data||!currentQuote||mode!=='delivery'||approval||!orderEnabled||demo)return;
+    setApprovalStatus('SENDING');setApprovalError('');
+    try{
+      const entry=await submitWebDeliveryApproval({data,cart,quote:currentQuote,address,district,reference,
+        customerName:person.name,customerPhone:person.phone});
+      setApproval(entry);setApprovalStatus('WAITING');setClock(Date.now());
+    }catch(error){
+      setApprovalError(error instanceof Error?error.message:'No se pudo enviar la solicitud.');
+      // A timeout may have occurred after CREATE. Recover the existing idempotent request.
+      const recovered=await recoverWebApproval().catch(()=>null);
+      if(recovered&&['SUBMITTING','PENDING','ACCEPTED'].includes(recovered.status)){
+        setApproval(recovered);setApprovalStatus('WAITING');
+      } else setApprovalStatus('IDLE');
+    }
+  };
+  const cancelApproval=async()=>{
+    if(!approval||approvalStatus==='CANCELLED')return;
+    setApprovalError('');
+    try{await cancelWebApproval(approval);setApprovalStatus('CANCELLED');}
+    catch(error){setApprovalError(error instanceof Error?error.message:'No se confirmó la cancelación.');}
   };
   const next = () => {
     if(!valid || index>=3) return;
@@ -122,7 +185,29 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         {demo&&<p className="b3-ci-buyflow-note">Los artículos de demostración no pueden utilizarse en compras reales.</p>}
         <h2 className="b3-ci-buyflow-method-title">Métodos de pago publicados</h2>
         <div className="b3-ci-buyflow-methods">{currentQuote?.paymentMethods.length?currentQuote.paymentMethods.map(m=><button key={m} type="button" aria-pressed={payment===m} className={payment===m?'selected':''} onClick={()=>setPayment(m)}><CreditCard size={18}/>{m}{payment===m&&<Check size={17}/>}</button>):<p>Valida el pedido para consultar los métodos habilitados en la sede.</p>}</div>
-        <div className="b3-ci-buyflow-warning"><ShieldCheck size={23}/><div><b>{currentQuote?'Cotización verificada · compra no enviada':'Confirmación protegida'}</b><p>{currentQuote?'La sede y los medios de pago se consultaron al Integrador. La aceptación comercial, el pago y el registro definitivo todavía requieren completar el flujo de extremo a extremo.':'No se enviará ningún pedido ni cobro antes de validar el flujo comercial completo con el Integrador.'}</p></div></div>
+        {orderEnabled && currentQuote && mode==='delivery' && !approval && approvalStatus==='IDLE' &&
+          <button type="button" className="b3-ci-buyflow-clear" disabled={!payment||!validContact||demo} onClick={()=>void sendApproval()}>
+            Solicitar aprobación del pedido al agente
+          </button>}
+        {orderEnabled && mode==='pickup' && <p className="b3-ci-buyflow-note">La confirmación de recojo requiere el contrato específico de aprobación del Integrador. No se enviará un formulario de delivery para recojo.</p>}
+        {approvalStatus==='SENDING'&&<p role="status" className="b3-ci-buyflow-note">Registrando solicitud y enviando el formulario al agente…</p>}
+        {approval && <div className="b3-ci-buyflow-warning" role="status">
+          <ShieldCheck size={23}/><div>
+            <b>{approvalStatus==='WAITING'?'Esperando respuesta comercial':
+               approvalStatus==='ACCEPTED'?'El agente aceptó tu solicitud':
+               approvalStatus==='REJECTED'?'Solicitud rechazada':
+               approvalStatus==='EXPIRED'?'La solicitud venció':
+               approvalStatus==='CANCELLED'?'Solicitud cancelada':'Solicitud en curso'}</b>
+            <p>{approvalStatus==='ACCEPTED'?'La aceptación no significa pago confirmado. El comprobante y el segundo formulario todavía no están habilitados.':
+               approvalStatus==='WAITING'?'El agente debe aceptar o rechazar el pedido. No cierres esta solicitud para generar otra.':
+               'Consulta atención si necesitas más información.'}</p>
+            {approvalRemaining!==null&&approvalStatus==='WAITING'&&<p>Plazo configurado: {Math.floor(approvalRemaining/60)}:{String(Math.floor(approvalRemaining%60)).padStart(2,'0')}</p>}
+            {['WAITING','ACCEPTED'].includes(approvalStatus)&&
+              <button type="button" className="b3-ci-buyflow-clear" onClick={()=>void cancelApproval()}>Cancelar solicitud</button>}
+          </div>
+        </div>}
+        {approvalError&&<p role="alert" className="b3-ci-buyflow-note">{approvalError}</p>}
+        <div className="b3-ci-buyflow-warning"><ShieldCheck size={23}/><div><b>{approvalStatus==='ACCEPTED'?'Aprobación registrada · pago pendiente':currentQuote?'Cotización verificada':'Confirmación protegida'}</b><p>{currentQuote?'La sede y los medios de pago se consultaron al Integrador. La confirmación final y el pago requieren el contrato vigente de segundo FORM y la respuesta del agente.':'No se enviará ningún pedido ni cobro antes de validar el flujo comercial completo con el Integrador.'}</p></div></div>
       </>}
       </motion.div></AnimatePresence>
     </div>
