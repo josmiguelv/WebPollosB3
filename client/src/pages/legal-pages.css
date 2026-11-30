@@ -1,0 +1,64 @@
+/* Pantallas legales Pollos B3: mismas fuentes, marca y estructura web existente. */
+.b3-legal-page{font-family:'DM Sans',sans-serif;color:#1e1e20;background:#f7f6f4;min-height:70vh}
+.b3-legal-hero{background:radial-gradient(ellipse at 90% 50%,#58241e 0%,#181514 44%,#111112 100%);color:#fff;padding:clamp(44px,7vw,90px) 20px clamp(46px,6vw,72px)}
+.b3-legal-hero-inner{max-width:1130px;margin:0 auto}
+.b3-legal-eyebrow{display:flex;align-items:center;gap:9px;color:#ff9288;font-size:11px;letter-spacing:.13em;font-weight:800;margin:0 0 19px}
+.b3-legal-hero h1{max-width:840px;font:800 clamp(33px,5.2vw,56px)/1.11 'Montserrat',sans-serif;letter-spacing:-.05em;margin:0 0 20px;text-wrap:balance}
+.b3-legal-hero-subtitle{font-size:clamp(14px,2.1vw,17px);line-height:1.65;max-width:800px;color:#e1dad5;margin:0}
+.b3-legal-meta{display:flex;flex-wrap:wrap;gap:10px 28px;color:#e1bcb7;font-size:11px;margin-top:28px}
+.b3-legal-container{max-width:1170px;margin:0 auto;padding:clamp(25px,4vw,58px) 20px 75px}
+.b3-legal-review{display:flex;gap:15px;padding:20px 23px;background:#fff7ee;border:1px solid #dfc4a6;border-left:4px solid #a15d2f;border-radius:15px;margin-bottom:30px;color:#53331c}
+.b3-legal-review svg{flex-shrink:0;margin-top:2px}
+.b3-legal-review strong{font-weight:800;font-size:14px}
+.b3-legal-review p{font-size:13px;line-height:1.65;margin:7px 0 0;color:#694833}
+.b3-legal-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.b3-legal-section{border:1px solid #e6e3df;border-radius:16px;background:#fff;padding:clamp(22px,3vw,31px);align-self:start}
+.b3-legal-content .b3-legal-section:nth-child(1),.b3-legal-content .b3-legal-section:nth-child(2),.b3-legal-content .b3-legal-section:nth-child(9),.b3-legal-content .b3-legal-section:nth-child(10){grid-column:span 2}
+.b3-legal-section h2{font:800 clamp(18px,2.5vw,23px)/1.3 'DM Sans',sans-serif;letter-spacing:-.025em;margin:0 0 17px;color:#181818}
+.b3-legal-section p,.b3-legal-section li{font-size:14px;line-height:1.78;color:#4e4d4b;margin:0 0 12px}
+.b3-legal-section p:last-child,.b3-legal-section li:last-child{margin-bottom:0}
+.b3-legal-section li{padding-left:4px;margin-bottom:9px}
+.b3-legal-section ul,.b3-legal-section ol{padding-left:20px;margin:0 0 15px}
+.b3-legal-page a{color:#b92113;text-underline-offset:3px}
+.b3-legal-action,.b3-legal-submit{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fe1601!important;color:#fff!important;border:0;border-radius:11px;min-height:54px;padding:12px 18px;font-weight:800;font-size:13px;text-decoration:none!important}
+.b3-legal-action{margin-top:15px}
+.b3-legal-contact{display:flex;gap:15px;align-items:center;background:#211e1d;color:#fff;padding:25px;border-radius:16px;margin-top:20px}
+.b3-legal-contact div{display:flex;flex-direction:column;gap:7px}
+.b3-legal-contact a{color:#fff;text-decoration:underline}
+.b3-legal-contact small{color:#c7bdb9;font-size:12px;line-height:1.6}
+.b3-legal-next{display:flex;flex-wrap:wrap;align-items:center;gap:15px 22px;margin-top:28px;font-weight:800;font-size:13px}
+.b3-legal-next a{display:inline-flex;align-items:center;gap:9px}
+.b3-legal-grid{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:22px;align-items:start}
+.b3-legal-info{display:flex;flex-direction:column;gap:16px}
+.b3-legal-info .b3-legal-section{width:100%}
+.b3-legal-warning{display:flex;gap:13px;padding:19px 20px;border:1px solid #e4d0ad;border-radius:13px;background:#fff9ef}
+.b3-legal-warning svg{flex-shrink:0;color:#a96823}
+.b3-legal-warning p{margin:0;font-size:13px;line-height:1.7}
+.b3-legal-inline-link{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:800}
+.b3-legal-form-panel{border-radius:17px;background:#fff;border:1px solid #e6e3df;box-shadow:0 10px 36px #20100a0a;padding:clamp(20px,3vw,35px)}
+.b3-legal-form-heading{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.b3-legal-form-heading>svg{color:#fe1601}
+.b3-legal-form-heading h2{font:800 22px/1.3 'DM Sans',sans-serif;letter-spacing:-.03em;margin:0 0 5px}
+.b3-legal-form-heading p{margin:0;color:#706d6a;font-size:13px}
+.b3-legal-form{display:flex;flex-direction:column}
+.b3-legal-form>label:not(.b3-legal-checkbox){font-size:13px;font-weight:800;color:#33302e;margin:17px 0 8px}
+.b3-legal-form>label small{font-weight:500;color:#777;font-size:12px}
+.b3-legal-form label span[aria-hidden]{color:#c52d1d}
+.b3-legal-form input:not([type=checkbox]),.b3-legal-form select,.b3-legal-form textarea{font:500 14px/1.5 'DM Sans',sans-serif;color:#202021;width:100%;padding:13px 14px;background:#fcfbf9;border:1px solid #d9d6d2;border-radius:9px;min-height:47px;box-sizing:border-box}
+.b3-legal-form textarea{resize:vertical}
+.b3-legal-form :is(input,select,textarea):focus-visible,.b3-legal-form button:focus-visible{outline:3px solid #fe160168;outline-offset:2px}
+.b3-legal-checkbox{display:flex;align-items:flex-start;gap:10px;margin:21px 0 15px;font-size:12px;line-height:1.65;color:#52504e;cursor:pointer}
+.b3-legal-checkbox input{flex:none;width:17px;height:17px;margin:3px 0;accent-color:#fe1601}
+.b3-legal-error{background:#fff2f0;border:1px solid #dfafa9;padding:10px 13px;border-radius:8px;color:#8b1009!important;font-size:13px;line-height:1.5}
+.b3-legal-submit{width:100%;cursor:pointer}
+.b3-legal-submit:hover{background:#dd1604!important}
+.b3-legal-form-note{color:#77706c;font-size:12px;line-height:1.65;margin:12px 0 0}
+.b3-legal-handoff{display:flex;gap:12px;background:#f4f8f4;border:1px solid #c4d6c5;border-radius:12px;padding:16px;margin-top:18px;color:#1d4f2a}
+.b3-legal-handoff svg{flex:none}
+.b3-legal-handoff strong{font-size:13px}
+.b3-legal-handoff p{font-size:12px;line-height:1.6;margin:7px 0 11px}
+.b3-legal-handoff :is(a,button){font:800 12px 'DM Sans',sans-serif;color:#155d2a;background:transparent;border:0;text-decoration:underline;padding:4px 5px;cursor:pointer}
+.b3-legal-support{font-size:12px;line-height:1.65;color:#625f5b;margin:24px 0 0}
+@media(max-width:800px){.b3-legal-grid,.b3-legal-content{grid-template-columns:1fr}.b3-legal-content .b3-legal-section:nth-child(n){grid-column:auto}.b3-legal-container{padding-bottom:70px}}
+@media(max-width:450px){.b3-legal-hero{padding:43px 17px}.b3-legal-hero h1{font-size:31px}.b3-legal-container{padding:20px 13px 60px}.b3-legal-section,.b3-legal-form-panel{padding:20px}.b3-legal-action{align-items:flex-start;text-align:left}.b3-legal-review{padding:16px}}
+@media(prefers-reduced-motion:reduce){.b3-legal-page *{scroll-behavior:auto!important}}

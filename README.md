@@ -211,3 +211,14 @@ El origen predeterminado del proxy Vite, el cliente web y la plantilla `.env.exa
 Incidencia comprobada: la configuración oficial de Pollos B3 revisión **17** devuelve siete productos publicados y **no incluye «prueba»**. La Carta mezclaba la revisión anterior con la caché `b3-mobile-products-v1:com.integrab2g.pollosb3` mediante una unión aditiva. Se corrigió `usePublicStore` para no mostrar productos de un `localStorage` viejo, `applyMobileConfig` para sustituir los productos publicados y `cacheMobileProducts` para guardar únicamente la fotografía de la última respuesta oficial. Tras sincronizarse una revisión válida, los artículos que ya no existen se retiran también del carrito local (no se borra el historial ni se cambia un pedido ya confirmado). Si la API no devuelve `products` como lista, la sincronización se rechaza y **no elimina productos por una respuesta parcial**.
 
 Las 14 tarjetas `demo-*` siguen siendo material referencial únicamente durante el desarrollo o la vista previa autorizada; no se envían como pedidos reales. Los siete productos de la revisión 17 mantienen su `image_url` publicada, resuelta vía el proxy HTTPS existente. Sin cambios visuales, de Android, TU VERSO o del Administrador.
+
+## Rama de revisión: privacidad y eliminación para Google Play
+
+**Estado: BORRADOR — sin despliegue ni aprobación legal.** Rama \`feat/pollos-b3-privacy-account-deletion\`.
+- Rutas preparadas: \`/privacidad\` y \`/eliminar-cuenta\`, disponibles por navegación directa **aun con piloto de Carta activo**, sin alterar el checkout ni las páginas comerciales.
+- Footer incorpora vínculos a ambas rutas.
+- La pantalla de eliminación incluye formulario accesible que **prepara un correo**, no lo envía automáticamente. El usuario debe confirmar el envío en su cliente de correo a \`soporte@integra-b2g.com\`. No hay backend de solicitudes, acuse o código de caso implementados, y la página nunca simula recepción.
+- La política identifica publicador INTEGRA B2G y mantiene expresamente PENDIENTE el responsable legal de Pollos B3, su domicilio/RUC, plazos, transferencias, verificación de identidad y procedimiento real.
+- Antes de publicar: consultar \`docs/PRIVACY_POLICY.md\`, \`docs/ACCOUNT_DELETION.md\`, \`docs/PRIVACY_REQUEST_WORKFLOW.md\`, \`docs/DATA_RETENTION.md\` y \`docs/PLAYSTORE_COMPLIANCE.md\`.
+- Google Play requiere que el acceso web funcione sin descargar la app. La web actual es SPA Vite (verificar fallback en hosting final); no se afirma que \`pollosb3.com\` esté desplegado o responda 200 en estas rutas.
+- Fuentes: https://support.google.com/googleplay/android-developer/answer/10144311 y https://support.google.com/googleplay/android-developer/answer/13327111.
