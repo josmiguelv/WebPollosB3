@@ -78,7 +78,7 @@ export async function validateWebCheckout(input: {
   if (input.mode === 'pickup' && storeId !== input.storeId)
     throw new Error('La sede de recojo cambió. Vuelve a validarla.');
   const revision = raw.revision;
-  if (!Number.isSafeInteger(revision) || revision !== checked.revision)
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision !== checked.revision)
     throw new Error('El catálogo cambió. Actualiza tu pedido antes de continuar.');
   const fee = safeMoney(raw.deliveryFeePen);
   if (fee === null) throw new Error('No se recibió una tarifa de entrega validada.');
