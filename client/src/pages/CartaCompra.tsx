@@ -33,9 +33,14 @@ function paymentImage(raw:string|undefined|null):string|undefined{
 export function purchasedCartRemaining(
   current:CartItem[], purchased:B3GuestOrder['cart'],
 ):Map<string,number>{
-  const ordered=new Map(purchased.map(item=>[item.id,item.qty]));
-  return new Map(current.map(item=>[item.key,
-    Math.max(0,item.qty-(ordered.get(item.productId)??0))]));
+  const outstanding=new Map(purchased.map(item=>[item.id,item.qty]));
+  const remaining=new Map<string,number>();
+  for(const item of current){
+    const take=Math.min(item.qty,outstanding.get(item.productId)??0);
+    remaining.set(item.key,item.qty-take);
+    outstanding.set(item.productId,(outstanding.get(item.productId)??0)-take);
+  }
+  return remaining;
 }
 function parseCoordinates(value:string):{latitude:number;longitude:number}|undefined{
   const match=value.trim().match(/^(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})$/);
