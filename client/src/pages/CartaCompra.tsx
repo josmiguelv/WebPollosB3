@@ -163,7 +163,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     }else{
       if(!currentQuote)throw Error('Vuelve a validar la cotización.');
       prepared=prepareImmediateWebOrder({data,cart,quote:currentQuote,mode,address,district,reference,
-        name:person.name,phone:person.phone,email:person.email});
+        name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
       displaySession(await submitImmediateWebOrder(prepared));
     }
