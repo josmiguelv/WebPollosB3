@@ -1,13 +1,13 @@
 import type { B3Category, B3Product } from './catalog';
 import { getB3MobileApiBase } from './api-base';
-import { normalizeMobileConfig, mergeProductsAdditively, POLLOS_B3_APP_ID } from './mobile-config-adapter';
+import { normalizeMobileConfig, POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import type { B3MobileUpdate } from './mobile-config-adapter';
 
 /** La configuración, sus imágenes y el motor de pedidos usan VITE_B3_API_BASE_URL.
  * El túnel trycloudflare es temporal; cambiar únicamente la variable del .env.
  */
 const STORAGE_KEY = 'b3-mobile-products-v1:' + POLLOS_B3_APP_ID;
-type ProductCache = { products: B3Product[]; categories: B3Category[] };
+type ProductCache = { products: B3Product[]; categories: B3Category[]; revision?: number };
 function configuredEndpoint(): string {
   const endpoint = new URL(getB3MobileApiBase() + '/config');
   endpoint.searchParams.set('appId', POLLOS_B3_APP_ID);
@@ -49,16 +49,15 @@ export function readCachedMobileProducts(): ProductCache {
     };
   } catch { return { products: [], categories: [] }; }
 }
+/** Cache for diagnostics only: never display it as the current public Carta.
+ * Replace the full snapshot once the official API returns a valid revision.
+ */
 export function cacheMobileProducts(update: B3MobileUpdate): void {
   try {
-    const old = readCachedMobileProducts();
-    // Persist the additive set in this browser, without retaining obsolete store lists.
-    const combined = mergeProductsAdditively(
-      { products: old.products, categories: old.categories, stores: [], stories: [] },
-      update.products, update.categories,
-    );
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      products: combined.products.slice(-250), categories: combined.categories,
+      revision: update.revision,
+      products: update.products.slice(0, 250),
+      categories: update.categories.slice(0, 80),
     }));
   } catch { /* localStorage can be disabled; live response still works. */ }
 }

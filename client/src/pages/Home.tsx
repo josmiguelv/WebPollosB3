@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-m
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, ShoppingBag, Sparkles, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
 import { B3Catalog, B3Product, B3Story, designFixtures, editorialStories, loadPublicCatalog, soles, referenceMedia } from '@/lib/storefront/catalog';
 import { applyMobileConfig, mergeProductsAdditively } from '@/lib/storefront/mobile-config-adapter';
-import { loadMobileConfig, cacheMobileProducts, readCachedMobileProducts } from '@/lib/storefront/mobile-config';
+import { loadMobileConfig, cacheMobileProducts } from '@/lib/storefront/mobile-config';
 import { SpinCanvas } from '@/features/menu/SpinCanvas';
 import { SiteLink, navigate, useRoute, pageTitles, B3_CARTA_PILOT } from '@/lib/navigation';
 import { AboutPage, AccountPage, CartPage, CheckoutPage, CommercialHero, FeaturedIntro, HelpPage, HomePathways, NotFoundPage, OrdersPage, PromotionsPage } from './CommercialViews';
@@ -23,10 +23,9 @@ const panelIn = { initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 },
 function usePublicStore() {
   const preview = import.meta.env.DEV || import.meta.env.VITE_B3_ENABLE_DESIGN_PREVIEW === 'true';
   const blank: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
-  const [value, setValue] = useState<B3Catalog>(() => {
-    const cached = readCachedMobileProducts();
-    return mergeProductsAdditively(preview ? designFixtures : blank, cached.products, cached.categories);
-  });
+  // A previous device cache is not proof that a product is still published.
+  // The official menu is displayed only after a valid live response.
+  const [value, setValue] = useState<B3Catalog>(() => preview ? designFixtures : blank);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
   useEffect(() => {
@@ -47,10 +46,9 @@ function usePublicStore() {
           existing.products, existing.categories,
         );
       }
-      const cached = readCachedMobileProducts();
-      next = mergeProductsAdditively(next, cached.products, cached.categories);
       if (mobile.status === 'fulfilled') {
-        // A ready config is authoritative ONLY for stores. Product ids are additive.
+        // This full published response is authoritative for stores AND products.
+        // Never revive retired products from older browser sessions.
         next = applyMobileConfig(next, mobile.value);
         cacheMobileProducts(mobile.value);
         setConnected(true);
@@ -69,7 +67,7 @@ function usePublicStore() {
   return { data: value, demo, connected, error };
 }
 
-function usePersistentCart() {
+function usePersistentCart(publishedIds: Set<string> | null) {
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('b3-storefront-draft-v1');
@@ -79,6 +77,13 @@ function usePersistentCart() {
     } catch { return []; }
   });
   useEffect(() => { try { localStorage.setItem('b3-storefront-draft-v1', JSON.stringify(cart)); } catch {} }, [cart]);
+  useEffect(() => {
+    if (!publishedIds) return; // Do not discard a pending basket during an API outage.
+    setCart(old => {
+      const current = old.filter(item => publishedIds.has(item.productId));
+      return current.length === old.length ? old : current;
+    });
+  }, [publishedIds]);
   const add = (item: CartItem) => setCart(old => {
     const found = old.find(entry => entry.key === item.key);
     return found ? old.map(entry => entry.key === item.key ? { ...entry, qty: Math.min(99, entry.qty + item.qty) } : entry) : [...old, item];
@@ -354,7 +359,11 @@ export default function Home() {
   const { data, demo, error } = usePublicStore();
   const route = useRoute();
   const reducedAnimations = useReducedMotion();
-  const { cart, add, setQty, total, count } = usePersistentCart();
+  const publishedIds = useMemo(
+    () => data?.revision === undefined ? null : new Set(data.products.map(p => p.id)),
+    [data?.revision, data?.products],
+  );
+  const { cart, add, setQty, total, count } = usePersistentCart(publishedIds);
   const [intro, setIntro] = useState(() => { try { return !reduceMotion() && (B3_CARTA_PILOT || (window.location.pathname === '/' && !sessionStorage.getItem('b3-intro-seen'))); } catch { return !reduceMotion(); } });
   const [openProduct, setOpenProduct] = useState<B3Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);

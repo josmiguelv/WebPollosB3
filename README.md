@@ -136,15 +136,15 @@ Las caras posteriores de las fotografías ahora tienen título, descripción bre
 
 **Fuente de datos configurada:** `GET https://integrador.integra-b2g.com/api/v1/mobile/config?appId=com.integrab2g.pollosb3` (sin credenciales). Dominio del Integrador facilitado por Pollos B3; configurarlo mediante `VITE_B3_API_BASE_URL` en el `.env` de la raíz. Su disponibilidad debe comprobarse desde la red que usa la aplicación.
 
-**Semántica exacta:** cuando `ready=true`, el `appId` coincide y la respuesta es válida, `stores` **reemplaza por completo** las sedes visibles (incluso si trae una lista vacía); no se conservan locales antiguos. `products` se aplica por ID como **upsert aditivo**, sin eliminar ninguno que falte en la respuesta. Las categorías existentes se mantienen; categorías nuevas se agregan. Se retiene en `localStorage` una caché aditiva **solo de productos**, para sobrevivir una actualización o recarga del mismo navegador; no sustituye una base de datos y no se comparten registros entre usuarios.
+**Semántica actual (actualizada v1.3.8):** cuando `ready=true`, el `appId` coincide y tanto `stores` como `products` contienen listas válidas, el Integrador es **autoritativo para sedes y productos publicados**: ambas listas sustituyen la versión anterior, incluso si vienen vacías. La demo de desarrollo (`demo-*`) se conserva separadamente. La caché del navegador se reemplaza por una copia de la respuesta vigente y **nunca alimenta la Carta por sí sola**, evitando platos obsoletos y precios anteriores. Si no se puede consultar la API, se muestra un error, sin fingir una lista oficial vigente.
 
 **Ejemplo suministrado (revisión 8):** `Nogales`, ID `0221b719-195a-45f9-a54a-08e4ef56625c`, `Av. Argentina 1653, Callao 07001`, cobertura 5 km, delivery por km S/ 2.50. Producto nuevo `prueba`, ID `be8383ff-eed2-424f-856d-b5606e9262f2`, categoría `Pollo`, S/ 13.00. Son datos obtenidos de la API; no se crean promociones ni otras sedes.
 
-**Pantalla:** en la Carta piloto local de desarrollo, los 14 productos referenciales permanecen y se añade el producto remoto, siempre que la API responda. El selector de recojo muestra los locales y direcciones oficiales. No se habilitan pedidos reales ni pagos. Las imágenes relativas `/api/v1/mobile/images/<id>` se resuelven contra la API y usan proxy local de Vite para evitar CORS durante `npm run dev`.
+**Pantalla:** en la Carta piloto local de desarrollo, los 14 productos referenciales permanecen y se añaden únicamente los productos que el Integrador publica en su respuesta vigente. El selector de recojo muestra los locales y direcciones oficiales. No se habilitan pedidos reales ni pagos. Las imágenes relativas `/api/v1/mobile/images/<id>` se resuelven contra la API y usan proxy local de Vite para evitar CORS durante `npm run dev`.
 
 **En desarrollo:** Vite proxy mismo origen `/b3-mobile-config` y `/b3-mobile-images`. **En despliegue estático:** el navegador llama a HTTPS público directamente, y el servidor API debe permitir solicitudes CORS desde el dominio web, o debe configurarse un proxy de mismo origen. No se almacenan claves de administración ni se intenta escribir en el administrador: GET solo modifica el estado visual de la web.
 
-**Verificar:** `npm run check:static`, `npm run check`, `npm run build`. Si falla la API, los productos existentes permanecen y se muestra un aviso; nunca se elimina la lista de locales por un error de red o contrato.
+**Verificar:** `npm run check:static`, `npm run check`, `npm run build`. Si falla la API, se muestra un aviso y no se recuperan productos publicados antiguos de la caché; la demo de desarrollo no sustituye un catálogo oficial.
 
 ## Microinteracción premium al agregar productos (v1.3.1)
 
@@ -205,3 +205,9 @@ La variable opcional `VITE_B3_PUBLIC_CATALOG_URL` queda independiente porque rep
 ## Integrador con dominio permanente — WebPollosB3 v1.3.7
 
 El origen predeterminado del proxy Vite, el cliente web y la plantilla `.env.example` se actualizan a `https://integrador.integra-b2g.com`, según el dominio comunicado por Pollos B3. El archivo `.env` real está ignorado por Git y **no se modifica automáticamente**: al actualizar el repositorio cambiar manualmente `VITE_B3_API_BASE_URL` y reiniciar Vite. No se añade una imagen a un producto sin fotografía; la ficha conserva el indicador «IMAGEN POR PUBLICAR» si la API no publica una URL de imagen o si falla su carga. No se realizan cambios en el Integrador, Android, TU VERSO ni el diseño de la Carta.
+
+## v1.3.8 — retirar productos antiguos de la Carta
+
+Incidencia comprobada: la configuración oficial de Pollos B3 revisión **17** devuelve siete productos publicados y **no incluye «prueba»**. La Carta mezclaba la revisión anterior con la caché `b3-mobile-products-v1:com.integrab2g.pollosb3` mediante una unión aditiva. Se corrigió `usePublicStore` para no mostrar productos de un `localStorage` viejo, `applyMobileConfig` para sustituir los productos publicados y `cacheMobileProducts` para guardar únicamente la fotografía de la última respuesta oficial. Tras sincronizarse una revisión válida, los artículos que ya no existen se retiran también del carrito local (no se borra el historial ni se cambia un pedido ya confirmado). Si la API no devuelve `products` como lista, la sincronización se rechaza y **no elimina productos por una respuesta parcial**.
+
+Las 14 tarjetas `demo-*` siguen siendo material referencial únicamente durante el desarrollo o la vista previa autorizada; no se envían como pedidos reales. Los siete productos de la revisión 17 mantienen su `image_url` publicada, resuelta vía el proxy HTTPS existente. Sin cambios visuales, de Android, TU VERSO o del Administrador.

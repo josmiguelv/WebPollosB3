@@ -69,7 +69,7 @@ export function normalizeMobileConfig(
   if (data.schemaVersion !== undefined && data.schemaVersion !== 1) {
     throw new Error('La versión del contrato móvil no es compatible.');
   }
-  if (!Array.isArray(data.stores) || (data.products !== undefined && !Array.isArray(data.products))) {
+  if (!Array.isArray(data.stores) || !Array.isArray(data.products)) {
     throw new Error('La API no devolvió listas válidas de locales y productos.');
   }
   const stores: B3Store[] = [];
@@ -148,7 +148,7 @@ export function normalizeMobileConfig(
     stores, categories, products,
   };
 }
-/** Existing products survive even if the API stops listing them. Matching ids update in place. */
+/** Used for voluntary preview fixtures and separate public catalog composition. */
 export function mergeProductsAdditively(
   base: B3Catalog, products: B3Product[], categories: B3Category[],
 ): B3Catalog {
@@ -160,7 +160,17 @@ export function mergeProductsAdditively(
   }
   return { ...base, products: [...mergedProducts.values()], categories: [...mergedCategories.values()] };
 }
-/** Successful mobile response replaces ALL local stores; product merging never deletes. */
+/** The Integrador is the only authority for published products and stores.
+ * Keep just locally named demo dishes in development; drop retired UUIDs and
+ * obsolete categories even if an earlier config or browser cache had them.
+ */
 export function applyMobileConfig(base: B3Catalog, update: B3MobileUpdate): B3Catalog {
-  return { ...mergeProductsAdditively(base, update.products, update.categories), stores: update.stores, revision: update.revision };
+  const demoProducts = base.products.filter(product => product.id.startsWith('demo-'));
+  const demoCategoryIds = new Set(demoProducts.map(product => product.categoryId));
+  const demoCategories = base.categories.filter(category => demoCategoryIds.has(category.id));
+  const current = mergeProductsAdditively(
+    { ...base, products: demoProducts, categories: demoCategories },
+    update.products, update.categories,
+  );
+  return { ...current, stores: update.stores, revision: update.revision };
 }
