@@ -63,6 +63,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [working,setWorking]=useState(false);
   const [warning,setWarning]=useState('');
   const [info,setInfo]=useState('');
+  const [clock,setClock]=useState(Date.now());
   const reduced=useReducedMotion();
   const busy=useRef(false);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
@@ -164,6 +165,17 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     onClose();
   };
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[step]);
+  useEffect(()=>{
+    if(!order||!['FIRST_WAITING','PAYMENT_WAITING'].includes(order.stage))return;
+    const id=window.setInterval(()=>setClock(Date.now()),1000);
+    return()=>window.clearInterval(id);
+  },[order?.stage,order?.interactionId]);
+  const deadline=order?.stage==='FIRST_WAITING'?order.firstExpiresAt:
+    order?.stage==='PAYMENT_WAITING'?order.paymentExpiresAt:undefined;
+  const remaining=deadline?Math.max(0,Date.parse(deadline)-clock):null;
+  const countdown=remaining===null?null:
+    String(Math.floor(remaining/60000)).padStart(2,'0')+':'+
+    String(Math.floor((remaining%60000)/1000)).padStart(2,'0');
   useEffect(()=>{
     if(!enabled||!order||!['FIRST_WAITING','PAYMENT_WAITING'].includes(order.stage))return;
     let disposed=false,timer:ReturnType<typeof setTimeout>|undefined;
@@ -282,6 +294,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 order.stage==='CANCELLED'?'Solicitud cancelada':
                 'Comprobando el estado de tu solicitud'}</strong>
               {['FIRST_WAITING','PAYMENT_WAITING'].includes(order.stage)&&<p><LoaderCircle size={17} className="b3-ci-loading"/> La sede debe responder expresamente. No se enviarán solicitudes duplicadas.</p>}
+              {countdown!==null&&['FIRST_WAITING','PAYMENT_WAITING'].includes(order.stage)&&<p>
+                Plazo configurado: <strong>{countdown}</strong>. Es una referencia local; el servidor y el asesor determinan la respuesta.
+              </p>}
+              {remaining===0&&<p role="status">El plazo mostrado terminó. Seguimos verificando el resultado antes de permitir otra solicitud.</p>}
               {order.stage==='CONFIRMED'&&<p>Tu pedido está confirmado por la sede. Puedes realizar otro pedido independiente.</p>}
               {order.stage.includes('UNCERTAIN')&&<p>La respuesta de la red fue incierta. No volveremos a enviar el formulario para evitar duplicados. Conserva este código y consulta con soporte.</p>}
             </div>

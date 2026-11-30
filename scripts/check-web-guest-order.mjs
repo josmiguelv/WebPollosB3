@@ -66,6 +66,10 @@ assert.ok(source.includes("return sendCreationOnce(current)"),'Recuperación cre
 assert.ok(source.includes("o.stage='RECEIPT_UNCERTAIN';saveActiveOrder(o)"),'No duplicar subida de comprobantes con resultado incierto');
 assert.ok(source.includes("if(!o.interactionId)\n    throw Error('Aún no sabemos"),'No cancelar una solicitud que quizá existe sin ACK');
 assert.ok(ui.includes('Retomar creación segura del pedido'),'Recuperar intento anterior desde checkout');
+assert.ok(source.includes('firstExpiresAt')&&source.includes('paymentExpiresAt'),'Los dos plazos son independientes');
+assert.ok(source.includes('o.quote.orderAcceptance?.enabled===true'),'Nunca inventar el primer plazo');
+assert.ok(source.includes('o.quote.paymentTimeEnabled===true'),'Nunca inventar el segundo plazo');
+assert.ok(ui.includes('Plazo configurado:'),'Mostrar contador basado en la configuración publicada');
 assert.ok(ui.includes('Pedidos confirmados en esta pestaña'),'Historial local visible');
 assert.ok(ui.includes('clearClosedOrder(order)'),'No dejar solicitud terminada estancada');
 assert.ok(source.includes("key:o.firstMessageKey")&&source.includes("key:o.paymentMessageKey"),'Claves separadas por FORM');

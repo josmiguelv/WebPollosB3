@@ -7,6 +7,8 @@ export const POLLOS_B3_APP_ID = 'com.integrab2g.pollosb3';
 
 export type B3MobileUpdate = {
   revision?: number;
+  orderAcceptance?: {enabled:boolean;minutes:number|null};
+  paymentTimeEnabled?:boolean;paymentWaitMinutes?:number;
   stores: B3Store[];
   products: B3Product[];
   categories: B3Category[];
@@ -143,8 +145,18 @@ export function normalizeMobileConfig(
       variants: [{ id: 'regular', label: 'Presentación', price }],
     });
   }
+  const acceptance=object(data.orderAcceptance);
+  const minutes=acceptance?.minutes;
+  const paymentMinutes=data.paymentWaitMinutes;
   return {
     revision: typeof data.revision === 'number' && Number.isFinite(data.revision) ? data.revision : undefined,
+    ...(typeof acceptance?.enabled==='boolean' ? {
+      orderAcceptance:{enabled:acceptance.enabled,
+        minutes:typeof minutes==='number'&&Number.isInteger(minutes)&&minutes>0&&minutes<=120?minutes:null},
+    } : {}),
+    ...(typeof data.paymentTimeEnabled==='boolean'?{paymentTimeEnabled:data.paymentTimeEnabled}:{}),
+    ...(typeof paymentMinutes==='number'&&Number.isInteger(paymentMinutes)&&paymentMinutes>0&&paymentMinutes<=120
+      ?{paymentWaitMinutes:paymentMinutes}:{}),
     stores, categories, products,
   };
 }
@@ -172,5 +184,7 @@ export function applyMobileConfig(base: B3Catalog, update: B3MobileUpdate): B3Ca
     { ...base, products: demoProducts, categories: demoCategories },
     update.products, update.categories,
   );
-  return { ...current, stores: update.stores, revision: update.revision };
+  return { ...current, stores:update.stores, revision:update.revision,
+    orderAcceptance:update.orderAcceptance,paymentTimeEnabled:update.paymentTimeEnabled,
+    paymentWaitMinutes:update.paymentWaitMinutes };
 }

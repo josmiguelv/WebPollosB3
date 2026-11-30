@@ -18,11 +18,13 @@ export const webOrderEnabled=()=>import.meta.env.VITE_B3_WEB_ORDER_ENABLED==='tr
 export type GuestMode='delivery'|'pickup';
 export type GuestPerson={firstName:string;lastName:string;phone:string;email:string;note:string};
 export type GuestDestination={mode:GuestMode;storeId:string;address:string;district:string;reference:string;coordinates?:{latitude:number;longitude:number}};
-export type WebQuote={revision:number;storeId:string;storeName:string;mode:GuestMode;deliveryFeePen:number;paymentMethods:string[];paymentOptions?:{method:string;imageUrl?:string|null}[];preparationMinutes?:number|null;distanceSource?:string|null;notice?:string};
+export type WebQuote={revision:number;storeId:string;storeName:string;mode:GuestMode;deliveryFeePen:number;paymentMethods:string[];paymentOptions?:{method:string;imageUrl?:string|null}[];preparationMinutes?:number|null;distanceSource?:string|null;notice?:string;
+  orderAcceptance?:{enabled:boolean;minutes:number|null};paymentTimeEnabled?:boolean;paymentWaitMinutes?:number;};
 export type B3GuestStage='CREATING'|'FIRST_FORM_UNCERTAIN'|'FIRST_WAITING'|'PAYMENT_SELECTION'|'RECEIPT_UNCERTAIN'|'PAYMENT_FORM_UNCERTAIN'|'PAYMENT_WAITING'|'CONFIRMED'|'REJECTED'|'CANCELLED';
 export type B3GuestOrder={
   requestId:string;firstMessageKey:string;paymentMessageKey:string;interactionId:string|null;stage:B3GuestStage;
-  createdAt:number;firstAcknowledgedAt?:number;paymentAcknowledgedAt?:number;expiresAt?:string;
+  createdAt:number;firstAcknowledgedAt?:number;paymentAcknowledgedAt?:number;
+  firstExpiresAt?:string;paymentExpiresAt?:string;
   firstAgentMessageId?:string;firstBaselineIds:string[];paymentBaselineIds:string[];
   form1Acknowledged:boolean;paymentFormAcknowledged:boolean;paymentMethod?:string;receiptUrl?:string;
   quote:WebQuote;cart:{id:string;name:string;qty:number;price:number}[];
@@ -192,7 +194,9 @@ export async function quoteForGuest(data:B3Catalog,cart:CartItem[],dest:GuestDes
   return {revision:data.revision!,storeId:store.id,storeName:store.name,mode:dest.mode,
     deliveryFeePen:result.deliveryFeePen,paymentMethods:methods,paymentOptions,
     preparationMinutes:typeof result.preparationMinutes==='number'?result.preparationMinutes:null,
-    distanceSource:typeof result.distanceSource==='string'?result.distanceSource:null,notice:typeof result.notice==='string'?result.notice:undefined};
+    distanceSource:typeof result.distanceSource==='string'?result.distanceSource:null,notice:typeof result.notice==='string'?result.notice:undefined,
+    orderAcceptance:data.orderAcceptance,paymentTimeEnabled:data.paymentTimeEnabled,
+    paymentWaitMinutes:data.paymentWaitMinutes};
 }
 function createPayload(o:B3GuestOrder):Json {
   const customer=o.person;
@@ -237,6 +241,8 @@ export async function newGuestOrder(data:B3Catalog,cart:CartItem[],dest:GuestDes
   if(pending&&!['CONFIRMED','REJECTED','CANCELLED'].includes(pending.stage))throw Error('Tienes una solicitud en curso. Retómala o cancélala antes de crear otra.');
   const customer=validateGuestPerson(person);
   const {rows}=publishedCart(data,cart);
+  if(data.orderAcceptance?.enabled===false)
+    throw Error('La sede tiene habilitada la aceptación automática. Este modo aún requiere validación para la web.');
   const quote=await quoteForGuest(data,cart,dest);
   const store=data.stores.find(s=>s.id===quote.storeId)!;
   if(store.consultOrderAvailability===true){
@@ -265,7 +271,11 @@ export async function submitFirstForm(o:B3GuestOrder):Promise<B3GuestOrder>{
   }),[200],'El servidor no confirmó la entrega del primer formulario');
   if(r.delivered!==true||r.type!=='FORM'||r.interactionId!==o.interactionId||!isUuid(r.messageId))
     throw Error('La entrega del formulario no quedó confirmada. No lo reenvíes automáticamente.');
-  o.form1Acknowledged=true;o.firstAcknowledgedAt=now();o.stage='FIRST_WAITING';saveActiveOrder(o);
+  o.form1Acknowledged=true;o.firstAcknowledgedAt=now();
+  const firstMinutes=o.quote.orderAcceptance?.minutes;
+  if(o.quote.orderAcceptance?.enabled===true&&Number.isInteger(firstMinutes)&&firstMinutes!>0)
+    o.firstExpiresAt=new Date(o.firstAcknowledgedAt+firstMinutes!*60000).toISOString();
+  o.stage='FIRST_WAITING';saveActiveOrder(o);
   return o;
 }
 export function agentDecision(messages:B3VerifiedStatus['agentMessages'],excludeIds:string[]=[]):{value:'ACCEPTED'|'REJECTED'|null;id?:string}{
@@ -384,7 +394,11 @@ export async function sendPaymentForm(o:B3GuestOrder,method:string,cashAmount:nu
     'No se pudo confirmar el formulario de pago');
   if(r.interactionId!==o.interactionId||r.delivered!==true||r.type!=='FORM'||!isUuid(r.messageId))
     throw Error('El formulario de pago tiene un resultado incierto. No se reenviará automáticamente.');
-  o.paymentFormAcknowledged=true;o.paymentAcknowledgedAt=now();o.stage='PAYMENT_WAITING';saveActiveOrder(o);
+  o.paymentFormAcknowledged=true;o.paymentAcknowledgedAt=now();
+  if(o.quote.paymentTimeEnabled===true&&Number.isInteger(o.quote.paymentWaitMinutes)&&
+     o.quote.paymentWaitMinutes!>0)
+    o.paymentExpiresAt=new Date(o.paymentAcknowledgedAt+o.quote.paymentWaitMinutes!*60000).toISOString();
+  o.stage='PAYMENT_WAITING';saveActiveOrder(o);
   return o;
 }
 export async function checkPaymentDecision(o:B3GuestOrder):Promise<B3GuestOrder>{

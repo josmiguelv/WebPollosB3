@@ -227,3 +227,7 @@ Motor `client/src/lib/storefront/web-guest-order.ts`: catálogo oficial obligato
 ### Recuperación segura (QA)
 
 Una creación POST con ACK perdido puede recuperarse únicamente desde la misma pestaña y con **el mismo Idempotency-Key y el mismo cuerpo**. Tras establecer interactionId, los FORM y la carga de comprobante pueden quedar en estado incierto ante fallos de red; no se reenvían automáticamente. El endpoint de subida de comprobantes no ofrece idempotencia en su contrato actual. En caso de resultado incierto, la web ofrece cancelación controlada o soporte, **nunca un segundo cargo ni una confirmación inventada**. Los pedidos confirmados pueden verse en el checkout como historial local de esta pestaña, pero todavía no existe seguimiento autenticado persistente entre dispositivos.
+
+### Contadores oficiales en QA
+
+La web lee `orderAcceptance.enabled/minutes` y `paymentTimeEnabled/paymentWaitMinutes` desde `/config` cuando están publicados y genera contadores locales **solo después del ACK del FORM correspondiente**. Nunca inventa una aprobación/rechazo por llegar a 00:00: sigue consultando estado autenticado y exige que el Integrador confirme la decisión. Si la sede desactiva la aceptación manual (`orderAcceptance.enabled=false`), la compra web se bloquea hasta certificar formalmente ese recorrido; el modo Android no se copia sin verificar.
