@@ -84,6 +84,20 @@ export async function validateWebCheckout(input: {
   if (fee === null) throw new Error('No se recibió una tarifa de entrega validada.');
   if (input.mode === 'pickup' && fee !== 0)
     throw new Error('La cotización de recojo contiene un cargo inesperado.');
+  if (store.consultOrderAvailability === true) {
+    const availabilityUrl = (import.meta.env.DEV ? '/b3-mobile-api' : getB3MobileApiBase()) +
+      '/stores/' + encodeURIComponent(store.id) + '/agent-availability?appId=' +
+      encodeURIComponent(POLLOS_B3_APP_ID);
+    const availabilityResponse = await fetch(availabilityUrl, {
+      method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
+      headers: { Accept: 'application/json' }, signal: input.signal,
+    });
+    if (!availabilityResponse.ok)
+      throw new Error('No hay un agente disponible para validar la solicitud en esta sede.');
+    const availability: unknown = await availabilityResponse.json();
+    if (!isRecord(availability) || availability.available !== true)
+      throw new Error('La sede todavía no dispone de un agente para recibir pedidos.');
+  }
   if (!Array.isArray(raw.paymentMethods))
     throw new Error('El Integrador no informó los métodos de pago publicados.');
   const paymentMethods = [...new Set(raw.paymentMethods
