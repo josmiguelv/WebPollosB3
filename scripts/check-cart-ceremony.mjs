@@ -25,7 +25,7 @@ for (const [label, source, expected] of [
   ['Sobre con bordes cuidados',css,".b3-order-envelope{"],
   ['Vapor discreto',css,"@keyframes b3-ci-vapor-rise"],
   ['No alterar flujo de checkout',buy,"step==='payment'"],
-  ['No habilitar pagos reales',buy,'<button disabled type="button">Confirmar pedido'],
+  ['Pago solo con confirmación del agente',buy,'La confirmación depende del agente'],
 ]) assert.ok(source.includes(expected), label);
 assert.ok(home.includes("if (reduceMotion()) return;"),'Mantener animación original fuera de Carta');
 assert.ok(carta.includes('className="b3-ci-dish"'), 'No modificar tarjeta por fila');
