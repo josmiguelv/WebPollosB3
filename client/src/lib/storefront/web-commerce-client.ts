@@ -19,7 +19,7 @@ export type B3WebSession = {
  approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
  customerExternalId:string;revision:number;
  items:Array<{productId:string;quantity:number;name:string;line:number}>;
- subtotal:number;deliveryFeePen:number;mode:B3Mode;
+ subtotal:number;deliveryFeePen:number;mode:B3Mode;paymentMethods:B3Method[];
  address?:string;district?:string;reference?:string;date?:string;time?:string;
  customer:{firstName:string;lastName:string;phone:string;email?:string};
  messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string}>;
@@ -130,6 +130,7 @@ export function prepareImmediateWebOrder(input:{
   accessKey:uid(),createKey:'',formKey:uid(),createdAt:Date.now(),
   customerExternalId:anonymousId(),revision:checked.revision,items:checked.items,
   subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
+  paymentMethods:input.quote.paymentMethods.map(x=>x.toLowerCase()==='efectivo'?'cash':x.toLowerCase() as B3Method).filter(x=>METHODS.has(x)),
   ...(input.mode==='delivery'?{address,district,reference}:{}),
   customer, fingerprint:snapshot,
  };
