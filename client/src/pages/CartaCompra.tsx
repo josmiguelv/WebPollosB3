@@ -6,7 +6,7 @@ import { validateWebCheckout, type CheckoutQuote } from '@/lib/storefront/web-ch
 import {
   readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
-  readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage,
+  readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, closeDeliveredWebOrder,
   type B3WebSession, type B3Method,
 } from '@/lib/storefront/web-commerce-client';
 import {
@@ -80,7 +80,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const paymentRemaining=session?.paymentExpiresAt&&Number.isFinite(Date.parse(session.paymentExpiresAt))
     ?Math.max(0,Math.ceil((Date.parse(session.paymentExpiresAt)-clock)/1000)):null;
   const accepted=['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(session?.stage??'');
-  const canChat=session?.kind==='immediate'&&accepted&&!!session.interactionId;
+  const canChat=session?.kind==='immediate'&&accepted&&!!session.interactionId&&!session.communicationClosed;
   const stableStatus:Record<string,string>={
     PREPARED:'Solicitud preparada',CREATING:'Registrando solicitud',
     FORM_UNCERTAIN:'Verificando la entrega del formulario',
@@ -113,7 +113,17 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         if(!active)return;
         if(result.kind==='immediate'&&result.stage==='PAYMENT_PENDING')
           await readWebPaymentWindow(result);
-        if(active){displaySession(result);setNotice('');}
+        if(active){
+          if(result.kind==='immediate'&&result.stage==='CONFIRMED'&&
+             !result.communicationClosed&&result.messages?.some(m=>
+               ['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE')
+                 .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().replace(/[.!]+$/,'').trim()))){
+            // Backend verifies agent delivery before closing the chat; a failed close
+            // must not falsely mark the communication closed.
+            try{await closeDeliveredWebOrder(result);}catch{}
+          }
+          displaySession(result);setNotice('');
+        }
       }catch(e){if(active)setNotice(e instanceof Error?e.message:'No fue posible actualizar la solicitud.');}
       finally{checking=false;}
     };
@@ -366,7 +376,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 </button>}
               </>}
             {session?.stage==='AWAITING_VERIFICATION'&&
-              <p role="status" className="b3-ci-buyflow-note">El pago se envió para verificación. Aún no está confirmado por el agente.</p>}
+              <p role="status" className="b3-ci-buyflow-note">{session.kind==='reservation'?'Método de pago registrado. La reserva continúa pendiente de verificación; esto no acredita un cobro.':'El formulario de pago se envió para verificación. Aún no está confirmado por el agente.'}</p>}
             {session?.stage==='CONFIRMED'&&
               <p role="status" className="b3-ci-buyflow-note">El servidor confirmó el pedido. Puedes consultar su seguimiento desde Mis pedidos.</p>}
             {session&&['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage)&&
