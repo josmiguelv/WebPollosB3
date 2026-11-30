@@ -9,6 +9,7 @@ import type { CartItem } from '@/pages/Home';
  * Feature-gated: calls to mutable endpoints are never made on page load.
  */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid=(value:unknown):value is string=>typeof value==='string'&&UUID.test(value);
 const ACTIVE_KEY='b3-web-order-active-v2';
 const HISTORY_KEY='b3-web-order-history-v1';
 const API=()=>import.meta.env.DEV?'/b3-mobile-api':getB3MobileApiBase();
@@ -177,7 +178,7 @@ export async function quoteForGuest(data:B3Catalog,cart:CartItem[],dest:GuestDes
   else Object.assign(body,{address:dest.address.trim(),district:dest.district.trim(),city:'Lima',country:'Perú',
     latitude:dest.coordinates!.latitude,longitude:dest.coordinates!.longitude,useGps:true});
   const result=expect(await api('POST','/fulfillment/resolve',{body}),[200],'No fue posible cotizar la entrega');
-  if(!UUID.test(result.storeId)||result.mode!==dest.mode||result.revision!==data.revision||
+  if(!isUuid(result.storeId)||result.mode!==dest.mode||result.revision!==data.revision||
      !Array.isArray(result.paymentMethods)||typeof result.deliveryFeePen!=='number'||
      !Number.isFinite(result.deliveryFeePen)||result.deliveryFeePen<0)
     throw Error('La cotización no corresponde al catálogo actualizado.');
@@ -217,7 +218,7 @@ export async function newGuestOrder(data:B3Catalog,cart:CartItem[],dest:GuestDes
       ...(customer.email?{email:customer.email}:{})}};
   try{
     const r=expect(await api('POST','/interactions',{body,key:o.requestId}),[200,201],'No se pudo crear la solicitud');
-    if(!UUID.test(r.interactionId)||r.storeId!==quote.storeId||!['PENDING','ACCEPTED'].includes(String(r.status)))
+    if(!isUuid(r.interactionId)||r.storeId!==quote.storeId||!['PENDING','ACCEPTED'].includes(String(r.status)))
       throw Error('No recibimos una interacción válida del Integrador.');
     o.interactionId=r.interactionId as string;
     o.stage='FIRST_FORM_UNCERTAIN';saveActiveOrder(o);
@@ -238,7 +239,7 @@ export async function submitFirstForm(o:B3GuestOrder):Promise<B3GuestOrder>{
     body:{appId:POLLOS_B3_APP_ID,storeId:o.quote.storeId,type:'FORM',form},
     access:o.requestId,key:o.firstMessageKey,
   }),[200],'El servidor no confirmó la entrega del primer formulario');
-  if(r.delivered!==true||r.type!=='FORM'||r.interactionId!==o.interactionId||!UUID.test(r.messageId))
+  if(r.delivered!==true||r.type!=='FORM'||r.interactionId!==o.interactionId||!isUuid(r.messageId))
     throw Error('La entrega del formulario no quedó confirmada. No lo reenvíes automáticamente.');
   o.form1Acknowledged=true;o.firstAcknowledgedAt=now();o.stage='FIRST_WAITING';saveActiveOrder(o);
   return o;
@@ -261,7 +262,7 @@ export async function verifiedStatus(o:B3GuestOrder):Promise<B3VerifiedStatus>{
     [200],'No fue posible verificar la respuesta del asesor');
   if(res.interactionId!==o.interactionId||res.storeId!==o.quote.storeId||
     !Array.isArray(res.agentMessages)||res.agentMessages.length>100||
-    res.agentMessages.some((m:Json)=>!m||!UUID.test(m.id)||typeof m.text!=='string'))
+    res.agentMessages.some((m:Json)=>!m||!isUuid(m.id)||typeof m.text!=='string'))
     throw Error('El servidor devolvió un estado incompatible con este pedido.');
   return res as unknown as B3VerifiedStatus;
 }
@@ -280,7 +281,7 @@ export async function checkFirstDecision(o:B3GuestOrder):Promise<B3GuestOrder>{
     o.stage='PAYMENT_SELECTION';saveActiveOrder(o);
     return o;
   }
-  if(['RESOLVED','CLOSED'].includes(data.operationalConversationStatus)){o.stage='REJECTED';saveActiveOrder(o);}
+  if(['RESOLVED','CLOSED'].includes(data.operationalConversationStatus??'')){o.stage='REJECTED';saveActiveOrder(o);}
   return o;
 }
 export function signedReceiptImage(value:string):boolean{
@@ -350,7 +351,7 @@ export async function sendPaymentForm(o:B3GuestOrder,method:string,cashAmount:nu
     {appId:POLLOS_B3_APP_ID,storeId:o.quote.storeId,form};
   const r=expect(await api('POST',path,{body,access:o.requestId,key:o.paymentMessageKey}),[200],
     'No se pudo confirmar el formulario de pago');
-  if(r.interactionId!==o.interactionId||r.delivered!==true||r.type!=='FORM'||!UUID.test(r.messageId))
+  if(r.interactionId!==o.interactionId||r.delivered!==true||r.type!=='FORM'||!isUuid(r.messageId))
     throw Error('El formulario de pago tiene un resultado incierto. No se reenviará automáticamente.');
   o.paymentFormAcknowledged=true;o.paymentAcknowledgedAt=now();o.stage='PAYMENT_WAITING';saveActiveOrder(o);
   return o;
