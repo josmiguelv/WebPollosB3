@@ -231,3 +231,7 @@ Una creación POST con ACK perdido puede recuperarse únicamente desde la misma 
 ### Contadores oficiales en QA
 
 La web lee `orderAcceptance.enabled/minutes` y `paymentTimeEnabled/paymentWaitMinutes` desde `/config` cuando están publicados y genera contadores locales **solo después del ACK del FORM correspondiente**. Nunca inventa una aprobación/rechazo por llegar a 00:00: sigue consultando estado autenticado y exige que el Integrador confirme la decisión. Si la sede desactiva la aceptación manual (`orderAcceptance.enabled=false`), la compra web se bloquea hasta certificar formalmente ese recorrido; el modo Android no se copia sin verificar.
+
+## QA de checkout web basado en Android release
+
+Consultar [docs/WEB_CHECKOUT_QA.md](docs/WEB_CHECKOUT_QA.md) para contratos revisados, pasos del checkout como invitado, pruebas ejecutadas y bloqueos reales de activación. Rama `feat/pollos-b3-web-checkout-guest-20261130`; `VITE_B3_WEB_ORDER_ENABLED=false` de manera predeterminada. No se fusionó ni se desplegó en producción.
