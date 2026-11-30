@@ -1,3 +1,7 @@
+## Web Commerce — compra conectada (rama de revisión, 30/11/2026)
+
+Se incorporó un flujo de compra conectado al Integrador en la Carta existente, con compra invitada, pedidos inmediatos de delivery/recojo, reservas programadas, validación de la sede, primer y segundo FORM, decisiones comerciales del agente, recibos firmados para Yape/Plin, pago al recibir, cancelación y seguimiento de sesión. Mantiene la estructura/animaciones existentes. Es una rama en revisión: **la compra está deshabilitada de forma predeterminada** (`VITE_B3_WEB_ORDER_ENABLED=false`), sin compilación E2E acreditada ni despliegue a producción. Para alcance y límites ver `docs/WEB_CHECKOUT_COTIZACION_20261130.md`.
+
 # Pollos B3 — Web premium interactiva (v2, fase visual)
 
 Web original de **Pollos B3**, diseñada como canal comercial propio para móviles, tablets y escritorio, con identidad oficial (rojo #FE1601 obtenido del archivo de marca, blanco puro, negro, Montserrat y DM Sans). Proyecto React 19 + TypeScript + Vite. No utiliza temas ni constructores de sitios.
