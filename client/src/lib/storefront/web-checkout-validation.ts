@@ -56,7 +56,7 @@ export async function validateWebCheckout(input: {
     body.latitude = latitude;
     body.longitude = longitude;
   }
-  const url = import.meta.env.DEV ? '/b3-mobile-api/fulfillment/resolve' :
+  const url = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api/fulfillment/resolve' :
     getB3MobileApiBase() + '/fulfillment/resolve';
   const response = await fetch(url, {
     method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
@@ -85,7 +85,7 @@ export async function validateWebCheckout(input: {
   if (input.mode === 'pickup' && fee !== 0)
     throw new Error('La cotización de recojo contiene un cargo inesperado.');
   if (store.consultOrderAvailability === true) {
-    const availabilityUrl = (import.meta.env.DEV ? '/b3-mobile-api' : getB3MobileApiBase()) +
+    const availabilityUrl = (import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api' : getB3MobileApiBase()) +
       '/stores/' + encodeURIComponent(store.id) + '/agent-availability?appId=' +
       encodeURIComponent(POLLOS_B3_APP_ID);
     const availabilityResponse = await fetch(availabilityUrl, {
