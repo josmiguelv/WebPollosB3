@@ -27,6 +27,16 @@ function paymentImage(raw:string|undefined|null):string|undefined{
   return import.meta.env.DEV?raw.replace('/api/v1/mobile/images/','/b3-mobile-images/'):
     getB3MobileApiBase()+raw.slice('/api/v1/mobile'.length);
 }
+/** Solo descontar del carrito las unidades del pedido confirmado; la persona
+ * puede haber elegido otros artículos mientras la sede validaba su compra.
+ */
+export function purchasedCartRemaining(
+  current:CartItem[], purchased:B3GuestOrder['cart'],
+):Map<string,number>{
+  const ordered=new Map(purchased.map(item=>[item.id,item.qty]));
+  return new Map(current.map(item=>[item.key,
+    Math.max(0,item.qty-(ordered.get(item.productId)??0))]));
+}
 function parseCoordinates(value:string):{latitude:number;longitude:number}|undefined{
   const match=value.trim().match(/^(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})$/);
   if(!match)return;
@@ -150,7 +160,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const newOrder=()=>{
     if(!order||order.stage!=='CONFIRMED')return;
     clearForNextOrder(order);setOrder(null);setInfo('');
-    cart.forEach(item=>setQty(item.key,0));
+    // A pending/new basket is independent from the order just confirmed.
     onClose();
   };
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[step]);
@@ -166,7 +176,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         if(result.stage==='PAYMENT_SELECTION')setInfo('¡La sede aceptó tu pedido! Elige cómo deseas pagar.');
         else if(result.stage==='CONFIRMED') {
           setInfo('¡Pedido confirmado por la sede!');
-          cart.forEach(item=>setQty(item.key,0));
+          const remaining=purchasedCartRemaining(cart,result.cart);
+          cart.forEach(item=>{
+            const next=remaining.get(item.key);
+            if(next!==undefined&&next!==item.qty)setQty(item.key,next);
+          });
         } else if(result.stage==='REJECTED')setWarning('La sede rechazó o cerró la solicitud. No se efectuó ningún pago desde esta web.');
         if(['FIRST_WAITING','PAYMENT_WAITING'].includes(result.stage))timer=setTimeout(poll,interval);
       }catch(err){
