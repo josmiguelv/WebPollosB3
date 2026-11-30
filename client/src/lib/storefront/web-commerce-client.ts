@@ -297,8 +297,9 @@ export async function uploadWebReceipt(s:B3WebSession,file:File):Promise<string>
  const expectedOrigin=new URL(getB3MobileApiBase()).origin;
  if(image.protocol!=='https:'||image.origin!==expectedOrigin||
    image.username||image.password||image.hash||
-   !/^\\/api\\/v1\\/mobile\\/payment-receipts\\/images\\/[0-9a-f-]{36}$/i.test(image.pathname)||
-   image.searchParams.size!==1||! /^[a-f0-9]{64}$/i.test(image.searchParams.get('s')||'')){
+   !image.pathname.startsWith('/api/v1/mobile/payment-receipts/images/')||
+   !UUID.test(image.pathname.slice('/api/v1/mobile/payment-receipts/images/'.length))||
+   image.searchParams.size!==1||!/^[a-f0-9]{64}$/i.test(image.searchParams.get('s')||'')){
   throw Error('El comprobante no está firmado por el Integrador autorizado.');
  }
  return image.href;
