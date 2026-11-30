@@ -344,7 +344,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   <p>Plazo de pago: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
                 {pending&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                   onClick={cancel}>Cancelar solicitud</button>}
-                {session.stage==='PREPARED'&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
+                {['PREPARED','CREATING'].includes(session.stage)&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                   onClick={()=>run(async()=>displaySession(session.kind==='reservation'?
                     await submitWebReservation(session):await submitImmediateWebOrder(session)))}>Reintentar creación con el mismo identificador</button>}
                 {session.stage==='APPROVED'&&session.kind==='immediate'&&
