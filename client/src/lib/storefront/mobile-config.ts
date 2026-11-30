@@ -17,14 +17,14 @@ export async function loadMobileConfig(signal?: AbortSignal): Promise<B3MobileUp
   const endpoint = configuredEndpoint();
   // Vite proxy avoids CORS in local development. Production must enable CORS
   // for the deployed website, or configure a same-origin reverse proxy.
-  const url = import.meta.env.DEV ? '/b3-mobile-config?appId=' + encodeURIComponent(POLLOS_B3_APP_ID) : endpoint;
+  const url = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-config?appId=' + encodeURIComponent(POLLOS_B3_APP_ID) : endpoint;
   const response = await fetch(url, {
     signal, credentials: 'omit', cache: 'no-store',
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) throw new Error('Error HTTP ' + response.status + ' consultando locales B3.');
   const body: unknown = await response.json();
-  return normalizeMobileConfig(body, endpoint, import.meta.env.DEV);
+  return normalizeMobileConfig(body, endpoint, import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true');
 }
 const validCacheProduct = (value: unknown): value is B3Product => {
   if (!value || typeof value !== 'object') return false;
