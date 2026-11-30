@@ -11,6 +11,7 @@ import { AboutPage, AccountPage, CartPage, CheckoutPage, CommercialHero, Feature
 import './premium.css';
 import './menu-express.css';
 import { CartaInmersiva } from './CartaInmersiva';
+import { PrivacyPage, AccountDeletionPage } from './LegalPages';
 
 type Notice = { title: string; text: string } | null;
 export type CartItem = { key: string; productId: string; name: string; variant: string; unit: number; extras: string[]; qty: number; isCombo?: boolean };
@@ -352,12 +353,13 @@ function Locations({ data, openDelivery }: { data: B3Catalog | null; openDeliver
 function NoticeDialog({ notice, close }: { notice: {title:string;text:string}; close:()=>void }) { useBodyLock(true); return <div className="b3-overlay" role="presentation" onMouseDown={close}><section role="dialog" aria-modal="true" aria-labelledby="notice-title" className="notice-modal" onMouseDown={e=>e.stopPropagation()}><button className="floating-close" onClick={close} aria-label="Cerrar"><X size={20}/></button><span className="notice-mark"><CheckCircle2 size={28}/></span><p className="section-index">INFORMACIÓN IMPORTANTE</p><h2 id="notice-title">{notice.title}</h2><p>{notice.text}</p><button className="b3-pill b3-pill--dark" onClick={close}>ENTENDIDO <ArrowRight size={16}/></button></section></div>; }
 
 function Footer({ openChat, notice }: { openChat:()=>void; notice:(title:string,text:string)=>void }) {
-  return <footer className="footer-modern"><div className="footer-top-modern"><div><BrandImage className="footer-logo"/><p>La pollería más viral de Santa Anita.</p><span>SANTA ANITA · LIMA, PERÚ</span></div><div><b>EXPLORA</b><SiteLink to="/">Inicio</SiteLink><SiteLink to="/carta">Carta</SiteLink><SiteLink to="/combos">Combos</SiteLink><SiteLink to="/locales">Locales</SiteLink></div><div><b>CONVERSEMOS</b><button onClick={openChat}>Chat web <ArrowUpRight size={14}/></button>{([['Instagram',import.meta.env.VITE_B3_INSTAGRAM_URL],['TikTok',import.meta.env.VITE_B3_TIKTOK_URL],['Facebook',import.meta.env.VITE_B3_FACEBOOK_URL]] as Array<[string,string|undefined]>).filter(([,u]) => { try {return !!u && new URL(u).protocol === 'https:';}catch{return false;} }).map(([name,url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name} <ArrowUpRight size={14}/></a>)}</div><div className="footer-big-b3">B3</div></div><div className="footer-bottom-modern"><span>© {new Date().getFullYear()} POLLOS B3</span><span>EXPERIENCIA DIGITAL POR INTEGRA B2G</span><button onClick={()=>notice('Información legal','Las políticas, términos y el Libro de Reclamaciones deben vincularse a sus documentos oficiales antes del lanzamiento.')}>PRIVACIDAD · TÉRMINOS · LIBRO DE RECLAMACIONES</button></div></footer>;
+  return <footer className="footer-modern"><div className="footer-top-modern"><div><BrandImage className="footer-logo"/><p>La pollería más viral de Santa Anita.</p><span>SANTA ANITA · LIMA, PERÚ</span></div><div><b>EXPLORA</b><SiteLink to="/">Inicio</SiteLink><SiteLink to="/carta">Carta</SiteLink><SiteLink to="/combos">Combos</SiteLink><SiteLink to="/locales">Locales</SiteLink><SiteLink to="/privacidad">Política de privacidad</SiteLink><SiteLink to="/eliminar-cuenta">Eliminación de cuenta y datos</SiteLink></div><div><b>CONVERSEMOS</b><button onClick={openChat}>Chat web <ArrowUpRight size={14}/></button>{([['Instagram',import.meta.env.VITE_B3_INSTAGRAM_URL],['TikTok',import.meta.env.VITE_B3_TIKTOK_URL],['Facebook',import.meta.env.VITE_B3_FACEBOOK_URL]] as Array<[string,string|undefined]>).filter(([,u]) => { try {return !!u && new URL(u).protocol === 'https:';}catch{return false;} }).map(([name,url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name} <ArrowUpRight size={14}/></a>)}</div><div className="footer-big-b3">B3</div></div><div className="footer-bottom-modern"><span>© {new Date().getFullYear()} POLLOS B3</span><span>EXPERIENCIA DIGITAL POR INTEGRA B2G</span><SiteLink to="/privacidad">PRIVACIDAD</SiteLink><SiteLink to="/eliminar-cuenta">ELIMINAR CUENTA Y DATOS</SiteLink><button onClick={()=>notice('Información legal','Los términos y el Libro de Reclamaciones deben vincularse a sus documentos oficiales antes del lanzamiento.')}>TÉRMINOS · LIBRO DE RECLAMACIONES</button></div></footer>;
 }
 
 export default function Home() {
   const { data, demo, error } = usePublicStore();
   const route = useRoute();
+  const legalPage = route === '/privacidad' || route === '/eliminar-cuenta';
   const reducedAnimations = useReducedMotion();
   const publishedIds = useMemo(
     () => data?.revision === undefined ? null : new Set(data.products.map(p => p.id)),
@@ -468,7 +470,7 @@ export default function Home() {
   const openCart = () => setCartOpen(true);
   useEffect(() => { if(!toastTimer.current)return;return()=>{if(toastTimer.current)clearTimeout(toastTimer.current);}; },[]);
   return <LayoutGroup id="b3-shared-products"><div className={`b3-website${route === '/carta' ? ' b3-website--menu' : ''}`}>
-    <AnimatePresence>{intro&&(B3_CARTA_PILOT || route==='/')&&<Intro onDone={doneIntro} pilot={B3_CARTA_PILOT}/>}</AnimatePresence>
+    <AnimatePresence>{intro&&!legalPage&&(B3_CARTA_PILOT || route==='/')&&<Intro onDone={doneIntro} pilot={B3_CARTA_PILOT}/>}</AnimatePresence>
     <div className="microstrip"><span>POLLOS B3 · SANTA ANITA</span><span>LA POLLERÍA MÁS VIRAL DE SANTA ANITA <Flame size={13}/></span></div>
     <header className="b3-header"><SiteLink to="/" onClick={onNavigate} aria-label="Pollos B3, inicio"><BrandImage className="header-brand"/></SiteLink>
       <nav className="header-navigation" aria-label="Navegación principal">
@@ -479,7 +481,7 @@ export default function Home() {
         <button className="header-menu" onClick={()=>setMobileMenu(s=>!s)} aria-label={mobileMenu?'Cerrar menú':'Abrir menú'} aria-expanded={mobileMenu}><Menu size={24}/></button>
       </div></header>
     {mobileMenu&&<nav className="header-mobile-popover" aria-label="Menú adicional">{([['/','Inicio'],['/carta','La carta'],['/combos','Arma tu combo'],['/promociones','Promociones'],['/locales','Locales'],['/pedidos','Pedidos'],['/mi-cuenta','Mi cuenta'],['/nosotros','Nosotros'],['/ayuda','Ayuda']] as const).map(([href,label])=><SiteLink key={href} to={href} onClick={onNavigate}>{label} <ArrowUpRight size={17}/></SiteLink>)}<button onClick={()=>{setMobileMenu(false);setLocationOpen(true);}}>Elegir modalidad <MapPin size={17}/></button></nav>}
-    {demo&&<div className="design-preview-banner"><Sparkles size={15}/> VISTA DE DISEÑO — CATÁLOGO Y PRECIOS DE MUESTRA. SIN PEDIDOS REALES.</div>}
+    {demo&&!legalPage&&<div className="design-preview-banner"><Sparkles size={15}/> VISTA DE DISEÑO — CATÁLOGO Y PRECIOS DE MUESTRA. SIN PEDIDOS REALES.</div>}
     <AnimatePresence mode="wait" initial={false}><motion.main id="main-content" key={route} initial={reducedAnimations ? false : {opacity:0,y:10}} animate={{opacity:1,y:0}} exit={reducedAnimations ? undefined : {opacity:0,y:-6}} transition={{duration:reducedAnimations?0:.2}}>
       {route==='/' && <>
         <Hero onOrder={()=>setLocationOpen(true)} preview={demo}/>
@@ -501,14 +503,16 @@ export default function Home() {
       {route==='/mi-cuenta'&&<AccountPage onChat={()=>setChatOpen(true)}/>}
       {route==='/nosotros'&&<AboutPage/>}
       {route==='/ayuda'&&<HelpPage onChat={()=>setChatOpen(true)}/>}
+      {route==='/privacidad'&&<PrivacyPage/>}
+      {route==='/eliminar-cuenta'&&<AccountDeletionPage/>}
       {route==='/404'&&<NotFoundPage/>}
     </motion.main></AnimatePresence>
     <Footer openChat={()=>setChatOpen(true)} notice={notify}/>
-    <button className={`cart-floating-modern ${count?'has-items':''} ${cartBounce?'is-bouncing':''}`} onClick={openCart} aria-label={`Ver carrito: ${count} productos, ${soles(total)}`}><ShoppingBag size={19}/><span>VER CARRITO</span><b>{count}</b>{count>0&&<strong>{soles(total)}</strong>}</button>
+    {!legalPage&&<button className={`cart-floating-modern ${count?'has-items':''} ${cartBounce?'is-bouncing':''}`} onClick={openCart} aria-label={`Ver carrito: ${count} productos, ${soles(total)}`}><ShoppingBag size={19}/><span>VER CARRITO</span><b>{count}</b>{count>0&&<strong>{soles(total)}</strong>}</button>}
     <TuVersoChat open={chatOpen} setOpen={setChatOpen}/>
-    <nav className="bottom-nav-modern" aria-label="Navegación móvil">
+    {!legalPage&&<nav className="bottom-nav-modern" aria-label="Navegación móvil">
       {([['/','Inicio',Flame],['/carta','Carta',UtensilsCrossed],['/pedidos','Pedidos',ShoppingBag],['/mi-cuenta','Mi cuenta',UserRound]] as const).map(([href,label,Icon])=><SiteLink key={href} to={href} onClick={onNavigate} aria-current={route===href?'page':undefined}><Icon size={19}/><span>{label}</span></SiteLink>)}
-    </nav>
+    </nav>}
     <AnimatePresence>{openProduct&&<ProductDetail key={openProduct.id} product={openProduct} close={()=>setOpenProduct(null)} add={addToCart}/>}</AnimatePresence>
     <AnimatePresence>{cartOpen&&<CartDrawer cart={cart} total={total} setQty={setQty} close={()=>setCartOpen(false)} openDelivery={()=>{setCartOpen(false);navigate('/checkout');}}/>}</AnimatePresence>
     {locationOpen&&<LocationPicker data={data} close={()=>setLocationOpen(false)} set={setDelivery}/>}
