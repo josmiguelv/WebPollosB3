@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, ShieldCheck, Sho
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import {
-  readWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
+  readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
   readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage,
   type B3WebSession, type B3Method,
@@ -55,6 +55,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const enabled=import.meta.env.VITE_B3_WEB_ORDER_ENABLED==='true';
   const index=steps.indexOf(step);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
+  const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
   const stores=(data?.stores||[]).filter(s=>s.available!==false&&s.pickupEnabled!==false&&s.open!==false);
   const store=stores.find(s=>s.id===storeId);
   const fingerprint=JSON.stringify({
@@ -137,7 +138,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     {enableHighAccuracy:true,timeout:12000,maximumAge:0});
   };
   const validate=()=>run(async()=>{
-    if(!data||demo||!validDestination||!validContact)throw Error('Completa los datos y usa productos oficiales.');
+    if(!data||demoInCart||!validDestination||!validContact)throw Error('Completa los datos y usa productos oficiales.');
     setQuote(null);setReservationQuote(null);setMethod(null);setValidatedKey('');
     if(schedule==='later'){
       const q=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
@@ -149,7 +150,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     setValidatedKey(fingerprint);
   });
   const submit=()=>run(async()=>{
-    if(!enabled||demo||!data||!activeQuote)throw Error('No se ha validado el pedido.');
+    if(!enabled||demoInCart||!data||!activeQuote)throw Error('No se ha validado el pedido.');
     if(session&&!['REJECTED','CANCELLED','EXPIRED'].includes(session.stage))
       throw Error('Primero finaliza o cancela tu solicitud anterior.');
     let prepared:B3WebSession;
@@ -188,6 +189,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     displaySession(await sendImmediatePayment(session,{method,imageUrl}));
     setReceipt(null);
   });
+  const newOrder=()=>{
+    if(session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
+    clearFinishedWebSession();setSession(null);setQuote(null);setReservationQuote(null);
+    setValidatedKey('');setMethod(null);setReceipt(null);setError('');setNotice('');setStep('cart');
+  };
   const cancel=()=>run(async()=>{
     if(!session)throw Error('No hay una solicitud activa.');
     if(session.stage==='CREATING'&&!session.interactionId&&!session.reservationId)
@@ -311,10 +317,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 activeQuote?soles(total+activeQuote.deliveryFeePen):'Por confirmar'}</b></div>
             </div>
             {!session&&<>
-              <button type="button" className="b3-ci-buyflow-clear" disabled={busy||demo||!data||!validDestination||!validContact}
+              <button type="button" className="b3-ci-buyflow-clear" disabled={busy||demoInCart||!data||!validDestination||!validContact}
                 onClick={validate}>{busy?'Validando…':'Validar cobertura, horario y métodos de pago'}</button>
               {activeQuote&&<p className="b3-ci-buyflow-note">Cotización provisional validada. El agente confirma la disponibilidad comercial.</p>}
-              {activeQuote&&!demo&&enabled&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
+              {activeQuote&&!demoInCart&&enabled&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                 onClick={submit}>Solicitar aprobación del pedido</button>}
               {!enabled&&<p className="b3-ci-buyflow-note">El envío de pedidos desde esta web aún no está activado en su configuración.</p>}
             </>}
@@ -363,6 +369,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <p role="status" className="b3-ci-buyflow-note">El pago se envió para verificación. Aún no está confirmado por el agente.</p>}
             {session?.stage==='CONFIRMED'&&
               <p role="status" className="b3-ci-buyflow-note">El servidor confirmó el pedido. Puedes consultar su seguimiento desde Mis pedidos.</p>}
+            {session&&['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage)&&
+              <button type="button" className="b3-ci-buyflow-clear" onClick={newOrder}>Preparar otro pedido</button>}
             {session?.stage==='FORM_UNCERTAIN'&&
               <p role="alert" className="b3-ci-buyflow-note">La respuesta del primer formulario es incierta. No lo volveremos a enviar automáticamente para evitar duplicados.</p>}
             {session?.stage==='PAYMENT_UNCERTAIN'&&
@@ -381,7 +389,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             </div>}
             {notice&&<p role="status" className="b3-ci-buyflow-note">{notice}</p>}
             {error&&<p role="alert" className="b3-ci-buyflow-note">{error}</p>}
-            {demo&&<p className="b3-ci-buyflow-note">Los productos de demostración no se pueden pedir ni pagar.</p>}
+            {demoInCart&&<p className="b3-ci-buyflow-note">Los productos de demostración no se pueden pedir ni pagar.</p>}
             <div className="b3-ci-buyflow-warning"><ShieldCheck size={23}/><div>
               <b>Validación comercial segura</b>
               <p>No se consideran pedidos confirmados por una simple cotización ni por una asignación técnica del agente.</p>
@@ -392,7 +400,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     </div>
     <footer className="b3-ci-buyflow-footer">
       <div><span>Subtotal</span><strong>{soles(session?.subtotal??total)}</strong></div>
-      {demo&&<small>Precios de demostración; no oficiales.</small>}
+      {demoInCart&&<small>Los productos del carrito son demostrativos.</small>}
       {step==='payment'?<button type="button" disabled><ShieldCheck size={18}/>
         {session?.stage==='CONFIRMED'?'Pedido confirmado':'La confirmación depende del agente'}</button>:
         <button type="button" disabled={!valid||!!pending} onClick={next}>
