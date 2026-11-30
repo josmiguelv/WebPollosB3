@@ -326,6 +326,8 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
  // Baseline before second FORM; the first commercial ACCEPTED must not confirm payment.
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const status=await request('/interactions/'+s.interactionId+'/status?'+params,{accessKey:s.accessKey});
+ if(status.messagesAvailable!==true||!Array.isArray(status.agentMessages))
+  throw Error('No se pudo obtener el historial verificado del agente. No enviaremos un segundo FORM sin distinguir la aprobación anterior.');
  s.paymentBaseline=Array.isArray(status.agentMessages)?
   status.agentMessages.filter((m):m is B3AgentMessage=>!!m&&typeof m==='object'&&typeof m.id==='string')
    .map(m=>m.id):[];
