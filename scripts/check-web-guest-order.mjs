@@ -60,6 +60,14 @@ assert.equal(engine.webOrderEnabled(),false,'Operaciones mutables desactivadas p
 assert.ok(source.includes("sessionStorage.setItem(ACTIVE_KEY"),'Idempotencia durable por pestaña');
 assert.ok(source.includes("sessionStorage.setItem(HISTORY_KEY"),'Pedidos confirmados independientes');
 assert.ok(source.includes("messagesAvailable!==true"),'Un historial no verificado no autoriza compras');
+assert.equal(typeof engine.resumeGuestCreation,'function','Recuperación de creación usando la misma clave');
+assert.equal(typeof engine.clearClosedOrder,'function','Borrar solo solicitudes cerradas');
+assert.ok(source.includes("return sendCreationOnce(current)"),'Recuperación crea el mismo cuerpo/clave, no nuevo intento');
+assert.ok(source.includes("o.stage='RECEIPT_UNCERTAIN';saveActiveOrder(o)"),'No duplicar subida de comprobantes con resultado incierto');
+assert.ok(source.includes("if(!o.interactionId)\n    throw Error('Aún no sabemos"),'No cancelar una solicitud que quizá existe sin ACK');
+assert.ok(ui.includes('Retomar creación segura del pedido'),'Recuperar intento anterior desde checkout');
+assert.ok(ui.includes('Pedidos confirmados en esta pestaña'),'Historial local visible');
+assert.ok(ui.includes('clearClosedOrder(order)'),'No dejar solicitud terminada estancada');
 assert.ok(source.includes("key:o.firstMessageKey")&&source.includes("key:o.paymentMessageKey"),'Claves separadas por FORM');
 assert.ok(source.includes("r.delivered!==true")&&source.includes("!isUuid(r.messageId)"),'ACK verificado');
 assert.ok(source.includes("paymentBaselineIds"),'Segunda aceptación independiente');
