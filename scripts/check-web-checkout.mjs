@@ -17,4 +17,24 @@ const commerce=fs.readFileSync('client/src/lib/storefront/web-commerce-client.ts
 for(const route of ['/interactions','/message','/status','/cancel','/payment-receipt','/payment'])
  assert.ok(commerce.includes(route), 'Falta ruta contractual del Integrador: '+route);
 assert.ok(!commerce.includes('/api/admin/'), 'No usar endpoints administrativos');
-console.log('PASS: cotización pública con revisión, cobertura y medios publicados; compra real protegida.');
+const commerceFiles=[
+ 'client/src/lib/storefront/web-commerce-client.ts',
+ 'client/src/lib/storefront/web-reservations-client.ts',
+ 'client/src/pages/WebOrdersLive.tsx',
+];
+for(const file of commerceFiles)assert.ok(fs.existsSync(file),'Falta módulo web: '+file);
+const checkout=fs.readFileSync('client/src/lib/storefront/web-commerce-client.ts','utf8');
+const reservations=fs.readFileSync('client/src/lib/storefront/web-reservations-client.ts','utf8');
+const adapter=fs.readFileSync('client/src/lib/storefront/mobile-config-adapter.ts','utf8');
+for(const token of ['Idempotency-Key','X-Order-Access-Key','FORM_UNCERTAIN','PAYMENT_UNCERTAIN',
+ '/payment-receipt/upload','/payment-receipt','PAYMENT_PENDING','paymentBaseline',
+ 'paymentMethods.includes','communication-close','sessionStorage'])assert.ok(checkout.includes(token),
+ 'No omitir protección de compra web: '+token);
+for(const token of ['/reservations/quote','/reservations/by-key/','/reservations','paymentMethods.includes'])assert.ok(reservations.includes(token),
+ 'Contrato de reserva incompleto: '+token);
+assert.ok(adapter.includes('paymentImages')&&adapter.includes('paymentOptions'),'Fotos oficiales de pago obligatorias');
+assert.ok(view.includes('paymentImage'),'El checkout debe mostrar la imagen de pago publicada');
+assert.ok(!view.includes("['Yape','Plin','Tarjeta','Pago al recibir']"),'Prohibidos medios simulados');
+assert.ok(!checkout.includes('/api/admin/')&&!reservations.includes('/api/admin/'),
+ 'Prohibido usar API administrativa');
+console.log('PASS: contratos, pagos publicados, recepción segura, reservas y estados reales');
