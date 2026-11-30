@@ -56,3 +56,35 @@
 .b3-website--menu .b3-ci-buyflow-footer>button:disabled{opacity:.43;cursor:not-allowed}
 .b3-website--menu .b3-ci-buyflow-footer small{display:block;margin:8px 0;color:var(--ci-muted);font-size:10px;line-height:1.5;text-align:center}
 @media(max-width:680px){.b3-website--menu .b3-ci-buyflow-head{min-height:68px;padding:8px 12px}.b3-website--menu .b3-ci-buyflow-head button{width:38px;height:38px}.b3-website--menu .b3-ci-buyflow-head h1{font-size:19px}.b3-website--menu .b3-ci-buyflow-main{padding:15px 14px 160px}.b3-website--menu .b3-ci-buyflow-progress{padding:10px 14px}.b3-website--menu .b3-ci-buyflow-item{grid-template-columns:55px minmax(0,1fr);gap:9px}.b3-website--menu .b3-ci-buyflow-thumb{width:55px;height:55px}.b3-website--menu .b3-ci-buyflow-quantity{grid-column:2}.b3-website--menu .b3-ci-buyflow-footer{padding:12px 14px max(14px,env(safe-area-inset-bottom))}}
+
+/* Extensiones de checkout invitado B3: exclusivamente dentro de cuatro pasos existentes */
+.b3-website--menu .b3-ci-guest-choice{display:grid;gap:9px;margin:0 0 21px}
+.b3-website--menu .b3-ci-guest-selected{display:flex;gap:10px;align-items:center;border:1px solid var(--ci-accent);background:var(--ci-card);border-radius:12px;padding:14px}
+.b3-website--menu .b3-ci-guest-selected svg{flex:none;color:var(--ci-accent)}
+.b3-website--menu .b3-ci-guest-selected b,.b3-website--menu .b3-ci-guest-selected small{display:block}
+.b3-website--menu .b3-ci-guest-selected b{font-size:14px}
+.b3-website--menu .b3-ci-guest-selected small{color:var(--ci-muted);font-size:11px;margin-top:5px}
+.b3-website--menu .b3-ci-guest-soon{display:flex;align-items:center;gap:10px;font-size:12px;line-height:1.5;color:var(--ci-muted);padding:4px 12px}
+.b3-website--menu .b3-ci-geo-card{display:grid;gap:11px;border:1px solid var(--ci-line);border-radius:13px;padding:15px;background:var(--ci-card)}
+.b3-website--menu .b3-ci-geo-card strong{display:flex;align-items:center;gap:9px;font-size:13px}
+.b3-website--menu .b3-ci-geo-card>p{margin:0;color:var(--ci-muted);font-size:12px;line-height:1.6}
+.b3-website--menu .b3-ci-geo-card button{border:1px solid var(--ci-accent);background:transparent;color:var(--ci-fg);border-radius:10px;min-height:43px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:800}
+.b3-website--menu .b3-ci-geo-card>small{font-size:11px;line-height:1.5;color:var(--ci-muted)}
+.b3-website--menu .b3-ci-geo-card .b3-ci-geo-ready{display:flex;gap:6px;align-items:center;color:#62af68;font-weight:700}
+.b3-website--menu .b3-ci-buyflow-order-status{display:grid;gap:8px;background:var(--ci-card);border:1px solid var(--ci-line);padding:17px;border-radius:13px;margin-bottom:19px}
+.b3-website--menu .b3-ci-buyflow-order-status>small{font-size:10px;color:var(--ci-accent);font-weight:800;letter-spacing:.07em}
+.b3-website--menu .b3-ci-buyflow-order-status>strong{font:800 18px/1.35 'DM Sans',sans-serif;letter-spacing:-.02em}
+.b3-website--menu .b3-ci-buyflow-order-status>p{margin:0;color:var(--ci-muted);font-size:12px;line-height:1.6;display:flex;gap:9px;align-items:center}
+.b3-website--menu .b3-ci-loading{animation:b3-ci-order-spin 1.3s linear infinite;flex:none}
+@keyframes b3-ci-order-spin{to{transform:rotate(360deg)}}
+.b3-website--menu .b3-ci-flow-error,.b3-website--menu .b3-ci-flow-info{font-size:12px;line-height:1.6;padding:12px 15px;border-radius:10px;margin:15px 0}
+.b3-website--menu .b3-ci-flow-error{color:#ffd8ce;background:#4a1d16;border:1px solid #8c3025}
+.b3-website--menu .b3-ci-flow-info{background:var(--ci-card);border:1px solid var(--ci-line);color:var(--ci-fg)}
+.b3-website--menu .b3-ci-pay-extra{margin-top:16px}
+.b3-website--menu .b3-ci-pay-qr{display:grid;place-items:center;gap:10px;padding:16px;border-radius:13px;background:#fdf9f1}
+.b3-website--menu .b3-ci-pay-qr img{width:min(220px,80%);max-height:250px;object-fit:contain}
+.b3-website--menu .b3-ci-pay-qr p{color:#332522;font-size:12px;text-align:center}
+.b3-website--menu .b3-ci-cancel-order{display:block;border:1px solid var(--ci-line);border-radius:10px;color:var(--ci-muted);background:transparent;padding:12px 16px;margin:15px 0;font-size:12px;font-weight:800}
+.b3-website--menu .b3-ci-buyflow-success{display:flex;gap:12px;align-items:center;background:#12321f;color:#cbf5d4;padding:15px;border-radius:12px;margin:16px 0;font-size:12px;line-height:1.6}
+.b3-website--menu .b3-ci-buyflow-success svg{flex:none}
+@media(prefers-reduced-motion:reduce){.b3-website--menu .b3-ci-loading{animation:none}}
