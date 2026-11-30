@@ -32,7 +32,7 @@ const HISTORY_KEY='b3-web-completed-orders-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const METHODS=new Set(['yape','plin','cash','card']);
 function uid(){if(!crypto?.randomUUID)throw Error('La compra necesita HTTPS para crear identificadores seguros.');return crypto.randomUUID();}
-function apiRoot(){return import.meta.env.DEV?'/b3-mobile-api':getB3MobileApiBase();}
+function apiRoot(){return import.meta.env.DEV||import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY==='true' ? '/b3-mobile-api' : getB3MobileApiBase();}
 function ensureEnabled(){if(import.meta.env.VITE_B3_WEB_ORDER_ENABLED!=='true')throw Error('El envío de pedidos web está deshabilitado.');}
 function anonymousId(){
  let id=sessionStorage.getItem(CUSTOMER_KEY);
