@@ -13,12 +13,12 @@ for(const [name,text,part] of [
 ['Redirección al piloto',main,"'/carta'"],['Rutas ocultas',navigation,'B3_CARTA_PILOT'],
 ['Subflujo carrito',compra,"step==='cart'"],['Subflujo entrega',compra,"step==='delivery'"],
 ['Subflujo contacto',compra,"step==='contact'"],['Subflujo pago',compra,"step==='payment'"],
-['Confirmación bloqueada',compra,'<button disabled type="button">Confirmar pedido'],
+['Confirmación vinculada al estado real',compra,'La confirmación depende del agente'],
 ['Diseño confinado',styles,'.b3-website--menu .b3-ci-buyflow'],['Carrito persistente',home,'usePersistentCart'],
 ['Fichas animadas',home,'<ProductDetail'],['Giro Canvas',home,'<SpinCanvas'],['Historias',home,'4500']])
 assert.ok(text.includes(part),'Falta: '+name);
 assert.ok(!compra.includes('navigate('),'El proceso no debe salir a otra ruta');
-assert.ok(!compra.includes('fetch('),'No realizar pedidos hasta integrar backend');
+assert.ok(!compra.includes('fetch('),'El componente no debe implementar transporte HTTP directamente');
 console.log('Compra de Carta en web-app: PASS (verificación estática).');
 
 const subtotalArg = carta.match(/export function CartaInmersiva\(\{[^}]*\btotal\b[^}]*\}\s*:\s*Props\)/);
