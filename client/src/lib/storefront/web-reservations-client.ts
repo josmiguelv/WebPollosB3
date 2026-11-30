@@ -132,6 +132,7 @@ export async function submitWebReservation(s:B3WebSession):Promise<B3WebSession>
  if(typeof result.id!=='string'||!UUID.test(result.id))
   throw Error('El Integrador no devolvió el identificador de reserva.');
  s.reservationId=result.id;
+ delete (s as B3WebSession & {coordinates?:{latitude:number;longitude:number}}).coordinates;
  s.stage=result.status==='AWAITING_PAYMENT'?'APPROVED':
   result.status==='CONFIRMED'?'CONFIRMED':
   result.status==='REJECTED'?'REJECTED':
@@ -168,6 +169,7 @@ export async function selectWebReservationPayment(s:B3WebSession,method:B3Method
  enabled();
  if(s.kind!=='reservation'||s.stage!=='APPROVED'||!s.reservationId)
   throw Error('La reserva todavía no está aprobada para pagar.');
+ if(!s.paymentMethods.includes(method))throw Error('El método no está publicado para esta sede.');
  if(method==='card')throw Error('La web no tiene una pasarela de tarjeta verificada.');
  const result=await api('/reservations/'+s.reservationId+'/payment','POST',
   {appId:s.appId,method},s.accessKey);
