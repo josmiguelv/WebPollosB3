@@ -68,6 +68,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const methods=session?.paymentMethods??(
     activeQuote?.paymentMethods.map(m=>String(m).toLowerCase()==='efectivo'?'cash' as const:
       String(m).toLowerCase() as B3Method).filter(m=>Object.hasOwn(methodLabel,m))??[]);
+  const paymentImage=method && data ? (
+    data.stores.find(x=>x.id===(session?.storeId??activeQuote?.storeId))?.paymentOptions?.[
+      session?.kind==='reservation'?'reservation':session?.mode??mode
+    ]?.find(x=>x.method===method)?.imageUrl || data.paymentImages?.[method] || null
+  ):null;
   const validDestination=mode==='pickup'?!!store:
     address.trim().length>=6&&district.trim().length>=2&&!!coords;
   const validContact=person.name.trim().split(/\s+/).filter(Boolean).length>=2&&
@@ -194,6 +199,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         throw Error('Ingresa el monto de efectivo con el que pagarás.');
       displaySession(await sendImmediatePayment(session,{method,cashAmount:amount}));return;
     }
+    if(!paymentImage)throw Error('La sede no publicó una imagen oficial de pago. No realices una transferencia sin datos verificados.');
     if(!receipt)throw Error('Adjunta el comprobante de Yape o Plin antes de continuar.');
     const imageUrl=await uploadWebReceipt(session,receipt);
     displaySession(await sendImmediatePayment(session,{method,imageUrl}));
@@ -364,6 +370,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   <div className="b3-ci-buyflow-fields"><label>¿Con cuánto efectivo pagarás?
                     <input inputMode="decimal" value={cashAmount} onChange={e=>setCashAmount(e.target.value)}
                       placeholder="Ej. 100.00"/></label></div>}
+                {method&&['yape','plin'].includes(method)&&
+                  <div className="b3-ci-buyflow-fields">
+                    {paymentImage?<div>
+                      <img src={paymentImage} alt={'Datos de pago oficiales de '+methodLabel[method]}
+                        style={{display:'block',width:'100%',maxWidth:300,margin:'12px auto',objectFit:'contain'}}/>
+                      <p>Comprueba que el destinatario corresponde a Pollos B3 antes de pagar.</p>
+                    </div>:<p role="alert">
+                      La sede no ha publicado una imagen oficial de este medio. No efectúes un pago ni envíes un comprobante.
+                    </p>}
+                  </div>}
                 {method&&['yape','plin'].includes(method)&&session.kind==='immediate'&&
                   <div className="b3-ci-buyflow-fields"><label>Comprobante de pago (JPG, PNG o WebP)
                     <input type="file" accept="image/jpeg,image/png,image/webp"
@@ -371,7 +387,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                     <small>Solo adjunta el comprobante de un pago realizado a los datos oficiales mostrados por el negocio. Esta web no genera cobros.</small>
                   </div>}
                 {method&&method!=='card'&&<button type="button" className="b3-ci-buyflow-clear"
-                  disabled={busy||method==='card'} onClick={pay}>
+                  disabled={busy||method==='card'||(['yape','plin'].includes(method)&&!paymentImage)} onClick={pay}>
                   {session.kind==='reservation'?'Registrar método de pago de reserva':'Enviar formulario de pago para validación'}
                 </button>}
               </>}
