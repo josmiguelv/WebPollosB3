@@ -16,6 +16,7 @@ export type B3WebSession = {
  accessKey:string;createKey:string;formKey:string;paymentFormKey?:string;
  createdAt:number;acceptedAt?:number;paymentExpiresAt?:string|null;
  firstFormSent?:boolean;paymentFormSent?:boolean;paymentMethod?:B3Method;
+ communicationClosed?:boolean;
  approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
  customerExternalId:string;revision:number;
  items:Array<{productId:string;quantity:number;name:string;line:number}>;
@@ -368,5 +369,6 @@ export async function closeDeliveredWebOrder(s:B3WebSession):Promise<B3WebSessio
  await request('/interactions/'+s.interactionId+'/communication-close',{
   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
   accessKey:s.accessKey});
- return s;
+ s.communicationClosed=true;
+ return saveWebSession(s);
 }
