@@ -291,9 +291,17 @@ export async function uploadWebReceipt(s:B3WebSession,file:File):Promise<string>
  const query=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const response=await request('/interactions/'+s.interactionId+'/payment-receipt/upload?'+query,{
   method:'POST',raw:file,contentType:file.type,accessKey:s.accessKey});
- if(typeof response.imageUrl!=='string'||!response.imageUrl.startsWith('https://'))
-  throw Error('El comprobante no obtuvo una URL verificada del Integrador.');
- return response.imageUrl;
+ if(typeof response.imageUrl!=='string')
+  throw Error('El comprobante no obtuvo una URL válida.');
+ const image=new URL(response.imageUrl);
+ const expectedOrigin=new URL(getB3MobileApiBase()).origin;
+ if(image.protocol!=='https:'||image.origin!==expectedOrigin||
+   image.username||image.password||image.hash||
+   !/^\\/api\\/v1\\/mobile\\/payment-receipts\\/images\\/[0-9a-f-]{36}$/i.test(image.pathname)||
+   image.searchParams.size!==1||! /^[a-f0-9]{64}$/i.test(image.searchParams.get('s')||'')){
+  throw Error('El comprobante no está firmado por el Integrador autorizado.');
+ }
+ return image.href;
 }
 export async function sendImmediatePayment(s:B3WebSession,input:{
  method:B3Method;imageUrl?:string;cashAmount?:number;
