@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
+import { validateWebCheckout, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import './carta-compra.css';
@@ -18,17 +19,43 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [storeId,setStoreId] = useState(delivery.storeId);
   const [person,setPerson] = useState({name:'',phone:'',email:'',note:''});
   const [payment,setPayment] = useState('');
+  const [district,setDistrict] = useState('');
+  const [coords,setCoords] = useState<{latitude:number;longitude:number}|null>(delivery.coords ?? null);
+  const [locating,setLocating] = useState(false);
+  const [quote,setQuote] = useState<CheckoutQuote|null>(null);
+  const [validating,setValidating] = useState(false);
+  const [validationError,setValidationError] = useState('');
+  const [validatedKey,setValidatedKey] = useState('');
   const reduced = useReducedMotion();
   const index = steps.indexOf(step);
   const count = cart.reduce((sum,item)=>sum+item.qty,0);
-  const stores = (data?.stores || []).filter(s=>s.available!==false && s.pickupEnabled!==false);
+  const stores = (data?.stores || []).filter(s=>s.available!==false && s.pickupEnabled!==false && s.open!==false);
+  const snapshot = JSON.stringify({cart:cart.map(i=>[i.key,i.productId,i.qty,i.unit,i.extras]),revision:data?.revision,mode,storeId,address,district,reference,coords});
+  const currentQuote = snapshot===validatedKey ? quote : null;
   const store = stores.find(s=>s.id===storeId);
-  const validDestination = mode==='delivery' ? address.trim().length>=5 : !!store;
+  const validDestination = mode==='delivery' ? address.trim().length>=6 && district.trim().length>=2 && !!coords : !!store;
   const validContact = person.name.trim().length>=3 && /^[+]?[0-9 -]{8,16}$/.test(person.phone.trim()) && (!person.email || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(person.email));
   const valid = step==='cart' ? count>0 : step==='delivery' ? validDestination : step==='contact' ? validContact : false;
+  const locate = () => {
+    if(!navigator.geolocation){setValidationError('Este navegador no permite usar la ubicación.');return;}
+    setLocating(true);setValidationError('');
+    navigator.geolocation.getCurrentPosition(position=>{
+      setCoords({latitude:position.coords.latitude,longitude:position.coords.longitude});
+      setLocating(false);
+    },()=>{setLocating(false);setValidationError('No se obtuvo la ubicación. Autoriza la ubicación y vuelve a intentarlo.');},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  };
+  const validate = async () => {
+    if (!data || demo || !validDestination || !validContact || !cart.length) return;
+    setValidating(true);setValidationError('');setQuote(null);setPayment('');
+    try {
+      const response=await validateWebCheckout({data,cart,mode,storeId,latitude:coords?.latitude,longitude:coords?.longitude});
+      setQuote(response);setValidatedKey(snapshot);
+    } catch(error) {setValidationError(error instanceof Error?error.message:'No se pudo validar el pedido.');}
+    finally {setValidating(false);}
+  };
   const next = () => {
     if(!valid || index>=3) return;
-    if(step==='delivery') setDelivery({mode,address:mode==='delivery'?[address.trim(),reference.trim()].filter(Boolean).join(' · '):'',storeId:mode==='pickup'?storeId:''});
+    if(step==='delivery') setDelivery({mode,address:mode==='delivery'?[address.trim(),district.trim(),reference.trim()].filter(Boolean).join(' · '):'',storeId:mode==='pickup'?storeId:'',...(mode==='delivery'&&coords?{coords}:{})});
     setStep(steps[index+1]);
   };
   const back = () => { if(index===0) onClose(); else setStep(steps[index-1]); };
@@ -62,16 +89,18 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           <button type="button" className={mode==='pickup'?'selected':''} aria-pressed={mode==='pickup'} onClick={()=>setMode('pickup')}><Store size={24}/><b>Recojo</b><small>En el local</small></button>
         </div>
         {mode==='delivery'?<div className="b3-ci-buyflow-fields">
-          <label>Dirección<input autoComplete="street-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="Calle, número y distrito"/></label>
+          <label>Dirección<input autoComplete="street-address" value={address} onChange={e=>{setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/></label>
+          <label>Distrito<input autoComplete="address-level2" value={district} onChange={e=>setDistrict(e.target.value)} placeholder="Distrito"/></label>
+          <button className="b3-ci-buyflow-clear" type="button" onClick={locate} disabled={locating}>{locating?'Consultando ubicación…':coords?'✓ Ubicación registrada · Actualizar':'Usar mi ubicación para validar delivery'}</button>
           <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, casa o referencia"/></label>
-          <p>El costo del reparto y la cobertura todavía están pendientes de validación.</p>
+          <p>Tu ubicación se utiliza únicamente al solicitar la cotización. El costo final lo determina el Integrador.</p>
         </div>:<div className="b3-ci-buyflow-fields">
           <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}><option value="">Selecciona un local</option>{stores.map(s=><option key={s.id} value={s.id}>{s.name} — {s.address}</option>)}</select></label>
           {!stores.length&&<p>Los locales oficiales aparecerán cuando se conecte el administrador.</p>}
         </div>}
       </>}
       {step==='contact'&&<>
-        <p className="b3-ci-buyflow-note">Completa tus datos para revisar la experiencia de compra. Esta vista no envía información ni crea cuentas.</p>
+        <p className="b3-ci-buyflow-note">Continúa como invitado. No es necesario crear una cuenta para preparar tu solicitud.</p>
         <div className="b3-ci-buyflow-fields">
           <label>Nombre y apellido<input autoComplete="name" value={person.name} onChange={e=>setPerson(v=>({...v,name:e.target.value}))} placeholder="Nombre completo"/></label>
           <label>Celular<input autoComplete="tel" inputMode="tel" value={person.phone} onChange={e=>setPerson(v=>({...v,phone:e.target.value}))} placeholder="Número de contacto"/></label>
@@ -80,16 +109,20 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         </div>
       </>}
       {step==='payment'&&<>
-        <p className="b3-ci-buyflow-note">Vista de revisión; la confirmación y los cobros todavía no están habilitados.</p>
+        <p className="b3-ci-buyflow-note">Verifica los productos publicados, la cobertura y los medios de pago. Esta validación no crea pedidos ni realiza cobros.</p>
         <div className="b3-ci-buyflow-summary"><h2>Tu selección</h2>
           {cart.map(item=><div key={item.key}><span>{item.qty} × {item.name}</span><b>{soles(item.qty*item.unit)}</b></div>)}
           <div><span>Modalidad</span><b>{mode==='delivery'?'Delivery':'Recojo'}</b></div>
           <div><span>Destino</span><b>{mode==='delivery'?address:store?.name||'No seleccionado'}</b></div>
-          <div><span>Reparto</span><b>Por validar</b></div>
+          <div><span>Reparto</span><b>{currentQuote?soles(currentQuote.deliveryFeePen):'Por validar'}</b></div>
+          {currentQuote&&<div><span>Total cotizado</span><b>{soles(total+currentQuote.deliveryFeePen)}</b></div>}
         </div>
-        <h2 className="b3-ci-buyflow-method-title">Método de pago previsto</h2>
-        <div className="b3-ci-buyflow-methods">{['Yape','Plin','Tarjeta','Pago al recibir'].map(m=><button key={m} type="button" aria-pressed={payment===m} className={payment===m?'selected':''} onClick={()=>setPayment(m)}><CreditCard size={18}/>{m}{payment===m&&<Check size={17}/>}</button>)}</div>
-        <div className="b3-ci-buyflow-warning"><ShieldCheck size={23}/><div><b>Pedidos y pagos deshabilitados</b><p>No se confirmará ningún pedido hasta conectar el administrador compartido y validar productos, entrega y método de pago.</p></div></div>
+        <button type="button" className="b3-ci-buyflow-clear" disabled={validating||demo||!data||!validDestination||!validContact} onClick={()=>void validate()}>{validating?'Validando disponibilidad…':'Validar cobertura y métodos de pago'}</button>
+        {validationError&&<p role="alert" className="b3-ci-buyflow-note">{validationError}</p>}
+        {demo&&<p className="b3-ci-buyflow-note">Los artículos de demostración no pueden utilizarse en compras reales.</p>}
+        <h2 className="b3-ci-buyflow-method-title">Métodos de pago publicados</h2>
+        <div className="b3-ci-buyflow-methods">{currentQuote?.paymentMethods.length?currentQuote.paymentMethods.map(m=><button key={m} type="button" aria-pressed={payment===m} className={payment===m?'selected':''} onClick={()=>setPayment(m)}><CreditCard size={18}/>{m}{payment===m&&<Check size={17}/>}</button>):<p>Valida el pedido para consultar los métodos habilitados en la sede.</p>}</div>
+        <div className="b3-ci-buyflow-warning"><ShieldCheck size={23}/><div><b>{currentQuote?'Cotización verificada · compra no enviada':'Confirmación protegida'}</b><p>{currentQuote?'La sede y los medios de pago se consultaron al Integrador. La aceptación comercial, el pago y el registro definitivo todavía requieren completar el flujo de extremo a extremo.':'No se enviará ningún pedido ni cobro antes de validar el flujo comercial completo con el Integrador.'}</p></div></div>
       </>}
       </motion.div></AnimatePresence>
     </div>
