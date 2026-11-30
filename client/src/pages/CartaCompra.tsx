@@ -283,7 +283,6 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             {!['CONFIRMED','REJECTED','CANCELLED'].includes(order.stage)&&<button className="b3-ci-cancel-order" type="button" disabled={working} onClick={()=>void cancel()}>Cancelar solicitud</button>}
             {['REJECTED','CANCELLED'].includes(order.stage)&&<button className="b3-ci-cancel-order" type="button" onClick={()=>{setOrder(null);setStep('cart');setWarning('');}}>Volver a intentar con mi carrito</button>}
           </>}
-      }
       </motion.div></AnimatePresence>
       {warning&&<p className="b3-ci-flow-error" role="alert">{warning}</p>}
       {info&&<p className="b3-ci-flow-info" role="status">{info}</p>}
