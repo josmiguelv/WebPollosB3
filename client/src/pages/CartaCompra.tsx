@@ -56,7 +56,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const index=steps.indexOf(step);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
   const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
-  const stores=(data?.stores||[]).filter(s=>s.available!==false&&s.pickupEnabled!==false&&s.open!==false);
+  const stores=(data?.stores||[]).filter(s=>s.available!==false&&s.pickupEnabled!==false&&(schedule==='later'||s.open!==false));
   const store=stores.find(s=>s.id===storeId);
   const fingerprint=JSON.stringify({
     cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),
