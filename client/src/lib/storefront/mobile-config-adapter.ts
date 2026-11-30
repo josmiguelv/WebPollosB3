@@ -7,6 +7,9 @@ export const POLLOS_B3_APP_ID = 'com.integrab2g.pollosb3';
 
 export type B3MobileUpdate = {
   revision?: number;
+  orderAcceptance?: {enabled:boolean;minutes:number|null};
+  paymentTimeEnabled?:boolean;
+  paymentWaitMinutes?:number|null;
   stores: B3Store[];
   products: B3Product[];
   categories: B3Category[];
@@ -146,6 +149,9 @@ export function normalizeMobileConfig(
   return {
     revision: typeof data.revision === 'number' && Number.isFinite(data.revision) ? data.revision : undefined,
     stores, categories, products,
+    orderAcceptance: {enabled: object(data.orderAcceptance)?.enabled !== false, minutes: Number.isSafeInteger(object(data.orderAcceptance)?.minutes) && Number(object(data.orderAcceptance)?.minutes)>0 ? Number(object(data.orderAcceptance)?.minutes):null},
+    paymentTimeEnabled: data.paymentTimeEnabled === true,
+    paymentWaitMinutes: Number.isSafeInteger(data.paymentWaitMinutes) && Number(data.paymentWaitMinutes)>0 ? Number(data.paymentWaitMinutes) : null,
   };
 }
 /** Used for voluntary preview fixtures and separate public catalog composition. */
