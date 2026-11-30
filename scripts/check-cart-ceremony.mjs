@@ -25,10 +25,12 @@ for (const [label, source, expected] of [
   ['Sobre con bordes cuidados',css,".b3-order-envelope{"],
   ['Vapor discreto',css,"@keyframes b3-ci-vapor-rise"],
   ['No alterar flujo de checkout',buy,"step==='payment'"],
-  ['No habilitar pagos reales',buy,'<button disabled type="button">Confirmar pedido'],
+  ['Flujo protegido por bandera',buy,'const enabled=webOrderEnabled()'],
 ]) assert.ok(source.includes(expected), label);
 assert.ok(home.includes("if (reduceMotion()) return;"),'Mantener animación original fuera de Carta');
 assert.ok(carta.includes('className="b3-ci-dish"'), 'No modificar tarjeta por fila');
 assert.ok(carta.includes("layoutId: 'b3-image-' + product.id"), 'Mantener FLIP de foto');
 assert.ok(home.includes("<SpinCanvas urls={product.spinFrames}"), 'Mantener giro Canvas');
-console.log('PASS: sobre → subtotal → vapor, diseño y pagos conservados');
+assert.ok(buy.includes("order?.stage==='PAYMENT_SELECTION'"),'Sólo ofrecer pago con pedido ya aceptado');
+assert.ok(buy.includes("order?.stage==='CONFIRMED'"),'Sólo liberar otro pedido tras confirmación de asesor');
+console.log('PASS: sobre → subtotal → vapor, Carta intacta y pagos protegidos por bandera QA.');

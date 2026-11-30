@@ -13,12 +13,17 @@ for(const [name,text,part] of [
 ['Redirección al piloto',main,"'/carta'"],['Rutas ocultas',navigation,'B3_CARTA_PILOT'],
 ['Subflujo carrito',compra,"step==='cart'"],['Subflujo entrega',compra,"step==='delivery'"],
 ['Subflujo contacto',compra,"step==='contact'"],['Subflujo pago',compra,"step==='payment'"],
-['Confirmación bloqueada',compra,'<button disabled type="button">Confirmar pedido'],
+['Checkout invitado integrado',compra,'newGuestOrder(data,cart,destination(),person)'],
+['Separación de aprobaciones',compra,'checkPaymentDecision'],
+['Métodos publicados',compra,'availablePaymentMethods.map'],
+['Bandera de seguridad',compra,'webOrderEnabled'],
 ['Diseño confinado',styles,'.b3-website--menu .b3-ci-buyflow'],['Carrito persistente',home,'usePersistentCart'],
 ['Fichas animadas',home,'<ProductDetail'],['Giro Canvas',home,'<SpinCanvas'],['Historias',home,'4500']])
 assert.ok(text.includes(part),'Falta: '+name);
 assert.ok(!compra.includes('navigate('),'El proceso no debe salir a otra ruta');
-assert.ok(!compra.includes('fetch('),'No realizar pedidos hasta integrar backend');
+assert.ok(!compra.includes('fetch('),'El checkout usa un transporte dedicado en vez de crear peticiones sin validar');
+assert.ok(compra.includes("type Step = 'cart' | 'delivery' | 'contact' | 'payment'"),'Los cuatro pasos se mantienen intactos');
+assert.ok(compra.includes("guest")||compra.includes("invitado"),'Existe compra como invitado');
 console.log('Compra de Carta en web-app: PASS (verificación estática).');
 
 const subtotalArg = carta.match(/export function CartaInmersiva\(\{[^}]*\btotal\b[^}]*\}\s*:\s*Props\)/);
