@@ -181,3 +181,184 @@
 .b3-website--menu .b3-ci-return-actions small{display:block;color:var(--ci-muted);font-size:11px;line-height:1.5;margin-top:10px}
 .b3-reorder-button{display:inline-flex!important;gap:8px;align-items:center;margin-top:12px}
 @media(max-width:355px){.b3-website--menu .b3-ci-approval-timeline small{font-size:9px}.b3-website--menu .b3-ci-return-actions{padding:12px}}
+
+/* Venta móvil B3: cada fase comercial ocupa una pantalla. Nunca exigir
+   desplazarse por métodos + QR + voucher + conversación al mismo tiempo. */
+.b3-website--menu .b3-ci-buyflow--focused{
+  height:100dvh;max-height:100dvh;min-height:0;overflow:hidden;display:flex;
+  flex-direction:column;position:relative;
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-head{
+  position:relative;top:auto;flex:none;min-height:65px;padding:8px 14px;
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-progress,
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-step-caption{display:none}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-main{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;padding:0 16px 12px;scrollbar-width:thin;
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-footer{
+  position:relative;bottom:auto;flex:none;margin-top:0;box-shadow:0 -10px 30px #0008;
+  padding:10px 16px max(12px,env(safe-area-inset-bottom));
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-footer>div{
+  margin-bottom:7px;
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-footer>button{
+  min-height:50px;font-size:14px;
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-footer>button:disabled{
+  opacity:1;background:#302424;color:#e4cfc9;border:1px solid #63423f;
+}
+.b3-website--menu .b3-ci-buyflow--focused .b3-ci-buyflow-footer small{
+  margin:6px 0 0;font-size:10px;
+}
+.b3-website--menu .b3-ci-focus-stage{
+  display:flex;flex-direction:column;gap:12px;min-height:100%;position:relative;
+  padding-bottom:7px;
+}
+.b3-website--menu .b3-ci-focus-stepper{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  padding:13px 0 9px;border-bottom:1px solid var(--ci-line);
+}
+.b3-website--menu .b3-ci-focus-stepper>div{display:grid;justify-items:center;gap:4px;opacity:.5;text-align:center;min-width:0}
+.b3-website--menu .b3-ci-focus-stepper>div.current,.b3-website--menu .b3-ci-focus-stepper>div.done{opacity:1}
+.b3-website--menu .b3-ci-focus-stepper span{
+  width:27px;height:27px;display:grid;place-items:center;
+  border:1px solid var(--ci-line);border-radius:50%;font-size:11px;font-weight:850;
+}
+.b3-website--menu .b3-ci-focus-stepper>div.current span{
+  color:#fff;border-color:var(--ci-accent);background:var(--ci-accent);
+}
+.b3-website--menu .b3-ci-focus-stepper>div.done span{
+  background:#286c46;border-color:#286c46;color:#fff;
+}
+.b3-website--menu .b3-ci-focus-stepper small{font-size:10px;line-height:1.22}
+.b3-website--menu .b3-ci-focus-title{
+  font:800 clamp(19px,5vw,24px)/1.15 Montserrat,sans-serif;letter-spacing:-.045em;margin:5px 0 0;
+}
+.b3-website--menu .b3-ci-focus-subtitle{font-size:12px;line-height:1.45;color:var(--ci-muted);margin:0}
+.b3-website--menu .b3-ci-focus-hero{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  gap:15px;flex:1 1 auto;min-height:190px;padding:14px 14px;
+}
+.b3-website--menu .b3-ci-focus-hero h2{
+  font:850 clamp(20px,5.7vw,28px)/1.2 Montserrat,sans-serif;letter-spacing:-.05em;margin:0;
+}
+.b3-website--menu .b3-ci-focus-hero p{font-size:13px;line-height:1.5;color:var(--ci-muted);max-width:380px;margin:0}
+.b3-website--menu .b3-ci-focus-symbol{
+  width:86px;height:86px;border:1px solid #6b3b33;background:#2b1715;border-radius:28px;
+  display:grid;place-items:center;color:#ffab90;
+}
+.b3-website--menu .b3-ci-focus-symbol.is-waiting svg{animation:b3-ci-focus-breathe 1.7s ease-in-out infinite}
+.b3-website--menu .b3-ci-focus-symbol.is-approved{
+  color:#bef8ce;background:#173b2a;border-color:#296b46;
+}
+@keyframes b3-ci-focus-breathe{0%,100%{opacity:.65;transform:scale(.97)}50%{opacity:1;transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.b3-website--menu .b3-ci-focus-symbol.is-waiting svg{animation:none}}
+.b3-website--menu .b3-ci-focus-countdown{
+  color:#fff;font:900 34px/1 Montserrat,sans-serif;letter-spacing:-.04em;display:grid;gap:7px;
+}
+.b3-website--menu .b3-ci-focus-countdown small{
+  font:600 11px/1.4 'DM Sans',sans-serif;color:var(--ci-muted);letter-spacing:0;
+}
+.b3-website--menu .b3-ci-focus-secondary{
+  align-self:center;background:none;border:0;color:var(--ci-muted);
+  min-height:44px;font-size:13px;font-weight:700;padding:8px 14px;
+}
+.b3-website--menu .b3-ci-focus-good{
+  margin:0;color:#a9efbd;font-size:12px;display:flex;align-items:center;gap:8px;
+}
+.b3-website--menu .b3-ci-focus-order{margin:0;max-height:45dvh;overflow:auto}
+.b3-website--menu .b3-ci-focus-order>div{padding:7px 0}
+.b3-website--menu .b3-ci-focus-methods{gap:10px;grid-template-columns:1fr 1fr}
+.b3-website--menu .b3-ci-focus-methods button{
+  min-width:0;min-height:78px;padding:12px;display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;gap:7px;position:relative;
+}
+.b3-website--menu .b3-ci-focus-methods button>span{font-size:15px}
+.b3-website--menu .b3-ci-focus-methods button>svg:last-child{position:absolute;right:10px;bottom:14px}
+.b3-website--menu .b3-ci-focus-inline-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.b3-website--menu .b3-ci-focus-change{
+  min-height:44px;color:var(--ci-accent);border:0;background:none;font-size:12px;font-weight:800;
+}
+.b3-website--menu .b3-ci-focus-pay-art{
+  display:grid;justify-items:center;gap:5px;max-width:100%;min-width:0;
+}
+.b3-website--menu .b3-ci-focus-pay-art>a{display:block;min-width:0}
+.b3-website--menu .b3-ci-focus-pay-art img{
+  display:block;width:auto;max-width:min(100%,260px);max-height:clamp(130px,25dvh,220px);
+  object-fit:contain;border-radius:10px;
+}
+.b3-website--menu .b3-ci-focus-pay-art p{
+  margin:0;color:var(--ci-muted);font-size:11px;line-height:1.45;text-align:center;
+}
+.b3-website--menu .b3-ci-focus-receipt{display:grid;gap:8px}
+.b3-website--menu .b3-ci-focus-upload{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  gap:8px;position:relative;border:1px dashed #a58a84;border-radius:13px;
+  background:var(--ci-card);padding:12px;min-height:63px;cursor:pointer;
+}
+.b3-website--menu .b3-ci-focus-upload.has-file{border-color:#76d6a0;background:#203b2a}
+.b3-website--menu .b3-ci-focus-upload span{font-size:12px;font-weight:800;overflow-wrap:anywhere;max-width:80%}
+.b3-website--menu .b3-ci-focus-upload small{width:100%;color:var(--ci-muted);font-size:10px;text-align:center}
+.b3-website--menu .b3-ci-focus-upload input{
+  position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+}
+.b3-website--menu .b3-ci-focus-preview{
+  display:flex;align-items:center;gap:10px;background:#1d3b2a;color:#c7f1d2;
+  border-radius:10px;padding:8px;font-size:11px;line-height:1.4;
+}
+.b3-website--menu .b3-ci-focus-preview img{width:46px;height:46px;object-fit:cover;border-radius:6px}
+.b3-website--menu .b3-ci-focus-preview span{display:flex;align-items:center;gap:6px}
+.b3-website--menu .b3-ci-focus-time{
+  color:#eacbbd;display:flex;align-items:center;justify-content:center;
+  gap:6px;font-size:12px;margin:0;padding:4px;
+}
+.b3-website--menu .b3-ci-focus-cash{margin-top:10px}
+.b3-website--menu .b3-ci-focus-order-id{
+  display:block;color:var(--ci-muted);text-align:center;font-size:11px;
+  line-height:1.3;overflow-wrap:anywhere;margin:0;
+}
+.b3-website--menu .b3-ci-focus-chat-open{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+  color:var(--ci-fg);background:var(--ci-card);border:1px solid var(--ci-line);
+  border-radius:12px;padding:10px;margin-top:auto;font-size:13px;font-weight:800;
+}
+.b3-website--menu .b3-ci-focus-chat-open span{font-size:10px;color:var(--ci-muted)}
+.b3-website--menu .b3-ci-focus-notice{padding:10px;border-radius:10px;background:#3a241b;font-size:12px}
+.b3-website--menu .b3-ci-focus-orders{display:flex;align-items:center;gap:8px;
+  border:1px solid #416b51;padding:12px 16px;border-radius:11px;color:#d2f3dc;
+  text-decoration:none;font-weight:800;font-size:13px}
+.b3-ci-chat-modal{
+  position:fixed;inset:0;z-index:150;display:flex;align-items:flex-end;justify-content:center;
+}
+.b3-ci-chat-backdrop{position:absolute;inset:0;border:0;background:#000c}
+.b3-ci-chat-panel{
+  display:flex;flex-direction:column;position:relative;width:min(100%,656px);
+  height:min(78dvh,730px);background:#171719;border:1px solid #454347;
+  color:#fff;border-radius:22px 22px 0 0;overflow:hidden;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.b3-ci-chat-panel>header{display:flex;justify-content:space-between;align-items:center;
+  gap:10px;padding:14px;border-bottom:1px solid #444}
+.b3-ci-chat-panel>header button{background:transparent;color:#fff;border:0;min-width:44px;min-height:44px}
+.b3-ci-chat-messages{flex:1;min-height:0;overflow-y:auto;padding:15px;display:flex;
+  flex-direction:column;gap:10px}
+.b3-ci-chat-messages>div{max-width:85%;padding:10px;border-radius:13px;background:#312829;overflow-wrap:anywhere}
+.b3-ci-chat-messages>div.customer{align-self:flex-end;background:#443026}
+.b3-ci-chat-messages strong{font-size:11px}
+.b3-ci-chat-messages p{font-size:13px;margin:6px 0}
+.b3-ci-chat-compose{display:flex;gap:8px;align-items:end;padding:12px;border-top:1px solid #444}
+.b3-ci-chat-compose label{flex:1;font-size:11px;display:grid;gap:5px}
+.b3-ci-chat-compose input{width:100%;min-height:46px;border-radius:10px;background:#28282b;
+  color:#fff;border:1px solid #555;padding:10px;font-size:16px}
+.b3-ci-chat-compose button{min-height:46px;border-radius:10px;border:0;background:#ef2814;color:white;padding:10px 16px;font-weight:800}
+.b3-ci-chat-compose button:disabled{opacity:.45}
+@media(max-height:660px){
+  .b3-website--menu .b3-ci-focus-stage{gap:7px}
+  .b3-website--menu .b3-ci-focus-hero{min-height:150px;gap:10px;padding:5px}
+  .b3-website--menu .b3-ci-focus-symbol{width:66px;height:66px;border-radius:20px}
+  .b3-website--menu .b3-ci-focus-countdown{font-size:26px}
+  .b3-website--menu .b3-ci-focus-pay-art img{max-height:21dvh}
+}
