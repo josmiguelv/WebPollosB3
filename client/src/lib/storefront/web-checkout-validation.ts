@@ -84,7 +84,13 @@ export async function validateWebCheckout(input: {
   if (fee === null) throw new Error('No se recibió una tarifa de entrega validada.');
   if (input.mode === 'pickup' && fee !== 0)
     throw new Error('La cotización de recojo contiene un cargo inesperado.');
-  if (store.consultOrderAvailability === true) {
+  // Android refuses a first FORM unless a live agent has been verified.
+  // Pickup always checks the agent. Delivery also requires the store to have
+  // commercial availability checking configured; a false/unknown value is
+  // not permission to create an unattended order.
+  if (input.mode === 'delivery' && store.consultOrderAvailability !== true)
+    throw new Error('Esta sede no tiene habilitada la validación comercial de delivery.');
+  {
     const availabilityUrl = (import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api' : getB3MobileApiBase()) +
       '/stores/' + encodeURIComponent(store.id) + '/agent-availability?appId=' +
       encodeURIComponent(POLLOS_B3_APP_ID);
