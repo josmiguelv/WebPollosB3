@@ -77,3 +77,12 @@
   border-radius:10px;background:transparent;color:var(--ci-fg);
   padding:10px 12px;font-weight:800;cursor:pointer;
 }
+
+.b3-website--menu .b3-ci-buyflow-error{
+  border:1px solid #e07661;background:#3d1c17;color:#fff;
+  border-radius:12px;padding:12px 14px;margin:12px 0;font-size:13px;line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.b3-website--menu .b3-ci-buyflow-error strong{display:block;font-weight:800}
+.b3-website--menu .b3-ci-buyflow-error p{margin:5px 0 0;color:#ffddd6}
+.b3-website--menu .b3-ci-buyflow-footer .b3-ci-buyflow-error{margin:0 0 10px;max-height:30vh;overflow-y:auto}
