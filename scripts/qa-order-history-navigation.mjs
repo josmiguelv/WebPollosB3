@@ -35,7 +35,11 @@ try {
  }));
  console.log('NAVIGATION DIAGNOSTIC',JSON.stringify(debug));
  await page.screenshot({path:'mobile-qa-screenshots/b3-after-visit-orders.png',fullPage:false});
- await page.getByText('PEDIDOS DE ESTA SESIÓN').waitFor({state:'visible',timeout:10000});
+ await page.locator('.b3-orders-pwa').waitFor({state:'visible',timeout:10000});
+ await page.getByRole('heading',{name:'Mis pedidos'}).waitFor({state:'visible',timeout:10000});
+ const historyText=await page.locator('.b3-orders-pwa-list').innerText();
+ if(!historyText.includes('PEDIDOS DE ESTA SESIÓN')||!historyText.includes('Pedido inmediato'))
+   throw Error('El historial autorizado no se muestra tras navegar');
  if(await page.locator('.b3-mobile-splash').count())
    throw Error('Splash reapareció al navegar desde el pedido confirmado');
  const result=await page.evaluate(()=>({
@@ -45,7 +49,11 @@ try {
  if(result.pathname!=='/pedidos'||result.scroll>result.width+2)
    throw Error('Navegación incorrecta '+JSON.stringify(result));
  await page.reload({waitUntil:'domcontentloaded'});
- await page.getByText('PEDIDOS DE ESTA SESIÓN').waitFor({state:'visible',timeout:10000});
+ await page.locator('.b3-orders-pwa').waitFor({state:'visible',timeout:10000});
+ await page.getByRole('heading',{name:'Mis pedidos'}).waitFor({state:'visible',timeout:10000});
+ const historyText=await page.locator('.b3-orders-pwa-list').innerText();
+ if(!historyText.includes('PEDIDOS DE ESTA SESIÓN')||!historyText.includes('Pedido inmediato'))
+   throw Error('El historial autorizado no se muestra tras navegar');
  if(await page.locator('.b3-mobile-splash').count())
    throw Error('Recarga de /pedidos inicia splash');
  if(problems.length)throw Error('Errores de aplicación: '+problems.join(' / '));
