@@ -388,7 +388,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                     <small>Solo adjunta el comprobante de un pago realizado a los datos oficiales mostrados por el negocio. Esta web no genera cobros.</small>
                   </div>}
                 {method&&method!=='card'&&<button type="button" className="b3-ci-buyflow-clear"
-                  disabled={busy||method==='card'||(['yape','plin'].includes(method)&&!paymentImage)} onClick={pay}>
+                  disabled={busy||(['yape','plin'].includes(method)&&!paymentImage)} onClick={pay}>
                   {session.kind==='reservation'?'Registrar método de pago de reserva':'Enviar formulario de pago para validación'}
                 </button>}
               </>}
