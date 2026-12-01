@@ -37,7 +37,7 @@ function minPrice(product: B3Product): number | null {
  * al girar la tarjeta y cuando se oculta la pestaña.
  */
 const STEAM_COMBO_ID = 'demo-combo-entero-medio';
-function SilentSteamProductVideo({ poster, active, url }: { poster?: string; active: boolean; url: string }) {
+export function SilentSteamProductVideo({ poster, active, url }: { poster?: string; active: boolean; url: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
   const reduced = useReducedMotion();
@@ -52,7 +52,7 @@ function SilentSteamProductVideo({ poster, active, url }: { poster?: string; act
     let visible = false;
     const sync = () => {
       if (visible && active && !document.hidden) {
-        void video.play().catch(() => { /* Autoplay can be blocked; poster remains. */ });
+        void video.play().catch(() => { if (video.error) setFailed(true); });
       } else video.pause();
     };
     const observer = new IntersectionObserver(([entry]) => {
@@ -75,7 +75,7 @@ function SilentSteamProductVideo({ poster, active, url }: { poster?: string; act
     className="b3-ci-steam-product-video"
     src={url}
     poster={poster}
-    muted playsInline loop
+    autoPlay={active && !reduced} muted playsInline loop
     preload="none"
     disablePictureInPicture
     aria-hidden="true"
