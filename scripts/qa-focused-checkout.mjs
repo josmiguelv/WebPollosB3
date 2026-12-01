@@ -65,7 +65,7 @@ try{
   }else if(stage==='AWAITING_VERIFICATION'){
    await page.getByText('Pago enviado a validación').first().waitFor({state:'visible'});
   }else if(stage==='CONFIRMED'){
-   await page.getByText('¡Pedido confirmado!').waitFor({state:'visible'});
+   await page.getByText('Pago validado').first().waitFor({state:'visible'});
   }else if(stage==='DELIVERED'){
    await page.getByText('¡Pedido entregado!').first().waitFor({state:'visible'});
   }else if(stage==='CANCELLED'){
