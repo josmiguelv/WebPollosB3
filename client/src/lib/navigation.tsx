@@ -9,13 +9,15 @@ export const publicRoutes = ['/', '/carta', '/combos', '/promociones', '/locales
 export type PublicRoute = typeof publicRoutes[number];
 const allowed = new Set<string>(publicRoutes);
 export function routeFromPath(path: string): PublicRoute | '/404' {
-  if (B3_CARTA_PILOT) return '/carta';
   const cleaned = path.replace(/\/+$/, '') || '/';
+  // El modo Carta convierte la portada en /carta, pero el historial
+  // /pedidos debe ser accesible: no convertir una confirmación en la portada.
+  if (B3_CARTA_PILOT) return cleaned === '/pedidos' ? '/pedidos' : '/carta';
   return allowed.has(cleaned) ? cleaned as PublicRoute : '/404';
 }
 export function navigate(path: PublicRoute) {
   if (typeof window === 'undefined') return;
-  if (B3_CARTA_PILOT) path = '/carta';
+  if (B3_CARTA_PILOT && path !== '/pedidos') path = '/carta';
   if (window.location.pathname !== path) window.history.pushState({ }, '', path);
   window.dispatchEvent(new Event('b3:navigation'));
   window.scrollTo({ top: 0, behavior: 'instant' });
