@@ -9,7 +9,7 @@ import { getB3MobileApiBase } from './api-base';
 export type B3Mode = 'delivery'|'pickup';
 export type B3Method = 'yape'|'plin'|'cash'|'card';
 export type B3Stage = 'PREPARED'|'CREATING'|'FORM_UNCERTAIN'|'WAITING_APPROVAL'|'APPROVED'|
- 'PAYMENT_PENDING'|'PAYMENT_UNCERTAIN'|'AWAITING_VERIFICATION'|'CONFIRMED'|'REJECTED'|'EXPIRED'|'CANCELLED';
+ 'PAYMENT_PENDING'|'PAYMENT_UNCERTAIN'|'AWAITING_VERIFICATION'|'CONFIRMED'|'DELIVERED'|'REJECTED'|'EXPIRED'|'CANCELLED';
 export type B3AgentMessage = {id:string;text:string;createdAt:string;type?:string;imageUrl?:string};
 export type B3WebSession = {
  kind:'immediate'|'reservation';stage:B3Stage;appId:string;storeId:string;
@@ -53,7 +53,7 @@ export function readWebSession():B3WebSession|null{
 }
 export function saveWebSession(value:B3WebSession):B3WebSession{
  sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));
- if(['CONFIRMED','REJECTED','EXPIRED','CANCELLED'].includes(value.stage)){
+ if(['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(value.stage)){
   const history=readWebOrderHistory().filter(x=>x.createKey!==value.createKey);
   // Session-only archive: keep scoped access keys private to this browser tab.
   sessionStorage.setItem(HISTORY_KEY,JSON.stringify([value,...history].slice(0,15)));
@@ -70,12 +70,12 @@ export function readWebOrderHistory():B3WebSession[]{
 }
 export function clearFinishedWebSession(){
  const s=readWebSession();
- if(s&&['CONFIRMED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage))
+ if(s&&['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage))
   sessionStorage.removeItem(SESSION_KEY);
 }
 export function hasActiveWebSession(){
  const s=readWebSession();
- return !!s&&!['CONFIRMED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage);
+ return !!s&&!['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage);
 }
 async function request(path:string,opts:{
  method?:'GET'|'POST';body?:unknown;accessKey?:string;idempotencyKey?:string;
@@ -209,6 +209,7 @@ export async function submitImmediateWebOrder(s:B3WebSession):Promise<B3WebSessi
  return s;
 }
 export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false):Promise<B3WebSession>{
+ if(s.stage==='DELIVERED')return s;
  if(!s.interactionId)throw Error('No se recibió la interacción del pedido.');
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const response=await request('/interactions/'+s.interactionId+'/status?'+params,{
@@ -376,7 +377,7 @@ export async function readWebPaymentWindow(s:B3WebSession):Promise<B3WebSession>
 }
 export async function cancelWebOrder(s:B3WebSession):Promise<B3WebSession>{
  ensureEnabled();
- if(['REJECTED','CANCELLED','EXPIRED','CONFIRMED'].includes(s.stage))return s;
+ if(['REJECTED','CANCELLED','EXPIRED','CONFIRMED','DELIVERED'].includes(s.stage))return s;
  if(s.kind==='reservation'){
   if(!s.reservationId){s.stage='CANCELLED';return saveWebSession(s);}
   const response=await request('/reservations/'+s.reservationId+'/cancel',{
@@ -414,5 +415,7 @@ export async function closeDeliveredWebOrder(s:B3WebSession):Promise<B3WebSessio
   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
   accessKey:s.accessKey});
  s.communicationClosed=true;
+ // Only a successful backend ORDER_DELIVERED close confirms actual delivery.
+ s.stage='DELIVERED';
  return saveWebSession(s);
 }
