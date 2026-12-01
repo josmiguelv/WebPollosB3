@@ -25,7 +25,7 @@ for(const key of [
 ]){
  assert.ok(view.includes(key),'Estado visual incompleto: '+key);
 }
-assert.ok(view.includes("session.stage==='REJECTED'&&"),'No asociar productos agotados a todo rechazo');
+assert.ok(view.includes("session?.stage==='REJECTED'&&"),'No asociar productos agotados a todo rechazo');
 assert.ok(view.includes("session.stage==='CANCELLED'?"),'No usar despedida mientras haya interacción activa');
 assert.ok(view.includes("paymentScreen==='verification'"),'Pago pendiente de verificación no equivale a confirmado');
 assert.ok(view.includes("paymentScreen==='success'"),'El arte verde solo aparece cuando el servidor confirma');
