@@ -183,10 +183,12 @@ function Intro({ onDone, pilot = false }: { onDone: () => void; pilot?: boolean 
     onKeyDown={pilot ? undefined : event => { if (event.key === 'Enter') onDone(); }}
     aria-label={pilot ? 'Preparando Pollos B3' : 'Omitir presentación'}>
     {pilot ? <div className="b3-mobile-splash-stage" aria-label="Pollos B3">
-      <img className="b3-mobile-splash-art" src="/brand/android-splash.webp" alt="" aria-hidden="true"
-        onError={event => { event.currentTarget.style.display = 'none'; }}/>
-      <img className="b3-mobile-splash-logo" src="/brand/android-header-logo.png" alt="Pollos B3"
-        onError={event => { event.currentTarget.src = '/brand/pollos-b3-logo.webp'; }}/>
+      {/* El fondo del kit ya integra gallo, logo, destellos y asador.
+          No superponer un segundo logo: la imagen debe verse tal como en Android. */}
+      <img className="b3-mobile-splash-art" src="/brand/b3_splash_background.avif"
+        alt="Pollos B3, pollos a la brasa"
+        fetchPriority="high"
+        onError={event => { event.currentTarget.src = '/brand/android-splash.webp'; }}/>
       <div className="b3-mobile-splash-load">
         <div className="b3-mobile-splash-percent">CARGANDO <span>{String(percent).padStart(2,'0')} %</span></div>
         <div className="b3-mobile-splash-track" role="progressbar"
