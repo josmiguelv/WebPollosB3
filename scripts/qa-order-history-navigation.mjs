@@ -39,7 +39,8 @@ try {
     if(!el)return {sel,exists:false};
     const style=getComputedStyle(el);const rect=el.getBoundingClientRect();
     return {sel,exists:true,display:style.display,visibility:style.visibility,
-      opacity:style.opacity,width:rect.width,height:rect.height,
+      opacity:style.opacity,width:rect.width,height:rect.height,top:rect.top,bottom:rect.bottom,
+      checkVisibility:el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}),
       parent:el.parentElement?.tagName,position:style.position};
    });
   })(),
@@ -47,8 +48,21 @@ try {
  }));
  console.log('NAVIGATION DIAGNOSTIC',JSON.stringify(debug));
  await page.screenshot({path:'mobile-qa-screenshots/b3-after-visit-orders.png',fullPage:false});
- await page.locator('.b3-orders-pwa').waitFor({state:'visible',timeout:10000});
- await page.getByRole('heading',{name:'Mis pedidos'}).waitFor({state:'visible',timeout:10000});
+ const visibleOrders=await page.evaluate(()=>{
+   const el=document.querySelector('.b3-orders-pwa');
+   const heading=el?.querySelector('h1');
+   if(!el||!heading)return {present:false};
+   const box=el.getBoundingClientRect();
+   const css=getComputedStyle(el);
+   return {present:true,checked:el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}),
+     top:box.top,bottom:box.bottom,width:box.width,height:box.height,
+     display:css.display,visibility:css.visibility,heading:heading.textContent,
+     scrollY:window.scrollY,viewport:window.innerHeight};
+ });
+ console.log('ORDER CONTENT CHECK',JSON.stringify(visibleOrders));
+ if(!visibleOrders.present||visibleOrders.width<200||visibleOrders.height<200||
+    visibleOrders.heading!=='Mis pedidos')
+   throw Error('No se renderizó la vista de Mis pedidos '+JSON.stringify(visibleOrders));
  const historyText=await page.locator('.b3-orders-pwa-list').innerText();
  if(!historyText.includes('PEDIDOS DE ESTA SESIÓN')||!historyText.includes('Pedido inmediato'))
    throw Error('El historial autorizado no se muestra tras navegar');
@@ -61,8 +75,21 @@ try {
  if(result.pathname!=='/pedidos'||result.scroll>result.width+2)
    throw Error('Navegación incorrecta '+JSON.stringify(result));
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('.b3-orders-pwa').waitFor({state:'visible',timeout:10000});
- await page.getByRole('heading',{name:'Mis pedidos'}).waitFor({state:'visible',timeout:10000});
+ const visibleOrders=await page.evaluate(()=>{
+   const el=document.querySelector('.b3-orders-pwa');
+   const heading=el?.querySelector('h1');
+   if(!el||!heading)return {present:false};
+   const box=el.getBoundingClientRect();
+   const css=getComputedStyle(el);
+   return {present:true,checked:el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}),
+     top:box.top,bottom:box.bottom,width:box.width,height:box.height,
+     display:css.display,visibility:css.visibility,heading:heading.textContent,
+     scrollY:window.scrollY,viewport:window.innerHeight};
+ });
+ console.log('ORDER CONTENT CHECK',JSON.stringify(visibleOrders));
+ if(!visibleOrders.present||visibleOrders.width<200||visibleOrders.height<200||
+    visibleOrders.heading!=='Mis pedidos')
+   throw Error('No se renderizó la vista de Mis pedidos '+JSON.stringify(visibleOrders));
  const historyAfterReload=await page.locator('.b3-orders-pwa-list').innerText();
  if(!historyAfterReload.includes('PEDIDOS DE ESTA SESIÓN')||!historyAfterReload.includes('Pedido inmediato'))
    throw Error('El historial autorizado no se muestra tras navegar');
