@@ -13,7 +13,7 @@ for(const [name,text,part] of [
 ['Redirección al piloto',main,"'/carta'"],['Rutas ocultas',navigation,'B3_CARTA_PILOT'],
 ['Subflujo carrito',compra,"step==='cart'"],['Subflujo entrega',compra,"step==='delivery'"],
 ['Subflujo contacto',compra,"step==='contact'"],['Subflujo pago',compra,"step==='payment'"],
-['Confirmación vinculada al estado real',compra,'La confirmación depende del agente'],
+['Confirmación vinculada al estado real',compra,'La confirmación del pedido y del pago depende de la respuesta real del Integrador y del agente.'],
 ['Diseño confinado',styles,'.b3-website--menu .b3-ci-buyflow'],['Carrito persistente',home,'usePersistentCart'],
 ['Fichas animadas',home,'<ProductDetail'],['Giro Canvas',home,'<SpinCanvas'],['Historias',home,'4500']])
 assert.ok(text.includes(part),'Falta: '+name);
