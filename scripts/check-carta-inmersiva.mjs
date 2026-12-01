@@ -14,7 +14,7 @@ for(const [name,source,token] of [
  ['Búsqueda',carta,'setQuery(event.target.value)'],
  ['Accesibilidad de tipografía',carta,'setLargeText'],
  ['Color de marca',styles,'#FE1601'],
- ['Ancho móvil centrado',styles,'max-width:656px'],
+ ['Ancho móvil centrado',styles,'.b3-ci-shell{max-width:480px}'],
  ['Datos oficiales desde adaptador',catalog,'loadPublicCatalog'],
  ['FLIP',carta,"layoutId: 'b3-image-' + product.id"],
  ['Modal de personalización',home,'<ProductDetail'],
