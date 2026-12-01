@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, confirmImmediateAgentBeforeCreate, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
@@ -45,6 +45,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [validatedKey,setValidatedKey]=useState('');
   const [session,setSession]=useState<B3WebSession|null>(()=>readWebSession());
   const [method,setMethod]=useState<B3Method|null>(null);
+  const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
+  const [chatOpen,setChatOpen]=useState(false);
   const [cashAmount,setCashAmount]=useState('');
   const [receipt,setReceipt]=useState<File|null>(null);
   const [receiptPreview,setReceiptPreview]=useState<string|null>(null);
@@ -124,6 +126,20 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     ?Math.max(0,Math.ceil((Date.parse(session.paymentExpiresAt)-clock)/1000)):null;
   const accepted=['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(session?.stage??'');
   const canChat=session?.kind==='immediate'&&accepted&&!!session.interactionId&&!session.communicationClosed;
+  const paymentScreen=!session?'review':
+    ['PREPARED','CREATING','FORM_UNCERTAIN','WAITING_APPROVAL'].includes(session.stage)?'approval':
+    session.stage==='APPROVED'?'opening':
+    session.stage==='PAYMENT_PENDING'?'payment':
+    ['PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?'verification':
+    session.stage==='CONFIRMED'?'success':'stopped';
+  const paymentTitle:Record<string,string>={
+    review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
+    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pedido confirmado',
+    stopped:'Estado del pedido',
+  };
+  const storeName=session?
+    (data?.stores.find(x=>x.id===session.storeId)?.name||'Local seleccionado'):
+    activeQuote?.storeName||store?.name||'Por confirmar';
   const stableStatus:Record<string,string>={
     PREPARED:'Solicitud preparada',CREATING:'Registrando solicitud',
     FORM_UNCERTAIN:'Verificando la entrega del formulario',
@@ -201,7 +217,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   };
   const validate=()=>run(async()=>{
     if(!data||!readyToValidate)throw Error(validationIssues[0]||'No se pudieron validar los datos del pedido.');
-    setQuote(null);setReservationQuote(null);setMethod(null);setValidatedKey('');
+    setQuote(null);setReservationQuote(null);setMethod(null);setPaymentPanel('methods');setValidatedKey('');
     if(schedule==='later'){
       const q=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
       setReservationQuote(q);
@@ -261,7 +277,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const newOrder=()=>{
     if(session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
     clearFinishedWebSession();setSession(null);setQuote(null);setReservationQuote(null);
-    setValidatedKey('');setMethod(null);setReceipt(null);setError('');setNotice('');setStep('cart');
+    setValidatedKey('');setMethod(null);setPaymentPanel('methods');setChatOpen(false);setReceipt(null);setError('');setNotice('');setStep('cart');
   };
   const cancel=()=>run(async()=>{
     if(!session)throw Error('No hay una solicitud activa.');
@@ -284,16 +300,23 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       storeId:mode==='pickup'?storeId:'',...(mode==='delivery'&&coords?{coords}:{})});
     setStep(steps[index+1]);
   };
-  const back=()=>{if(index===0)onClose();else setStep(steps[index-1]);};
+  const back=()=>{
+    if(step==='payment'&&session?.stage==='PAYMENT_PENDING'&&paymentPanel==='details'){
+      setPaymentPanel('methods');return;
+    }
+    if(step==='payment'&&pending){setChatOpen(false);return;}
+    if(index===0)onClose();else setStep(steps[index-1]);
+  };
   const allMessages=[
     ...(session?.messages||[]).map(x=>({id:x.id,text:x.text,createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
     ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:undefined as string|undefined})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
-  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[step]);
-  return <section className="b3-ci-buyflow" aria-label="Compra dentro de Carta">
+  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[step,paymentScreen,paymentPanel]);
+  useEffect(()=>{if(paymentScreen!=='payment')setPaymentPanel('methods');},[paymentScreen]);
+  return <section className={'b3-ci-buyflow'+(step==='payment'?' b3-ci-buyflow--focused':'')} aria-label="Compra dentro de Carta">
     <header className="b3-ci-buyflow-head">
       <button type="button" aria-label="Volver" onClick={back}><ArrowLeft size={22}/></button>
-      <div><small>POLLOS B3 · TU PEDIDO</small><h1>{labels[step]}</h1></div>
+      <div><small>POLLOS B3 · TU PEDIDO</small><h1>{step==='payment'?paymentTitle[paymentScreen]:labels[step]}</h1></div>
       <button type="button" aria-label="Cerrar y regresar a Carta" onClick={onClose}><X size={21}/></button>
     </header>
     <div className="b3-ci-buyflow-progress" aria-label={'Paso '+(index+1)+' de 4'}>
