@@ -12,6 +12,7 @@ import { AboutPage, AccountPage, CartPage, CheckoutPage, CommercialHero, Feature
 import './premium.css';
 import './menu-express.css';
 import { CartaInmersiva } from './CartaInmersiva';
+import { RecommendedComboModal } from './RecommendedComboModal';
 import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
 
 type Notice = { title: string; text: string } | null;
@@ -472,6 +473,7 @@ export default function Home() {
   const { cart, add, setQty, total, count } = usePersistentCart(publishedIds);
   const [intro, setIntro] = useState(() => { try { return !reduceMotion() && ((B3_CARTA_PILOT && !/^\/pedidos\/?$/.test(window.location.pathname)) || (!B3_CARTA_PILOT && window.location.pathname === '/' && !sessionStorage.getItem('b3-intro-seen'))); } catch { return !reduceMotion(); } });
   const [openProduct, setOpenProduct] = useState<B3Product | null>(null);
+  const [recommendedProduct,setRecommendedProduct]=useState<B3Product|null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -561,6 +563,17 @@ export default function Home() {
     addToCart({key:[product.id,variant.id].join('::'),productId:product.id,
       name:product.name,variant:variant.label,unit:variant.price,extras:[],qty:Math.min(99,Math.max(1,quantity))},product.id);
   };
+  const addRecommended=(product:B3Product)=>{
+    // One published presentation can be added immediately; if several variants
+    // exist, retain the established selector/price validation, never guess.
+    setRecommendedProduct(null);
+    const options=product.variants.filter(v=>v.available!==false);
+    if(product.available && options.length===1){
+      quickAdd(product);
+    }else if(product.available&&options.length>1){
+      setOpenProduct(product);
+    }
+  };
   const addToCart = (item: CartItem, id: string) => {
     add(item);
     flyToCart(id);
@@ -621,7 +634,7 @@ export default function Home() {
         <HomePathways onChat={()=>setChatOpen(true)}/>
         <section className="support-modern layout-gutter" id="atencion"><div className="support-orbital"><MessageCircle size={88} strokeWidth={.7}/></div><div><p className="section-index section-index--light">TU VERSO / ATENCIÓN</p><h2>Hablemos.<br/><i>Sin salir de aquí.</i></h2><p>Un espacio de atención dentro de Pollos B3, preparado para el canal WEB de TU VERSO.</p><button className="b3-pill b3-pill--white" onClick={()=>setChatOpen(true)}>ABRIR ATENCIÓN WEB <ArrowUpRight size={18}/></button></div><span className="support-side-label">TU VERSO · BY INTEGRA B2G</span></section>
       </>}
-      {route==='/carta'&& <CartaInmersiva data={data} demo={demo} error={error} onOpen={setOpenProduct} onQuickAdd={quickAdd} cart={cart} total={total} cartArrival={cartArrival} setQty={setQty} delivery={delivery} setDelivery={setDelivery} query={query} setQuery={setQuery}/>}
+      {route==='/carta'&& <CartaInmersiva data={data} demo={demo} error={error} onOpen={setOpenProduct} onRecommendedOpen={setRecommendedProduct} onQuickAdd={quickAdd} cart={cart} total={total} cartArrival={cartArrival} setQty={setQty} delivery={delivery} setDelivery={setDelivery} query={query} setQuery={setQuery}/>}
       {route==='/combos'&& <><CommercialHero eyebrow="EXPERIENCIA / COMBOS" heading="Tu combo." highlight="Tus reglas." description="Una experiencia interactiva de tres pasos para elegir algo a tu medida. Las opciones y descuentos dependen de la carta oficial."/><ComboBuilder data={data} add={addToCart}/></>}
       {route==='/locales'&& <><CommercialHero eyebrow="SANTA ANITA / LOCALES" heading="Cerca de ti." highlight="A lo B3." description="Selecciona dónde recoger o introduce tu dirección de entrega. La cobertura y disponibilidad se validarán desde administración."><button className="commercial-button commercial-button--light" onClick={()=>setLocationOpen(true)}>ELEGIR MODALIDAD <ArrowRight size={17}/></button></CommercialHero><Locations data={data} openDelivery={()=>setLocationOpen(true)}/></>}
       {route==='/promociones'&&<PromotionsPage/>}
@@ -639,6 +652,8 @@ export default function Home() {
     <nav className="bottom-nav-modern" aria-label="Navegación móvil">
       {([['/','Inicio',Flame],['/carta','Carta',UtensilsCrossed],['/pedidos','Pedidos',ShoppingBag],['/mi-cuenta','Mi cuenta',UserRound]] as const).map(([href,label,Icon])=><SiteLink key={href} to={href} onClick={onNavigate} aria-current={route===href?'page':undefined}><Icon size={19}/><span>{label}</span></SiteLink>)}
     </nav>
+    <AnimatePresence>{recommendedProduct&&<RecommendedComboModal key={recommendedProduct.id}
+      product={recommendedProduct} onClose={()=>setRecommendedProduct(null)} onAdd={addRecommended}/>}</AnimatePresence>
     <AnimatePresence>{openProduct&&<ProductDetail key={openProduct.id} product={openProduct} close={closeProduct} add={addToCart}/>}</AnimatePresence>
     <AnimatePresence>{cartOpen&&<CartDrawer cart={cart} total={total} setQty={setQty} close={()=>setCartOpen(false)} openDelivery={()=>{setCartOpen(false);navigate('/checkout');}}/>}</AnimatePresence>
     {locationOpen&&<LocationPicker data={data} close={()=>setLocationOpen(false)} set={setDelivery}/>}
