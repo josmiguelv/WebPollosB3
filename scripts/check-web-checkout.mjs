@@ -12,7 +12,7 @@ assert.ok(!quote.includes('localStorage'), 'Prohibido guardar datos personales e
 assert.ok(view.includes('validateWebCheckout'), 'La Carta debe invocar la validación');
 assert.ok(view.includes('session?.paymentMethods'), 'Usar únicamente métodos publicados y validados');
 assert.ok(!view.includes("['Yape','Plin','Tarjeta','Pago al recibir']"), 'No mostrar medios ficticios');
-assert.ok(view.includes('La confirmación depende del agente'), 'No marcar pagado sin confirmación comercial');
+assert.ok(view.includes('La confirmación del pedido y del pago depende de la respuesta real del Integrador y del agente.'), 'No marcar pagado sin confirmación comercial');
 const commerce=fs.readFileSync('client/src/lib/storefront/web-commerce-client.ts','utf8');
 for(const route of ['/interactions','/message','/status','/cancel','/payment-receipt','/payment'])
  assert.ok(commerce.includes(route), 'Falta ruta contractual del Integrador: '+route);
