@@ -19,6 +19,10 @@ for(const [file,size] of images){
  assert.equal(png.readUInt32BE(16),size,'Ancho incorrecto: '+file);
  assert.equal(png.readUInt32BE(20),size,'Alto incorrecto: '+file);
 }
+const kitSplash=fs.readFileSync('client/public/brand/b3_splash_background.avif');
+assert.equal(kitSplash.subarray(4,12).toString(),'ftypavif',
+ 'La imagen proporcionada del kit Android debe ser un archivo AVIF válido');
+assert.ok(kitSplash.length > 5000, 'El arte de la versión Android no puede estar vacío');
 const splash=fs.readFileSync('client/public/brand/android-splash.webp');
 assert.equal(splash.subarray(0,4).toString(),'RIFF','Splash Android sin cabecera WebP');
 assert.equal(splash.subarray(8,12).toString(),'WEBP','Splash Android no es WebP');
@@ -30,11 +34,12 @@ for(const part of ["request.method!=='GET'","'/b3-mobile-api'","'/b3-mobile-conf
  else assert.ok(sw.includes(part),'No debe cachearse tráfico privado: '+part);
 }
 const intro=read('client/src/pages/Home.tsx');
-for(const part of ['b3-mobile-splash','android-splash.webp','android-header-logo.png',
+for(const part of ['b3-mobile-splash','b3_splash_background.avif',
  'CARTA_SPLASH_TOTAL_MS = 3000','String(percent).padStart','aria-valuenow']){
  assert.ok(intro.includes(part),'Falta splash móvil: '+part);
 }
 const html=read('client/index.html');
+assert.ok(html.includes('/brand/b3_splash_background.avif'),'Preload del arte del kit Android');
 for(const part of ['rel="manifest"','apple-touch-icon','viewport-fit=cover']){
  assert.ok(html.includes(part),'Falta configuración PWA iOS: '+part);
 }
