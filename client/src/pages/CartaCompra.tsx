@@ -58,6 +58,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [notice,setNotice]=useState('');
   const [submitPhase,setSubmitPhase]=useState('');
   const inFlight=useRef(false);
+  const mainRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!receipt){setReceiptPreview(null);return;}
     const url=URL.createObjectURL(receipt);
@@ -304,14 +305,17 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(step==='payment'&&session?.stage==='PAYMENT_PENDING'&&paymentPanel==='details'){
       setPaymentPanel('methods');return;
     }
-    if(step==='payment'&&pending){setChatOpen(false);return;}
+    if(step==='payment'&&pending){setChatOpen(false);onClose();return;}
     if(index===0)onClose();else setStep(steps[index-1]);
   };
   const allMessages=[
     ...(session?.messages||[]).map(x=>({id:x.id,text:x.text,createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
     ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:undefined as string|undefined})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
-  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[step,paymentScreen,paymentPanel]);
+  useEffect(()=>{
+    window.scrollTo({top:0,behavior:'instant'});
+    mainRef.current?.scrollTo({top:0,behavior:'instant'});
+  },[step,paymentScreen,paymentPanel]);
   useEffect(()=>{if(paymentScreen!=='payment')setPaymentPanel('methods');},[paymentScreen]);
   return <section className={'b3-ci-buyflow'+(step==='payment'?' b3-ci-buyflow--focused':'')} aria-label="Compra dentro de Carta">
     <header className="b3-ci-buyflow-head">
@@ -323,7 +327,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       {steps.map((s,i)=><span key={s} className={i<=index?'active':''}/>)}
     </div>
     <p className="b3-ci-step-caption" aria-live="polite">Paso {index+1} de 4 · {labels[step]}</p>
-    <div className="b3-ci-buyflow-main">
+    <div className="b3-ci-buyflow-main" ref={mainRef}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={step} initial={reduced?false:{opacity:0,x:14}} animate={{opacity:1,x:0}}
           exit={reduced?undefined:{opacity:0,x:-10}} transition={{duration:reduced?0:.18}}>
