@@ -417,7 +417,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 {['Solicitud','Local','Pago','Confirmación'].map((label,i)=>{
                   const current=paymentScreen==='review'?0:paymentScreen==='approval'?1:
                     paymentScreen==='opening'||paymentScreen==='payment'||paymentScreen==='verification'?2:
-                    paymentScreen==='success'?3:1;
+                    paymentScreen==='success'||paymentScreen==='delivered'?3:1;
                   return <div key={label} className={i<current?'done':i===current?'current':''}>
                     <span>{i<current?'✓':i+1}</span><small>{label}</small>
                   </div>;
