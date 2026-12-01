@@ -69,7 +69,7 @@ function SilentSteamProductVideo({ poster, active }: { poster?: string; active: 
   }, [active, reduced, failed]);
   if (failed) return poster
     ? <img src={poster} alt="Presentación referencial del combo de pollo" loading="lazy" decoding="async"/>
-    : <div className="b3-ci-photo-fallback"><span>B3</span><small>VIDEO NO DISPONIBLE</small></div>;
+    : <div className="b3-ci-photo-fallback"><span>B3</span><small>IMAGEN NO DISPONIBLE</small></div>;
   return <video
     ref={videoRef}
     className="b3-ci-steam-product-video"
@@ -88,14 +88,13 @@ function DishPhoto({ product, priority = false, label = false, videoActive = fal
   const [failed, setFailed] = useState(false);
   const illustrative = product.id.startsWith('demo-');
   const showSteamVideo = product.id === STEAM_COMBO_ID && videoActive;
-  return <div className={'b3-ci-photo' + (showSteamVideo ? ' b3-ci-photo--video' : '')}>
+  return <div className="b3-ci-photo">
     {showSteamVideo
       ? <SilentSteamProductVideo poster={product.imageUrl} active={videoActive}/>
       : product.imageUrl && !failed
         ? <img src={product.imageUrl} alt={illustrative ? `Foto referencial de ${product.name}` : product.name} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
         : <div className="b3-ci-photo-fallback" aria-label="Imagen por publicar"><span>B3</span><small>IMAGEN POR PUBLICAR</small></div>}
-    {showSteamVideo && <span className="b3-ci-steam-video-badge">VIDEO · SIN AUDIO</span>}
-    {illustrative && label && <span className="b3-ci-reference">{showSteamVideo ? 'VIDEO REFERENCIAL' : 'FOTOGRAFÍA REFERENCIAL'}</span>}
+    {illustrative && label && <span className="b3-ci-reference">FOTOGRAFÍA REFERENCIAL</span>}
     {!product.available && <span className="b3-ci-unavailable">NO DISPONIBLE</span>}
   </div>;
 }
