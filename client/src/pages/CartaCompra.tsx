@@ -113,7 +113,6 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   if(person.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()))
     validationIssues.push('Revisa el correo electrónico.');
   const readyToValidate=validationIssues.length===0;
-  const validationLabel=activeQuote?'Cotización validada':'Validar cobertura, horario y métodos de pago';
   const pending=session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage);
   const approvalDeadline=session?.approvalDeadlineAt&&Number.isFinite(Date.parse(session.approvalDeadlineAt))
     ?Date.parse(session.approvalDeadlineAt)
