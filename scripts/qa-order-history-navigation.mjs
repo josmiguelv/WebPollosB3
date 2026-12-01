@@ -27,6 +27,14 @@ try {
  await page.locator('.b3-ci-cart').click({timeout:10000});
  await page.getByRole('link',{name:/Consultar seguimiento|Ver mis pedidos/i}).click({timeout:10000});
  await page.waitForURL('**/pedidos',{timeout:10000});
+ await page.waitForTimeout(800);
+ const debug=await page.evaluate(()=>({
+  route:location.pathname,main:document.getElementById('main-content')?.innerText.slice(0,800),
+  body:document.body.innerText.slice(0,800),
+  headings:[...document.querySelectorAll('h1,h2')].map(x=>x.textContent).slice(0,15)
+ }));
+ console.log('NAVIGATION DIAGNOSTIC',JSON.stringify(debug));
+ await page.screenshot({path:'mobile-qa-screenshots/b3-after-visit-orders.png',fullPage:false});
  await page.getByText('PEDIDOS DE ESTA SESIÓN').waitFor({state:'visible',timeout:10000});
  if(await page.locator('.b3-mobile-splash').count())
    throw Error('Splash reapareció al navegar desde el pedido confirmado');
