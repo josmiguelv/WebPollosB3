@@ -1,0 +1,50 @@
+name: Pollos B3 · Railway Docker QA
+on:
+  push:
+    branches:
+      - feat/b3-web-checkout-validation-20261130
+    paths:
+      - 'Dockerfile'
+      - 'nginx.conf'
+      - 'package.json'
+      - 'client/**'
+      - 'scripts/**'
+      - '.github/workflows/b3-railway-docker-ci.yml'
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - 'nginx.conf'
+      - 'package.json'
+      - 'client/**'
+      - 'scripts/**'
+      - '.github/workflows/b3-railway-docker-ci.yml'
+permissions:
+  contents: read
+jobs:
+  docker-production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la misma imagen que desplegará Railway
+        run: |
+          docker build --progress=plain \
+            --build-arg VITE_B3_WEB_ORDER_ENABLED=false \
+            --build-arg VITE_B3_USE_SAME_ORIGIN_PROXY=true \
+            -t pollos-b3-web-railway:test .
+      - name: Iniciar Nginx y comprobar healthcheck, manifest y SPA
+        run: |
+          set -euo pipefail
+          docker run -d --name b3-web-railway-qa -p 127.0.0.1:18080:8080 pollos-b3-web-railway:test
+          trap 'docker logs b3-web-railway-qa || true; docker rm -f b3-web-railway-qa || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/healthz | grep -qx ok; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18080/healthz | grep -qx ok
+          curl -fsS http://127.0.0.1:18080/carta | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:18080/pedidos | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:18080/manifest.webmanifest | grep -q '"standalone"'
+          curl -fsS http://127.0.0.1:18080/sw.js | grep -q 'API_PREFIXES'
+          curl -fsSI http://127.0.0.1:18080/b3-mobile-config | grep -qi 'cache-control: no-store'
+          echo "PASS: Railway Docker, puerto 8080, PWA y fallback SPA"
