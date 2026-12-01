@@ -30,11 +30,14 @@ const fixture={
   fingerprint:'qa-visual-sin-pedido-real',
 };
 try{
- for(const stage of ['WAITING_APPROVAL','PAYMENT_PENDING']){
+ for(const stage of ['WAITING_APPROVAL','PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED','CANCELLED','REJECTED']){
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.evaluate(session=>{
     sessionStorage.setItem('b3-web-commerce-session-v1',JSON.stringify(session));
-  },{...fixture,stage});
+  },{...fixture,stage,messages:stage==='REJECTED'?[{
+    id:'qa-product-unavailable',text:'Producto sin stock confirmado por el local',
+    createdAt:new Date().toISOString(),
+  }]:[]});
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForTimeout(3100);
   await page.locator('.b3-ci-cart').click({timeout:8000});
@@ -54,11 +57,34 @@ try{
    throw Error('Checkout se desborda fuera de pantalla '+JSON.stringify(geometry));
   if(stage==='WAITING_APPROVAL'){
    await page.getByText('Esperando la respuesta del agente').first().waitFor({state:'visible'});
-  }else{
+  }else if(stage==='PAYMENT_PENDING'){
    await page.getByText('Elige cómo pagar').waitFor({state:'visible'});
    await page.getByRole('button',{name:/Efectivo/}).click();
    await page.getByText('Pago en efectivo').waitFor({state:'visible'});
    await page.getByRole('button',{name:/Enviar método al agente/}).waitFor({state:'visible'});
+  }else if(stage==='AWAITING_VERIFICATION'){
+   await page.getByText('Comprobante enviado').first().waitFor({state:'visible'});
+  }else if(stage==='CONFIRMED'){
+   await page.getByText('¡Pedido confirmado!').waitFor({state:'visible'});
+  }else if(stage==='CANCELLED'){
+   await page.getByText('Solicitud cancelada').first().waitFor({state:'visible'});
+  }else if(stage==='REJECTED'){
+   await page.getByText('Solicitud rechazada').first().waitFor({state:'visible'});
+  }
+  const art={
+    WAITING_APPROVAL:'b3_wait_first_form.avif',
+    AWAITING_VERIFICATION:'b3_wait_payment.avif',
+    CONFIRMED:'b3_payment_confirmed.avif',
+    CANCELLED:'b3_request_cancelled.avif',
+    REJECTED:'b3_products_unconfirmed.avif',
+  }[stage];
+  if(art){
+   const item=focused.locator('img.b3-ci-state-art');
+   await item.waitFor({state:'visible'});
+   const url=await item.getAttribute('src');
+   if(!url?.endsWith(art))throw Error('Arte comercial equivocado: '+stage+' '+url);
+   const loaded=await item.evaluate(el=>el.complete&&el.naturalWidth>0);
+   if(!loaded)throw Error('Arte comercial no cargó: '+stage);
   }
   await page.screenshot({path:path.join(folder,'b3-focused-'+stage.toLowerCase()+'.png')});
   console.log('PASS fase checkout',stage,JSON.stringify(geometry));
