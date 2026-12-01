@@ -68,7 +68,7 @@ function SilentSteamProductVideo({ poster, active }: { poster?: string; active: 
     };
   }, [active, reduced, failed]);
   if (failed) return poster
-    ? <img src={poster} alt="Presentación referencial del combo de pollo" loading="lazy" decoding="async"/>
+    ? <img src={poster} alt="Presentación del combo de pollo" loading="lazy" decoding="async"/>
     : <div className="b3-ci-photo-fallback"><span>B3</span><small>IMAGEN NO DISPONIBLE</small></div>;
   return <video
     ref={videoRef}
@@ -92,9 +92,8 @@ function DishPhoto({ product, priority = false, label = false, videoActive = fal
     {showSteamVideo
       ? <SilentSteamProductVideo poster={product.imageUrl} active={videoActive}/>
       : product.imageUrl && !failed
-        ? <img src={product.imageUrl} alt={illustrative ? `Foto referencial de ${product.name}` : product.name} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
+        ? <img src={product.imageUrl} alt={illustrative ? `Foto de ${product.name}` : product.name} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
         : <div className="b3-ci-photo-fallback" aria-label="Imagen por publicar"><span>B3</span><small>IMAGEN POR PUBLICAR</small></div>}
-    {illustrative && label && <span className="b3-ci-reference">FOTOGRAFÍA REFERENCIAL</span>}
     {!product.available && <span className="b3-ci-unavailable">NO DISPONIBLE</span>}
   </div>;
 }
@@ -367,7 +366,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
         })}
       </section>}
       {fastPath&&<p className="b3-ci-fast-hint" role="status">Elige tu plato. Los productos con una sola presentación se agregan en un toque.</p>}
-      {demo && <p className="b3-ci-design-notice">VISTA DE DISEÑO · PRODUCTOS, FOTOS Y PRECIOS REFERENCIALES. SIN PEDIDOS REALES.</p>}
+      {demo && <p className="b3-ci-design-notice">VISTA DE DISEÑO · CATÁLOGO DE DEMOSTRACIÓN. SIN PEDIDOS REALES.</p>}
       {!query && <>
         <div className="b3-ci-introduction"><span>CARTA DE HOY</span><strong>· Pollos B3</strong><small>Santa Anita, Lima</small></div>
         {lead && <section className="b3-ci-lead" aria-labelledby="b3-ci-lead-title">
