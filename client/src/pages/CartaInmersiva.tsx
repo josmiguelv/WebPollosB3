@@ -37,7 +37,7 @@ function minPrice(product: B3Product): number | null {
  * al girar la tarjeta y cuando se oculta la pestaña.
  */
 const STEAM_COMBO_ID = 'demo-combo-entero-medio';
-function SilentSteamProductVideo({ poster, active }: { poster?: string; active: boolean }) {
+function SilentSteamProductVideo({ poster, active, url }: { poster?: string; active: boolean; url: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
   const reduced = useReducedMotion();
@@ -73,10 +73,10 @@ function SilentSteamProductVideo({ poster, active }: { poster?: string; active: 
   return <video
     ref={videoRef}
     className="b3-ci-steam-product-video"
-    src="/menu/combo-entero-medio-vapor.mp4"
+    src={url}
     poster={poster}
     muted playsInline loop
-    preload="metadata"
+    preload="none"
     disablePictureInPicture
     aria-hidden="true"
     onError={() => setFailed(true)}
@@ -86,10 +86,10 @@ function DishPhoto({ product, priority = false, videoActive = false }: {
   product: B3Product; priority?: boolean; label?: boolean; videoActive?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  const showSteamVideo = product.id === STEAM_COMBO_ID && videoActive;
+  const showSteamVideo = Boolean(product.videoUrl) && videoActive;
   return <div className="b3-ci-photo">
     {showSteamVideo
-      ? <SilentSteamProductVideo poster={product.imageUrl} active={videoActive}/>
+      ? <SilentSteamProductVideo key={product.videoUrl} url={product.videoUrl!} poster={product.imageUrl} active={videoActive}/>
       : product.imageUrl && !failed
         ? <img src={product.imageUrl} alt={product.name} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
         : <div className="b3-ci-photo-fallback" aria-label="Imagen por publicar"><span>B3</span><small>IMAGEN POR PUBLICAR</small></div>}
@@ -117,7 +117,7 @@ function FlipDishPhoto({ product, kind = 'dish', priority = false, onView }: { p
     aria-pressed={onView?undefined:flipped} onClick={() => onView?onView(product):setFlipped(previous => !previous)}>
     <div className={'b3-ci-flip-inner' + (flipped ? ' is-flipped' : '')}>
       <div className={'b3-ci-flip-face b3-ci-flip-front' + (kind === 'lead' ? ' b3-ci-lead-photo' : '')}>
-        <DishPhoto product={product} priority={priority} label videoActive={kind === 'lead' && !flipped}/>
+        <DishPhoto product={product} priority={priority} label videoActive={!flipped}/>
         <span className="b3-ci-flip-hint" aria-hidden="true">↻ QUÉ INCLUYE</span>
         {kind !== 'dish' && <span className={kind === 'lead' ? 'b3-ci-price-pill' : 'b3-ci-small-price'}>{price === null ? 'Consultar' : soles(price)}</span>}
       </div>
@@ -376,7 +376,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
             <p className="b3-ci-lead-description">{lead.description}</p>}
           <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button><button className="b3-ci-secondary" onClick={() => onOpen(lead)}>Ver detalles</button></div>
         </section>}
-        {B3_CARTA_PILOT && <VideoGiroDemo fallbackImage={lead?.imageUrl}/>}
+        {B3_CARTA_PILOT && products.every(p => p.id.startsWith('demo-')) && <VideoGiroDemo fallbackImage={lead?.imageUrl}/>}
         {recommendedCombos.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Recomendados</h2><span>Desliza para ver combos <ChevronDown size={14}/></span></div>
           <div className="b3-ci-reel">{recommendedCombos.map(p => <article className="b3-ci-reel-card" key={p.id}>
