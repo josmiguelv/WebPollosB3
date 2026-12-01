@@ -407,11 +407,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   validationIssues.some(x=>/nombre|apellido|teléfono|correo/i.test(x))?'contact':'cart'
                 )}>Corregir datos <ArrowRight size={16}/></button>
               </div>}
-              <button type="button" className="b3-ci-buyflow-action" disabled={busy||!readyToValidate}
-                onClick={validate}>{busy?'Validando…':validationLabel}</button>
-              {activeQuote&&<p className="b3-ci-buyflow-note">Cotización provisional validada. El agente confirma la disponibilidad comercial.</p>}
-              {activeQuote&&!demoInCart&&enabled&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
-                onClick={submit}>Solicitar aprobación del pedido</button>}
+              {activeQuote?<p className="b3-ci-buyflow-note" role="status">✓ Cobertura y precios verificados. Continúa desde el botón inferior para solicitar la aprobación.</p>:
+                <p className="b3-ci-buyflow-note">El botón inferior validará cobertura, horario y métodos de pago cuando completes los datos.</p>}
               {submitPhase&&busy&&<p role="status" className="b3-ci-buyflow-note">{submitPhase}</p>}
               {!enabled&&<p className="b3-ci-buyflow-note">El envío de pedidos desde esta web aún no está activado en su configuración.</p>}
             </>}
