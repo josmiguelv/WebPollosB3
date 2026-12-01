@@ -4,10 +4,12 @@ on:
     paths:
       - '.github/workflows/b3-pwa-mobile-visual.yml'
       - 'scripts/qa-mobile-browser.mjs'
+      - 'scripts/qa-focused-checkout.mjs'
   pull_request:
     paths:
       - '.github/workflows/b3-pwa-mobile-visual.yml'
       - 'scripts/qa-mobile-browser.mjs'
+      - 'scripts/qa-focused-checkout.mjs'
       - 'client/src/pages/Home.tsx'
       - 'client/src/pages/carta-inmersiva.css'
       - 'client/src/pages/carta-compra.css'
@@ -46,6 +48,8 @@ jobs:
           exit 1
       - name: Probar splash y checkout táctil a 320, 360, 390, 430 y 768px
         run: node scripts/qa-mobile-browser.mjs
+      - name: Validar pantallas independientes de aprobación y pago sin emitir pedidos
+        run: node scripts/qa-focused-checkout.mjs
       - name: Capturas de validación
         if: always()
         uses: actions/upload-artifact@v4
