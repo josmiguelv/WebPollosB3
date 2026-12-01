@@ -15,6 +15,7 @@ type Props = {
   demo: boolean;
   error: string;
   onOpen: (product: B3Product) => void;
+  onQuickAdd: (product: B3Product) => void;
   cart: CartItem[];
   total: number;
   cartArrival: number;
@@ -170,8 +171,20 @@ function AnimatedOrderSubtotal({ total }: { total: number }) {
   return <span className="b3-ci-amount-number" aria-hidden="true">{soles(shown)}</span>;
 }
 
-export function CartaInmersiva({ data, demo, error, onOpen, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
+export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
   const [purchaseOpen,setPurchaseOpen]=useState(false);
+  const [fastPath,setFastPath]=useState(false);
+  const catalogStart=useRef<HTMLElement|null>(null);
+  const goToProducts=()=>{
+    setFastPath(true);
+    window.requestAnimationFrame(()=>{
+      const target=catalogStart.current;
+      if(!target)return;
+      const offset=(document.querySelector<HTMLElement>('.b3-ci-header')?.offsetHeight||79)+12;
+      window.scrollTo({top:window.scrollY+target.getBoundingClientRect().top-offset,
+        behavior:reduced?'instant':'smooth'});
+    });
+  };
   const cartCount=cart.reduce((sum,item)=>sum+item.qty,0);
   const openPurchase=()=>{setPurchaseOpen(true);window.scrollTo({top:0,behavior:'instant'});};
   const [searchOpen, setSearchOpen] = useState(false);
@@ -257,7 +270,20 @@ export function CartaInmersiva({ data, demo, error, onOpen, cart, total, cartArr
     else scrollOnlyTheCorrectAxes();
   };
   const available = (p: B3Product) => p.available && minPrice(p) !== null;
-  const mainButton = (product: B3Product, extraClass = '') => <button type="button" className={`b3-ci-add ${extraClass}`} disabled={!available(product)} onClick={() => onOpen(product)}>{available(product) ? 'Elegir y agregar' : 'No disponible'} <Plus size={19} strokeWidth={2.6}/></button>;
+  const mainButton = (product: B3Product, extraClass = '') => {
+    const variants=product.variants.filter(v=>v.available!==false);
+    const oneTap=available(product)&&variants.length===1;
+    return <div className="b3-ci-add-actions">
+      <button type="button" className={`b3-ci-add ${extraClass}`}
+        disabled={!available(product)} onClick={() => oneTap?onQuickAdd(product):onOpen(product)}>
+        {oneTap?'Agregar al pedido':available(product)?'Elegir presentación':'No disponible'}
+        <Plus size={19} strokeWidth={2.6}/>
+      </button>
+      {oneTap&&<button type="button" className="b3-ci-personalize" onClick={()=>onOpen(product)}>
+        Personalizar
+      </button>}
+    </div>;
+  };
 
   return <div className={`b3-ci-shell ${largeText ? 'b3-ci-large-text' : ''} ${lightTheme ? 'b3-ci-light' : ''}`}>
     {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
@@ -273,6 +299,16 @@ export function CartaInmersiva({ data, demo, error, onOpen, cart, total, cartArr
     <AnimatePresence initial={false}>{searchOpen && <motion.div className="b3-ci-search-bar" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}><Search size={20}/><input ref={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar en la carta de Pollos B3" aria-label="Buscar en la carta"/>{query && <button aria-label="Limpiar búsqueda" onClick={() => setQuery('')}><X size={18}/></button>}</motion.div>}</AnimatePresence>
 
     <div className="b3-ci-content">
+      {!query&&<div className="b3-ci-choice-rail" aria-label="Elige tu forma de comprar">
+        <button type="button" className="b3-ci-choice-fast" onClick={goToProducts}>
+          <ShoppingBag size={19}/> Quiero pedir ahora <ArrowUp size={16}/>
+        </button>
+        <button type="button" className="b3-ci-choice-explore"
+          onClick={()=>document.querySelector('.b3-ci-lead')?.scrollIntoView({behavior:reduced?'instant':'smooth'})}>
+          Quiero explorar
+        </button>
+      </div>}
+      {fastPath&&<p className="b3-ci-fast-hint" role="status">Elige tu plato. Los productos con una sola presentación se agregan en un toque.</p>}
       {demo && <p className="b3-ci-design-notice">VISTA DE DISEÑO · PRODUCTOS, FOTOS Y PRECIOS REFERENCIALES. SIN PEDIDOS REALES.</p>}
       {!query && <>
         <div className="b3-ci-introduction"><span>CARTA DE HOY</span><strong>· Pollos B3</strong><small>Santa Anita, Lima</small></div>
@@ -288,12 +324,12 @@ export function CartaInmersiva({ data, demo, error, onOpen, cart, total, cartArr
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Para descubrir</h2><span>Desliza para explorar <ChevronDown size={14}/></span></div>
           <div className="b3-ci-reel">{discoveries.map(p => <article className="b3-ci-reel-card" key={p.id}>
             <FlipDishPhoto product={p} kind="reel"/>
-            <h3>{p.name}</h3><button className="b3-ci-reel-add" onClick={() => onOpen(p)}>Elegir +</button>
+            <h3>{p.name}</h3><button className="b3-ci-reel-add" onClick={() => p.variants.filter(v=>v.available!==false).length===1?onQuickAdd(p):onOpen(p)}>{p.variants.filter(v=>v.available!==false).length===1?'Agregar +':'Elegir +'}</button>
           </article>)}</div>
         </section>}
       </>}
 
-      <section className="b3-ci-catalog" aria-labelledby="b3-ci-catalog-title">
+      <section ref={catalogStart} className="b3-ci-catalog" aria-labelledby="b3-ci-catalog-title">
         <div className="b3-ci-catalog-heading"><h2 id="b3-ci-catalog-title">La carta <span aria-hidden="true">↓</span></h2><span>{productCount} {productCount === 1 ? 'producto' : 'productos'}</span></div>
         {error && <p className="b3-ci-error" role="alert">No se pudo actualizar la carta: {error}</p>}
         <div className="b3-ci-sticky-categories">
