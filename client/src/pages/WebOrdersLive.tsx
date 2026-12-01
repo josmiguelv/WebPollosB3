@@ -53,12 +53,19 @@ export function WebOrdersLive(){
    <SiteLink to="/carta" className="commercial-button commercial-button--red">EXPLORAR LA CARTA <ArrowRight size={16}/></SiteLink>
   </div>}
   {all.map(s=><article className="commercial-order-line" key={s.createKey}>
-   <div className="commercial-order-monogram"><ShieldCheck size={20}/></div>
+   <div className="commercial-order-monogram">{s.items.find(x=>x.imageUrl)?.imageUrl?
+     <img src={s.items.find(x=>x.imageUrl)!.imageUrl} alt="" loading="lazy"
+       style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:10}}/>:
+     <ShieldCheck size={20}/>}</div>
    <div><h3>{s.kind==='reservation'?'Reserva programada':'Pedido inmediato'}</h3>
     <p>{displayCode(s)}</p>
     <p><strong>{stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
     {s.date&&s.time&&<p>{s.date} · {s.time}</p>}
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
+    {s.items.some(x=>x.imageUrl)&&<div className="b3-web-order-thumbnails" aria-label="Productos del pedido">
+      {s.items.filter(x=>x.imageUrl).slice(0,5).map(x=><img key={x.productId}
+        src={x.imageUrl} alt={x.name} title={x.name} loading="lazy"/>)}
+    </div>}
    </div>
    <strong>{soles(s.subtotal+s.deliveryFeePen)}</strong>
   </article>)}
