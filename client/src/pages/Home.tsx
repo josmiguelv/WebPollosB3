@@ -398,7 +398,7 @@ export default function Home() {
     [data?.revision, data?.products],
   );
   const { cart, add, setQty, total, count } = usePersistentCart(publishedIds);
-  const [intro, setIntro] = useState(() => { try { return !reduceMotion() && (B3_CARTA_PILOT || (window.location.pathname === '/' && !sessionStorage.getItem('b3-intro-seen'))); } catch { return !reduceMotion(); } });
+  const [intro, setIntro] = useState(() => { try { return !reduceMotion() && ((B3_CARTA_PILOT && !/^\/pedidos\/?$/.test(window.location.pathname)) || (!B3_CARTA_PILOT && window.location.pathname === '/' && !sessionStorage.getItem('b3-intro-seen'))); } catch { return !reduceMotion(); } });
   const [openProduct, setOpenProduct] = useState<B3Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -509,7 +509,7 @@ export default function Home() {
   const openCart = () => setCartOpen(true);
   useEffect(() => { if(!toastTimer.current)return;return()=>{if(toastTimer.current)clearTimeout(toastTimer.current);}; },[]);
   return <LayoutGroup id="b3-shared-products"><div className={`b3-website${route === '/carta' ? ' b3-website--menu' : ''}`}>
-    <AnimatePresence>{intro&&(B3_CARTA_PILOT || route==='/')&&<Intro onDone={doneIntro} pilot={B3_CARTA_PILOT}/>}</AnimatePresence>
+    <AnimatePresence>{intro&&route!=='/pedidos'&&(B3_CARTA_PILOT || route==='/')&&<Intro onDone={doneIntro} pilot={B3_CARTA_PILOT}/>}</AnimatePresence>
     <div className="microstrip"><span>POLLOS B3 · SANTA ANITA</span><span>LA POLLERÍA MÁS VIRAL DE SANTA ANITA <Flame size={13}/></span></div>
     <header className="b3-header"><SiteLink to="/" onClick={onNavigate} aria-label="Pollos B3, inicio"><BrandImage className="header-brand"/></SiteLink>
       <nav className="header-navigation" aria-label="Navegación principal">
