@@ -341,8 +341,8 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
             {product?<button type="button" onClick={()=>{
               if(product.variants.filter(v=>v.available!==false).length===1){
                 onQuickAdd(product,item.quantity);
+                removeReorder(item.productId);
               }else onOpen(product);
-              removeReorder(item.productId);
             }}>{product.variants.filter(v=>v.available!==false).length===1?'Agregar de nuevo':'Elegir opciones'}</button>
             :<small>Ya no disponible</small>}
           </div>;
