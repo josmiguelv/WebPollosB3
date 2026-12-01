@@ -80,6 +80,25 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     (/^9\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\+[1-9]\d{6,14}$/.test(person.phone.trim()))&&
     (!person.email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()));
   const valid=step==='cart'?count>0:step==='delivery'?validDestination:step==='contact'?validContact:false;
+  const validationIssues:string[]=[];
+  if(!data?.revision)validationIssues.push('No se ha cargado una carta oficial con revisión válida.');
+  if(!cart.length)validationIssues.push('Agrega un producto al carrito.');
+  if(demoInCart)validationIssues.push('Retira los productos de demostración del carrito.');
+  if(mode==='pickup'&&!store)validationIssues.push('Selecciona una sede habilitada para recojo.');
+  if(mode==='delivery'){
+    if(address.trim().length<6)validationIssues.push('Completa la dirección de entrega.');
+    if(district.trim().length<2)validationIssues.push('Completa el distrito.');
+    if(!coords)validationIssues.push('Confirma la ubicación GPS desde el paso Entrega.');
+  }
+  if(schedule==='later'&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)))
+    validationIssues.push('Selecciona la fecha y hora del pedido programado.');
+  if(person.name.trim().split(/\\s+/).filter(Boolean).length<2)validationIssues.push('Completa nombre y apellido.');
+  if(!(/^9\\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\\+[1-9]\\d{6,14}$/.test(person.phone.trim())))
+    validationIssues.push('Revisa el teléfono: nueve dígitos peruanos o prefijo internacional válido.');
+  if(person.email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(person.email.trim()))
+    validationIssues.push('Revisa el correo electrónico.');
+  const readyToValidate=validationIssues.length===0;
+  const validationLabel=activeQuote?'Cotización validada':'Validar cobertura, horario y métodos de pago';
   const pending=session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage);
   const approvalRemaining=session&&session.stage==='WAITING_APPROVAL'&&data?.orderAcceptance?.enabled!==false&&data?.orderAcceptance?.minutes
     ?Math.max(0,Math.ceil((session.createdAt+data.orderAcceptance.minutes*60_000-clock)/1000)):null;
@@ -154,7 +173,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     {enableHighAccuracy:true,timeout:12000,maximumAge:0});
   };
   const validate=()=>run(async()=>{
-    if(!data||demoInCart||!validDestination||!validContact)throw Error('Completa los datos y usa productos oficiales.');
+    if(!data||!readyToValidate)throw Error(validationIssues[0]||'No se pudieron validar los datos del pedido.');
     setQuote(null);setReservationQuote(null);setMethod(null);setValidatedKey('');
     if(schedule==='later'){
       const q=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
@@ -334,8 +353,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 activeQuote?soles(total+activeQuote.deliveryFeePen):'Por confirmar'}</b></div>
             </div>
             {!session&&<>
-              <button type="button" className="b3-ci-buyflow-clear" disabled={busy||demoInCart||!data||!validDestination||!validContact}
-                onClick={validate}>{busy?'Validando…':'Validar cobertura, horario y métodos de pago'}</button>
+              {validationIssues.length>0&&<div className="b3-ci-buyflow-checklist" role="status">
+                <strong>Para continuar, completa lo siguiente:</strong>
+                <ul>{validationIssues.map(issue=><li key={issue}>{issue}</li>)}</ul>
+                <button type="button" onClick={()=>setStep(
+                  validationIssues.some(x=>/dirección|distrito|GPS|sede|fecha|hora/i.test(x))?'delivery':
+                  validationIssues.some(x=>/nombre|apellido|teléfono|correo/i.test(x))?'contact':'cart'
+                )}>Corregir datos <ArrowRight size={16}/></button>
+              </div>}
+              <button type="button" className="b3-ci-buyflow-action" disabled={busy||!readyToValidate}
+                onClick={validate}>{busy?'Validando…':validationLabel}</button>
               {activeQuote&&<p className="b3-ci-buyflow-note">Cotización provisional validada. El agente confirma la disponibilidad comercial.</p>}
               {activeQuote&&!demoInCart&&enabled&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                 onClick={submit}>Solicitar aprobación del pedido</button>}
@@ -417,10 +444,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             {notice&&<p role="status" className="b3-ci-buyflow-note">{notice}</p>}
             {error&&<p role="alert" className="b3-ci-buyflow-note">{error}</p>}
             {demoInCart&&<p className="b3-ci-buyflow-note">Los productos de demostración no se pueden pedir ni pagar.</p>}
-            <div className="b3-ci-buyflow-warning"><ShieldCheck size={23}/><div>
-              <b>Validación comercial segura</b>
-              <p>No se consideran pedidos confirmados por una simple cotización ni por una asignación técnica del agente.</p>
-            </div></div>
+            <p className="b3-ci-buyflow-note">El pedido se confirma únicamente después de la validación comercial del agente.</p>
           </>}
         </motion.div>
       </AnimatePresence>
@@ -428,8 +452,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     <footer className="b3-ci-buyflow-footer">
       <div><span>Subtotal</span><strong>{soles(session?.subtotal??total)}</strong></div>
       {demoInCart&&<small>Los productos del carrito son demostrativos.</small>}
-      {step==='payment'?<button type="button" disabled><ShieldCheck size={18}/>
-        {session?.stage==='CONFIRMED'?'Pedido confirmado':'La confirmación depende del agente'}</button>:
+      {step==='payment'?
+        session?.stage==='CONFIRMED'?<button type="button" disabled><ShieldCheck size={18}/> Pedido confirmado</button>:
+        session?<button type="button" disabled><ShieldCheck size={18}/>{stableStatus[session.stage]}</button>:
+        activeQuote&&enabled&&!demoInCart?
+          <button type="button" disabled={busy} onClick={submit}>{busy?'Enviando solicitud…':'Solicitar aprobación del pedido'} <ArrowRight size={18}/></button>:
+          <button type="button" disabled={busy||!readyToValidate} onClick={validate}>
+            {busy?'Validando…':readyToValidate?'Validar mi pedido':'Completa los datos del pedido'} <ArrowRight size={18}/>
+          </button>:
+
         <button type="button" disabled={!valid||!!pending} onClick={next}>
           {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar y pagar'}
           <ArrowRight size={18}/>
