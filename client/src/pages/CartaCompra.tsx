@@ -162,7 +162,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     return ()=>{active=false;window.clearInterval(timer);};
   },[session?.createKey,session?.stage,enabled,data?.orderAcceptance?.enabled]);
   const run=async(work:()=>Promise<void>)=>{
-    if(inFlight.current)return;
+    if(inFlight.current){setNotice('Ya se está procesando una operación. Revisa el estado del pedido antes de volver a enviarlo.');return;}
     inFlight.current=true;setBusy(true);setError('');setNotice('');
     try{await work();}catch(e){
       const message=e instanceof Error?e.message:'No se pudo completar la solicitud.';
