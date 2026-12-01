@@ -454,3 +454,28 @@
   .b3-website--menu .b3-ci-lead-actions button{min-height:48px;touch-action:manipulation}
   .b3-website--menu .b3-ci-chips button{min-height:44px;touch-action:manipulation}
 }
+
+/* Compra directa opcional, conservando todas las transiciones y fichas FLIP. */
+.b3-website--menu .b3-ci-choice-rail{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin:20px 0 9px}
+.b3-website--menu .b3-ci-choice-rail button{border-radius:13px;min-height:52px;border:1px solid var(--ci-line);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;touch-action:manipulation}
+.b3-website--menu .b3-ci-choice-fast{background:var(--ci-accent);color:#fff}
+.b3-website--menu .b3-ci-choice-explore{background:var(--ci-card);color:var(--ci-fg)}
+.b3-website--menu .b3-ci-choice-fast svg:last-child{transform:rotate(180deg)}
+.b3-website--menu .b3-ci-fast-hint{color:var(--ci-muted);font-size:12px;line-height:1.45;margin:8px 0}
+.b3-website--menu .b3-ci-add-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.b3-website--menu .b3-ci-add-actions .b3-ci-add{min-width:0}
+.b3-website--menu .b3-ci-personalize{border:1px solid var(--ci-line);border-radius:11px;color:var(--ci-fg);background:transparent;padding:0 12px;min-height:50px;font-size:12px;font-weight:750}
+.b3-website--menu .b3-ci-reorder{background:var(--ci-card);border:1px solid var(--ci-line);border-radius:17px;padding:15px;margin:14px 0 20px}
+.b3-website--menu .b3-ci-reorder-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.b3-website--menu .b3-ci-reorder-heading strong{font-size:16px}
+.b3-website--menu .b3-ci-reorder-heading button{border:0;background:none;color:var(--ci-muted);display:flex;align-items:center;gap:4px;min-height:44px}
+.b3-website--menu .b3-ci-reorder p{font-size:12px;line-height:1.5;color:var(--ci-muted)}
+.b3-website--menu .b3-ci-reorder-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--ci-line);padding:10px 0;font-size:13px}
+.b3-website--menu .b3-ci-reorder-row span{min-width:0;overflow-wrap:anywhere}
+.b3-website--menu .b3-ci-reorder-row button{flex:none;min-height:44px;padding:7px 10px;background:var(--ci-accent);border:none;border-radius:10px;color:#fff;font-weight:800;font-size:11px}
+.b3-website--menu .b3-ci-reorder-row small{color:var(--ci-muted);flex:none}
+@media(max-width:360px){
+ .b3-website--menu .b3-ci-choice-rail{grid-template-columns:1fr}
+ .b3-website--menu .b3-ci-add-actions{grid-template-columns:1fr}
+ .b3-website--menu .b3-ci-reorder-row{flex-wrap:wrap}
+}
