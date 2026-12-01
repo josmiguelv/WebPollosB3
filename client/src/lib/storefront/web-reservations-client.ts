@@ -155,7 +155,7 @@ export async function pollWebReservation(s:B3WebSession):Promise<B3WebSession>{
  const result=await api('/reservations/'+s.reservationId+'?'+
   new URLSearchParams({appId:s.appId}),'GET',undefined,s.accessKey);
  const status=String(result.status||'');
- if(status==='AWAITING_PAYMENT')s.stage='APPROVED';
+ if(status==='AWAITING_PAYMENT')s.stage=result.paymentStatus==='AWAITING_VERIFICATION'||result.paymentStatus==='DUE_AT_RECEIPT'?'AWAITING_VERIFICATION':'APPROVED';
  else if(status==='CONFIRMED')s.stage='CONFIRMED';
  else if(status==='REJECTED')s.stage='REJECTED';
  else if(status==='CANCELLED')s.stage='CANCELLED';
