@@ -1,0 +1,45 @@
+name: Pollos B3 · QA visual PWA móvil
+on:
+  push:
+    paths:
+      - '.github/workflows/b3-pwa-mobile-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar, verificar y compilar PWA
+        run: |
+          npm install --no-audit --no-fund
+          npm run check:static
+          npm run check
+          npm run build
+      - name: Instalar Chromium de QA (solo en CI)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install chromium --with-deps
+      - name: Servir compilación local sin efectuar compras
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/pollos-b3-preview.log 2>&1 &
+          for i in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:4321/carta >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/pollos-b3-preview.log
+          exit 1
+      - name: Probar splash y checkout táctil a 320, 360, 390, 430 y 768px
+        run: node scripts/qa-mobile-browser.mjs
+      - name: Capturas de validación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pollos-b3-pwa-mobile-qa
+          path: mobile-qa-screenshots/
+          retention-days: 7
