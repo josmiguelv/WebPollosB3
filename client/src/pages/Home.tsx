@@ -151,24 +151,55 @@ const CARTA_SPLASH_PROGRESS_MS = CARTA_SPLASH_TOTAL_MS - CARTA_SPLASH_EXIT_MS;
 const STANDARD_INTRO_MS = 1900;
 function Intro({ onDone, pilot = false }: { onDone: () => void; pilot?: boolean }) {
   const reduced = useReducedMotion();
-  // No reiniciar el temporizador de la intro cuando el componente padre renderiza.
+  const [percent, setPercent] = useState(1);
+  // Keep the Android splash geometry, gold progress and fixed three-second
+  // presentation. Its 1–100 counter must not restart on parent re-renders.
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   useEffect(() => {
     if (reduced) { onDoneRef.current(); return; }
-    const timer = window.setTimeout(() => onDoneRef.current(), pilot ? CARTA_SPLASH_PROGRESS_MS : STANDARD_INTRO_MS);
-    return () => window.clearTimeout(timer);
+    let frame = 0;
+    const startTime = performance.now();
+    const tick = (time: number) => {
+      if (pilot) {
+        const progress = Math.min(1, (time - startTime) / CARTA_SPLASH_PROGRESS_MS);
+        setPercent(Math.min(100, 1 + Math.floor(99 * progress)));
+        if (progress < 1) frame = window.requestAnimationFrame(tick);
+      }
+    };
+    if (pilot) frame = window.requestAnimationFrame(tick);
+    const timer = window.setTimeout(() => {
+      if (pilot) setPercent(100);
+      onDoneRef.current();
+    }, pilot ? CARTA_SPLASH_PROGRESS_MS : STANDARD_INTRO_MS);
+    return () => { window.clearTimeout(timer); window.cancelAnimationFrame(frame); };
   }, [pilot, reduced]);
-  return <motion.div className="intro-overlay" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: pilot ? CARTA_SPLASH_EXIT_MS / 1000 : .4 } }}
+  return <motion.div className={pilot ? 'intro-overlay b3-mobile-splash' : 'intro-overlay'}
+    initial={{ opacity: 1 }}
+    exit={{ opacity: 0, transition: { duration: pilot ? CARTA_SPLASH_EXIT_MS / 1000 : .4 } }}
     onClick={pilot ? undefined : onDone}
     role={pilot ? undefined : 'button'}
     tabIndex={pilot ? undefined : 0}
     onKeyDown={pilot ? undefined : event => { if (event.key === 'Enter') onDone(); }}
-    aria-label={pilot ? 'Preparando la carta de Pollos B3' : 'Omitir presentación'}>
-    <div className="intro-ring"><BrandImage className="intro-logo"/></div>
-    <div className="intro-subtitle">LA POLLERÍA MÁS VIRAL DE SANTA ANITA</div>
-    {pilot && <div className="b3-pilot-loader" role="status" aria-label="Cargando carta de Pollos B3"><span>PREPARANDO TU CARTA...</span><div aria-hidden="true"><i style={{ animationDuration: CARTA_SPLASH_PROGRESS_MS + 'ms' }}/></div></div>}
-    {!pilot && <span className="intro-skip">TOCA PARA CONTINUAR <ArrowRight size={14}/></span>}
+    aria-label={pilot ? 'Preparando Pollos B3' : 'Omitir presentación'}>
+    {pilot ? <div className="b3-mobile-splash-stage" aria-label="Pollos B3">
+      <img className="b3-mobile-splash-art" src="/brand/android-splash.webp" alt="" aria-hidden="true"
+        onError={event => { event.currentTarget.style.display = 'none'; }}/>
+      <img className="b3-mobile-splash-logo" src="/brand/android-header-logo.png" alt="Pollos B3"
+        onError={event => { event.currentTarget.src = '/brand/pollos-b3-logo.webp'; }}/>
+      <div className="b3-mobile-splash-load">
+        <div className="b3-mobile-splash-percent">CARGANDO <span>{String(percent).padStart(2,'0')} %</span></div>
+        <div className="b3-mobile-splash-track" role="progressbar"
+          aria-label="Preparando la carta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+          <i style={{width:percent+'%'}}/>
+        </div>
+        <div className="b3-mobile-splash-detail">PREPARANDO TU EXPERIENCIA</div>
+      </div>
+    </div> : <>
+      <div className="intro-ring"><BrandImage className="intro-logo"/></div>
+      <div className="intro-subtitle">LA POLLERÍA MÁS VIRAL DE SANTA ANITA</div>
+      <span className="intro-skip">TOCA PARA CONTINUAR <ArrowRight size={14}/></span>
+    </>}
   </motion.div>;
 }
 function Hero({ onOrder, preview }: { onOrder: () => void; preview: boolean }) {
