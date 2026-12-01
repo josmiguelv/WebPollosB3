@@ -15,7 +15,7 @@ type Props = {
   demo: boolean;
   error: string;
   onOpen: (product: B3Product) => void;
-  onQuickAdd: (product: B3Product) => void;
+  onQuickAdd: (product: B3Product, quantity?:number) => void;
   cart: CartItem[];
   total: number;
   cartArrival: number;
@@ -340,7 +340,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
             <span>{item.quantity} × {item.name}</span>
             {product?<button type="button" onClick={()=>{
               if(product.variants.filter(v=>v.available!==false).length===1){
-                for(let n=0;n<Math.min(item.quantity,20);n++)onQuickAdd(product);
+                onQuickAdd(product,item.quantity);
               }else onOpen(product);
               removeReorder(item.productId);
             }}>{product.variants.filter(v=>v.available!==false).length===1?'Agregar de nuevo':'Elegir opciones'}</button>
