@@ -7,6 +7,19 @@ animaciones FLIP, carrito y checkout. **PWA** significa aplicación web
 progresiva: se puede añadir a la pantalla de inicio y abrir sin la barra
 normal del navegador. No es un APK ni sustituye la aplicación Android.
 
+
+## Actualización del fondo real desde el kit suministrado
+
+El kit ZIP proporcionado contiene el fondo `b3_splash_background.webp`
+(941 × 1672) ya compuesto con asador, mascota, logotipo y destellos.
+La web ahora usa su **versión optimizada para web**,
+`client/public/brand/b3_splash_background.avif`, obtenida exclusivamente
+de esa imagen, para no superponer el logo ni mostrar la imagen antigua
+`splash-v9.webp`. La versión web conserva el encuadre y proporción
+originales; el recurso AVIF tiene tamaño reducido para cargar rápido
+en móviles. El contador de 1 a 100 % sigue siendo una animación propia
+de la web; no altera el flujo de catálogo y compras.
+
 ## Splash adaptado de Android
 
 - Se reutilizan el logo oficial `pollosb3-header-logo.png`, el recurso
