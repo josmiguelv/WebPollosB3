@@ -224,7 +224,13 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
   const lead = products.find(p => p.id === STEAM_COMBO_ID && p.available && minPrice(p) !== null)
     ?? products.find(p => p.featured && p.available && minPrice(p) !== null)
     ?? products.find(p => p.available && minPrice(p) !== null);
-  const discoveries = products.filter(p => p.available && p.id !== lead?.id && minPrice(p) !== null).slice(0, 7);
+  // Recomendados muestra exclusivamente los combos publicados. Se conserva
+  // el nombre exacto del catálogo administrado, sin renombrar ni crear productos.
+  const recommendedCombos = products.filter(p => {
+    const categoryName=categories.find(c=>c.id===p.categoryId)?.name||'';
+    const isCombo=p.kind==='combo'||/^combos?$/i.test(p.categoryId.trim())||/\bcombos?\b/i.test(categoryName);
+    return isCombo&&p.available&&minPrice(p)!==null;
+  });
   const categoryEntries = categories.map(category => ({ ...category, products: matching.filter(product => product.categoryId === category.id) }));
   const remaining = matching.filter(product => !categories.some(category => category.id === product.categoryId));
   const productCount = matching.length;
@@ -373,11 +379,11 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
           <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button><button className="b3-ci-secondary" onClick={() => onOpen(lead)}>Ver detalles</button></div>
         </section>}
         {B3_CARTA_PILOT && <VideoGiroDemo fallbackImage={lead?.imageUrl}/>}
-        {discoveries.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
-          <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Para descubrir</h2><span>Desliza para explorar <ChevronDown size={14}/></span></div>
-          <div className="b3-ci-reel">{discoveries.map(p => <article className="b3-ci-reel-card" key={p.id}>
+        {recommendedCombos.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
+          <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Recomendados</h2><span>Desliza para ver combos <ChevronDown size={14}/></span></div>
+          <div className="b3-ci-reel">{recommendedCombos.map(p => <article className="b3-ci-reel-card" key={p.id}>
             <FlipDishPhoto product={p} kind="reel"/>
-            <h3>{isComboOrPromotion(p,categories.find(c=>c.id===p.categoryId)?.name)?p.name:(p.description?.trim()||p.name)}</h3><button className="b3-ci-reel-add" onClick={() => p.variants.filter(v=>v.available!==false).length===1?onQuickAdd(p):onOpen(p)}>{p.variants.filter(v=>v.available!==false).length===1?'Agregar +':'Elegir +'}</button>
+            <h3>{p.name}</h3><button className="b3-ci-reel-add" onClick={() => p.variants.filter(v=>v.available!==false).length===1?onQuickAdd(p):onOpen(p)}>{p.variants.filter(v=>v.available!==false).length===1?'Agregar +':'Elegir +'}</button>
           </article>)}</div>
         </section>}
       </>}
