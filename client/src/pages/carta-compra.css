@@ -112,3 +112,54 @@
   width:38px;height:38px;object-fit:contain;border-radius:7px;background:#fff;
   flex-shrink:0;padding:3px;
 }
+
+/* Ajustes táctiles PWA sin cambiar los cuatro pasos ni su jerarquía visual. */
+.b3-website--menu .b3-ci-buyflow{min-height:100dvh}
+@media(max-width:700px){
+  .b3-website--menu .b3-ci-buyflow{min-height:100dvh}
+  .b3-website--menu .b3-ci-buyflow-main{min-height:0;padding-bottom:22px}
+  .b3-website--menu .b3-ci-buyflow-head button,
+  .b3-website--menu .b3-ci-buyflow-quantity button{
+    min-height:44px;min-width:44px;touch-action:manipulation;
+  }
+  .b3-website--menu .b3-ci-buyflow-footer>button,
+  .b3-website--menu .b3-ci-buyflow-action,
+  .b3-website--menu .b3-ci-buyflow-clear,
+  .b3-website--menu .b3-ci-buyflow-methods button{
+    min-height:48px;touch-action:manipulation;
+  }
+  .b3-website--menu .b3-ci-buyflow-fields input,
+  .b3-website--menu .b3-ci-buyflow-fields select,
+  .b3-website--menu .b3-ci-buyflow-fields textarea{
+    min-height:48px;font-size:16px;max-width:100%;
+  }
+  .b3-website--menu .b3-ci-buyflow-summary>div.b3-ci-buyflow-summary-product{
+    grid-template-columns:48px minmax(0,1fr) auto;gap:9px;
+  }
+  .b3-website--menu .b3-ci-buyflow-summary-product>span:not(.b3-ci-buyflow-product-placeholder){
+    min-width:0;overflow-wrap:anywhere;
+  }
+  .b3-website--menu .b3-ci-buyflow-summary-product img{width:48px;height:48px}
+  .b3-website--menu .b3-ci-buyflow-summary-product b{font-size:12px}
+  .b3-website--menu .b3-ci-buyflow-warning p,
+  .b3-website--menu .b3-ci-buyflow-summary b{overflow-wrap:anywhere}
+  .b3-website--menu .b3-ci-buyflow-footer{
+    padding-bottom:max(14px,env(safe-area-inset-bottom));
+  }
+}
+@media(max-width:360px){
+  .b3-website--menu .b3-ci-buyflow-summary{padding:13px}
+  .b3-website--menu .b3-ci-buyflow-modes button{padding:12px;min-width:0}
+  .b3-website--menu .b3-ci-buyflow-methods{gap:7px}
+  .b3-website--menu .b3-ci-buyflow-methods button{gap:6px;padding:9px;font-size:12px}
+  .b3-website--menu .b3-ci-buyflow-summary>div{gap:8px}
+}
+@media(display-mode:standalone) and (max-width:700px){
+  .b3-website--menu .b3-ci-buyflow-head{
+    padding-top:calc(8px + env(safe-area-inset-top));
+    min-height:calc(68px + env(safe-area-inset-top));
+  }
+  .b3-website--menu .b3-ci-buyflow-footer{
+    padding-bottom:max(15px,env(safe-area-inset-bottom));
+  }
+}
