@@ -97,13 +97,19 @@ assert.ok(silentMenuVideo.includes('onError={() => setFailed(true)}'), 'Recupera
 assert.ok(styles.includes('.b3-ci-steam-product-video'), 'Respeta tamaño de fotografía anterior');
 console.log('PASS: nuevo video silencioso en una foto y estructura de compra intacta.');
 
-const steamLeadSource = carta.slice(carta.indexOf('const products ='),carta.indexOf('const discoveries ='));
+const steamLeadSource = carta.slice(carta.indexOf('const products ='),carta.indexOf('const recommendedCombos ='));
 assert.ok(steamLeadSource.includes("p.id === STEAM_COMBO_ID"), 'El combo del video aparece primero en la Carta piloto');
 const leadRendering = carta.slice(carta.indexOf('{lead && <section className="b3-ci-lead"'),carta.indexOf('B3_CARTA_PILOT && <VideoGiroDemo'));
 assert.ok(leadRendering.indexOf('<FlipDishPhoto product={lead} kind="lead" priority/>') <
   leadRendering.indexOf('id="b3-ci-lead-title"'), 'El video es lo primero que se ve del producto destacado');
 assert.ok(!carta.includes('href="#b3-video-giro"'), 'No enviar al cliente a otro video antes del destacado');
-assert.ok(carta.includes('const discoveries = products.filter(p => p.available && p.id !== lead?.id'), 'El video destacado no se duplica en Descubrir');
+assert.ok(carta.includes('const recommendedCombos = products.filter(p => {'), 'Recomendados utiliza el catálogo de productos publicados');
+assert.ok(carta.includes("p.kind==='combo'")&&carta.includes("p.available&&minPrice(p)!==null"),
+  'En Recomendados solo aparecen combos reales disponibles');
+assert.ok(carta.includes('>Recomendados</h2>')&&carta.includes('{recommendedCombos.map(p =>'),
+  'La sección se llama Recomendados y muestra únicamente los combos filtrados');
+assert.ok(carta.includes('<h3>{p.name}</h3><button className="b3-ci-reel-add"'),
+  'Cada combo mantiene exactamente el nombre publicado');
 assert.ok(carta.includes('categoryEntries.filter(cat => cat.products.length > 0)'), 'Menú y Combos siguen disponibles');
 console.log('PASS: el video silencioso es la primera imagen de la Carta, sin alterar las compras.');
 
