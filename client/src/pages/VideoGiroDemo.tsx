@@ -36,7 +36,7 @@ export function VideoGiroDemo({ fallbackImage }: { fallbackImage?: string }) {
   }, [inView, reduced, mediaError, useExistingClip]);
 
 
-  return <section id="b3-video-giro" className="b3-ci-motion-feature" aria-label="Presentación referencial">
+  return <section id="b3-video-giro" className="b3-ci-motion-feature" aria-label="Presentación de demostración">
     <div className="b3-ci-motion-stage">
       {!mediaError ? <video
         ref={videoRef}
@@ -45,11 +45,10 @@ export function VideoGiroDemo({ fallbackImage }: { fallbackImage?: string }) {
         poster={useExistingClip ? '/media/b3-giro-poster.webp' : '/media/b3-medio-pollo-poster.webp'}
         loop muted playsInline preload="metadata"
         disablePictureInPicture
-        aria-label="Presentación referencial de pollo a la brasa"
+        aria-label="Presentación de pollo a la brasa"
         onError={() => { if (!useExistingClip) setUseExistingClip(true); else setMediaError(true); }}
-      /> : fallbackImage ? <img className="b3-ci-motion-fallback" src={fallbackImage} alt="Referencia visual de comida a la brasa" loading="lazy"/> :
+      /> : fallbackImage ? <img className="b3-ci-motion-fallback" src={fallbackImage} alt="Presentación de comida a la brasa" loading="lazy"/> :
         <div className="b3-ci-motion-unavailable"><span>Imagen no disponible</span></div>}
-      <span className="b3-ci-motion-watermark">IMAGEN REFERENCIAL · NO ES PLATO OFICIAL B3</span>
     </div>
   </section>;
 }
