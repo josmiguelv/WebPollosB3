@@ -56,3 +56,24 @@
 .b3-website--menu .b3-ci-buyflow-footer>button:disabled{opacity:.43;cursor:not-allowed}
 .b3-website--menu .b3-ci-buyflow-footer small{display:block;margin:8px 0;color:var(--ci-muted);font-size:10px;line-height:1.5;text-align:center}
 @media(max-width:680px){.b3-website--menu .b3-ci-buyflow-head{min-height:68px;padding:8px 12px}.b3-website--menu .b3-ci-buyflow-head button{width:38px;height:38px}.b3-website--menu .b3-ci-buyflow-head h1{font-size:19px}.b3-website--menu .b3-ci-buyflow-main{padding:15px 14px 160px}.b3-website--menu .b3-ci-buyflow-progress{padding:10px 14px}.b3-website--menu .b3-ci-buyflow-item{grid-template-columns:55px minmax(0,1fr);gap:9px}.b3-website--menu .b3-ci-buyflow-thumb{width:55px;height:55px}.b3-website--menu .b3-ci-buyflow-quantity{grid-column:2}.b3-website--menu .b3-ci-buyflow-footer{padding:12px 14px max(14px,env(safe-area-inset-bottom))}}
+
+/* Checkout QA: acciones comerciales inequívocas y validaciones accesibles. */
+.b3-website--menu .b3-ci-buyflow-action{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;min-height:52px;margin:18px 0 12px;padding:12px 16px;
+  border:0;border-radius:12px;background:var(--ci-accent);color:#fff;
+  font:800 14px/1.35 'DM Sans',sans-serif;cursor:pointer;
+}
+.b3-website--menu .b3-ci-buyflow-action:disabled{opacity:.5;cursor:not-allowed}
+.b3-website--menu .b3-ci-buyflow-checklist{
+  padding:15px 17px;margin:16px 0;border:1px solid var(--ci-line);
+  border-radius:14px;background:var(--ci-card);font-size:13px;line-height:1.55;
+}
+.b3-website--menu .b3-ci-buyflow-checklist strong{display:block;margin-bottom:8px}
+.b3-website--menu .b3-ci-buyflow-checklist ul{padding-left:20px;margin:0 0 12px}
+.b3-website--menu .b3-ci-buyflow-checklist li{margin:4px 0;color:var(--ci-muted)}
+.b3-website--menu .b3-ci-buyflow-checklist button{
+  display:inline-flex;align-items:center;gap:7px;border:1px solid var(--ci-line);
+  border-radius:10px;background:transparent;color:var(--ci-fg);
+  padding:10px 12px;font-weight:800;cursor:pointer;
+}
