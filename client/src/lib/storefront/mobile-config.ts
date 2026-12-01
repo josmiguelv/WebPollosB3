@@ -11,13 +11,14 @@ type ProductCache = { products: B3Product[]; categories: B3Category[]; revision?
 function configuredEndpoint(): string {
   const endpoint = new URL(getB3MobileApiBase() + '/config');
   endpoint.searchParams.set('appId', POLLOS_B3_APP_ID);
+  endpoint.searchParams.set('includeVideo', 'true');
   return endpoint.href;
 }
 export async function loadMobileConfig(signal?: AbortSignal): Promise<B3MobileUpdate> {
   const endpoint = configuredEndpoint();
   // Vite proxy avoids CORS in local development. Production must enable CORS
   // for the deployed website, or configure a same-origin reverse proxy.
-  const url = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-config?appId=' + encodeURIComponent(POLLOS_B3_APP_ID) : endpoint;
+  const url = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-config?' + new URL(endpoint).searchParams.toString() : endpoint;
   const response = await fetch(url, {
     signal, credentials: 'omit', cache: 'no-store',
     headers: { Accept: 'application/json' },
