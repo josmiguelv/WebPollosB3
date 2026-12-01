@@ -11,6 +11,7 @@ import { AboutPage, AccountPage, CartPage, CheckoutPage, CommercialHero, Feature
 import './premium.css';
 import './menu-express.css';
 import { CartaInmersiva } from './CartaInmersiva';
+import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
 
 type Notice = { title: string; text: string } | null;
 export type CartItem = { key: string; productId: string; name: string; variant: string; unit: number; extras: string[]; qty: number; isCombo?: boolean };
@@ -21,7 +22,7 @@ const labelFor = (s: string) => s.toUpperCase();
 const panelIn = { initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 15 }, transition: { duration: .34 } };
 
 function usePublicStore() {
-  const preview = import.meta.env.DEV || import.meta.env.VITE_B3_ENABLE_DESIGN_PREVIEW === 'true';
+  const preview = showDemoCatalog();
   const blank: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
   // A previous device cache is not proof that a product is still published.
   // The official menu is displayed only after a valid live response.
