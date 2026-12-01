@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, ShoppingBag, Sparkles, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, Share2, ShoppingBag, Sparkles, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
 import { B3Catalog, B3Product, B3Story, designFixtures, editorialStories, loadPublicCatalog, soles, referenceMedia } from '@/lib/storefront/catalog';
 import { applyMobileConfig, mergeProductsAdditively } from '@/lib/storefront/mobile-config-adapter';
 import { loadMobileConfig, cacheMobileProducts } from '@/lib/storefront/mobile-config';
@@ -284,8 +285,56 @@ function ProductDetail({ product, close, add }: { product: B3Product; close: () 
   const [extras, setExtras] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [warn, setWarn] = useState('');
+  const [shareOptions,setShareOptions] = useState(false);
+  const [shareFeedback,setShareFeedback] = useState('');
+  const closeButtonRef=useRef<HTMLButtonElement>(null);
+  const sheetRef=useRef<HTMLElement>(null);
+  const shareUrl=new URL('/carta',window.location.origin);
+  shareUrl.searchParams.set('producto',product.id);
+  const shareText=`Mira ${product.name} en la Carta oficial de Pollos B3.`;
+  const productLink=shareUrl.toString();
+  const copyProductLink=async()=>{
+    try{await navigator.clipboard.writeText(productLink);setShareFeedback('Enlace copiado. Puedes compartirlo en cualquier aplicación.');}
+    catch{setShareFeedback('Copia el enlace de abajo para compartirlo.');}
+  };
+  const shareProduct=async()=>{
+    if(typeof navigator.share==='function'){
+      try{await navigator.share({title:product.name+' · Pollos B3',text:shareText,url:productLink});return;}
+      catch(error){
+        if(error instanceof DOMException && error.name==='AbortError')return;
+      }
+    }
+    setShareOptions(true);
+  };
   useBodyLock(true);
-  useEffect(() => { const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); }; window.addEventListener('keydown', keydown); return () => window.removeEventListener('keydown', keydown); }, [close]);
+  useEffect(()=>{
+    // Portal fuera del árbol React: impedir clics, scroll, tabulación y lectores
+    // de pantalla en la Carta hasta que el cliente cierre o agregue.
+    const app=document.getElementById('root');
+    const focused=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    if(app)app.inert=true;
+    closeButtonRef.current?.focus({preventScroll:true});
+    const trap=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){event.preventDefault();close();return;}
+      if(event.key!=='Tab'||!sheetRef.current)return;
+      const controls=Array.from(sheetRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+      )).filter(el=>el.getClientRects().length>0);
+      if(!controls.length){event.preventDefault();return;}
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey && (document.activeElement===first||!sheetRef.current.contains(document.activeElement))){
+        event.preventDefault();last.focus();
+      }else if(!event.shiftKey && (document.activeElement===last||!sheetRef.current.contains(document.activeElement))){
+        event.preventDefault();first.focus();
+      }
+    };
+    document.addEventListener('keydown',trap);
+    return()=>{
+      document.removeEventListener('keydown',trap);
+      if(app)app.inert=false;
+      if(focused?.isConnected)focused.focus({preventScroll:true});
+    };
+  },[close]);
   const pick = product.variants.find(v => v.id === variant) || product.variants[0];
   const extraItems = (product.extras || []).filter(x => extras.includes(x.id));
   const sauceItems = (product.sauces || []).filter(x => creams.includes(x.id));
@@ -297,18 +346,36 @@ function ProductDetail({ product, close, add }: { product: B3Product; close: () 
     if ('vibrate' in navigator) navigator.vibrate?.(15);
     close();
   };
-  return <motion.div className="detail-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={close} role="presentation">
-    <motion.section className="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-name" initial={{ y: 45, opacity: .8 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ duration: .48, ease: [.2, .75, .2, 1] }} onMouseDown={event => event.stopPropagation()}>
-      <button className="floating-close" onClick={close} aria-label="Cerrar ficha"><X size={21}/></button>
+  return createPortal(<motion.div className="detail-backdrop b3-product-modal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="presentation">
+    <motion.section ref={sheetRef} className="detail-sheet" role="dialog" aria-modal="true"
+      aria-labelledby="detail-name" tabIndex={-1}
+      initial={{ y: 45, opacity: .8 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+      transition={{ duration: .48, ease: [.2, .75, .2, 1] }}>
+      <button ref={closeButtonRef} type="button" className="floating-close" onClick={close} aria-label="Cerrar ficha"><X size={21}/></button>
+      <button type="button" className="detail-share-button" onClick={()=>void shareProduct()}
+        aria-label={`Compartir ${product.name}`}><Share2 size={19}/><span>Compartir</span></button>
       <motion.div layoutId={`b3-image-${product.id}`} transition={{ type: 'tween', duration: .48 }} className="detail-media"><ProductArt product={product} isDetail/>{product.id.startsWith('demo-') ? <span className="detail-photo-note">FOTOGRAFÍA REFERENCIAL · NO ES PRODUCTO OFICIAL</span> : !product.imageUrl && <span className="detail-photo-note">ILUSTRACIÓN CONCEPTUAL · FOTO OFICIAL POR CONECTAR</span>}</motion.div>
-      <div className="detail-body"><p className="section-index">ELIGE A TU MANERA · POLLOS B3</p><h2 id="detail-name">{product.name}</h2><p className="detail-description">{product.description}</p>
+      <div className="detail-body"><p className="section-index">¿QUÉ LLEVA? · POLLOS B3</p><h2 id="detail-name">{product.name}</h2><p className="detail-description">{product.description}</p>
+        {shareOptions&&<div className="detail-share-options" role="group" aria-label="Opciones para compartir el producto">
+          <p>Comparte este plato por la aplicación que prefieras.</p>
+          <div className="detail-share-links">
+            <a href={`https://wa.me/?text=${encodeURIComponent(shareText+' '+productLink)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a href={`https://t.me/share/url?url=${encodeURIComponent(productLink)}&text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">Telegram</a>
+            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(productLink)}`} target="_blank" rel="noopener noreferrer">Facebook</a>
+            <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(productLink)}`} target="_blank" rel="noopener noreferrer">X</a>
+            <button type="button" onClick={()=>void copyProductLink()}>Copiar enlace</button>
+          </div>
+          <small>Para Instagram u otras redes, utiliza Compartir en tu celular o copia el enlace.</small>
+          {shareFeedback&&<p role="status">{shareFeedback}</p>}
+          <input className="detail-share-url" aria-label="Enlace del producto" readOnly value={productLink} onFocus={e=>e.currentTarget.select()}/>
+        </div>}
         <fieldset className="option-set"><legend>Selecciona tu presentación <span>01</span></legend><div className="option-choices">{product.variants.map(x => <button type="button" disabled={x.available === false} className={`option-pill ${variant === x.id ? 'is-picked' : ''}`} key={x.id} onClick={() => { setVariant(x.id); navigator.vibrate?.(8); }}><b>{x.label}</b><span>{soles(x.price)}</span></button>)}</div></fieldset>
         {!!product.sauces?.length && <fieldset className="option-set"><legend>Elige tus cremas <span>HASTA {product.sauceLimit ?? 3}</span></legend><div className="chip-choices">{product.sauces.filter(x => x.available !== false).map(x => <button type="button" className={`chip ${creams.includes(x.id) ? 'is-picked' : ''}`} key={x.id} onClick={() => onCream(x.id)}>{creams.includes(x.id) ? <Check size={15}/> : <Plus size={15}/>} {x.label}{x.price > 0 && ` +${soles(x.price)}`}</button>)}</div>{warn && <p className="option-warning" role="alert">{warn}</p>}</fieldset>}
         {!!product.extras?.length && <fieldset className="option-set"><legend>¿Algo adicional? <span>OPCIONAL</span></legend><div className="chip-choices">{product.extras.filter(x => x.available !== false).map(x => <button type="button" className={`chip ${extras.includes(x.id) ? 'is-picked' : ''}`} key={x.id} onClick={() => setExtras(old => old.includes(x.id) ? old.filter(v => v !== x.id) : [...old, x.id])}>{extras.includes(x.id) ? <Check size={15}/> : <Plus size={15}/>} {x.label} +{soles(x.price)}</button>)}</div></fieldset>}
       </div>
       <div className="detail-order"><div className="quantity-picker"><button onClick={() => setQty(q => Math.max(1, q - 1))} aria-label="Disminuir cantidad"><Minus size={17}/></button><b>{qty}</b><button onClick={() => setQty(q => Math.min(99, q + 1))} aria-label="Aumentar cantidad"><Plus size={17}/></button></div><button className="b3-pill b3-pill--red detail-add" disabled={!product.available || pick.available === false} onClick={addCurrent}>AGREGAR <AnimatePresence mode="wait"><motion.span key={unit * qty} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -8, opacity: 0 }}>{soles(unit * qty)}</motion.span></AnimatePresence><ArrowRight size={17}/></button></div>
     </motion.section>
-  </motion.div>;
+  </motion.div>,document.body);
 }
 
 const questions = [
