@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
-import { validateWebCheckout, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
+import { validateWebCheckout, confirmImmediateAgentBeforeCreate, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
 import {
   readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
@@ -207,6 +207,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       displaySession(await submitWebReservation(prepared));
     }else{
       if(!currentQuote)throw Error('Vuelve a validar la cotización.');
+      setSubmitPhase('Verificando agente conectado antes de enviar…');
+      await confirmImmediateAgentBeforeCreate(currentQuote);
       prepared=prepareImmediateWebOrder({data,cart,quote:currentQuote,mode,address,district,reference,
         name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
