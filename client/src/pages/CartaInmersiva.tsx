@@ -82,17 +82,16 @@ function SilentSteamProductVideo({ poster, active }: { poster?: string; active: 
     onError={() => setFailed(true)}
   />;
 }
-function DishPhoto({ product, priority = false, label = false, videoActive = false }: {
+function DishPhoto({ product, priority = false, videoActive = false }: {
   product: B3Product; priority?: boolean; label?: boolean; videoActive?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  const illustrative = product.id.startsWith('demo-');
   const showSteamVideo = product.id === STEAM_COMBO_ID && videoActive;
   return <div className="b3-ci-photo">
     {showSteamVideo
       ? <SilentSteamProductVideo poster={product.imageUrl} active={videoActive}/>
       : product.imageUrl && !failed
-        ? <img src={product.imageUrl} alt={illustrative ? `Foto de ${product.name}` : product.name} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
+        ? <img src={product.imageUrl} alt={product.name} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
         : <div className="b3-ci-photo-fallback" aria-label="Imagen por publicar"><span>B3</span><small>IMAGEN POR PUBLICAR</small></div>}
     {!product.available && <span className="b3-ci-unavailable">NO DISPONIBLE</span>}
   </div>;
