@@ -25,7 +25,7 @@ try {
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForTimeout(3100);
  await page.locator('.b3-ci-cart').click({timeout:10000});
- await page.getByRole('link',{name:/Ver mis pedidos/i}).click({timeout:10000});
+ await page.getByRole('link',{name:/Consultar seguimiento|Ver mis pedidos/i}).click({timeout:10000});
  await page.waitForURL('**/pedidos',{timeout:10000});
  await page.getByText('PEDIDOS DE ESTA SESIÓN').waitFor({state:'visible',timeout:10000});
  if(await page.locator('.b3-mobile-splash').count())
