@@ -51,8 +51,8 @@ try {
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('.b3-orders-pwa').waitFor({state:'visible',timeout:10000});
  await page.getByRole('heading',{name:'Mis pedidos'}).waitFor({state:'visible',timeout:10000});
- const historyText=await page.locator('.b3-orders-pwa-list').innerText();
- if(!historyText.includes('PEDIDOS DE ESTA SESIÓN')||!historyText.includes('Pedido inmediato'))
+ const historyAfterReload=await page.locator('.b3-orders-pwa-list').innerText();
+ if(!historyAfterReload.includes('PEDIDOS DE ESTA SESIÓN')||!historyAfterReload.includes('Pedido inmediato'))
    throw Error('El historial autorizado no se muestra tras navegar');
  if(await page.locator('.b3-mobile-splash').count())
    throw Error('Recarga de /pedidos inicia splash');
