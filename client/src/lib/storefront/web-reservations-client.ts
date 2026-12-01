@@ -2,6 +2,7 @@ import type { B3Catalog } from './catalog';
 import type { CartItem } from '@/pages/Home';
 import { validatePublishedCart, splitCustomerName } from './web-order-flow';
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
+import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
 import type { B3Mode, B3Method, B3WebSession } from './web-commerce-client';
 import { readWebSession, saveWebSession, hasActiveWebSession } from './web-commerce-client';
@@ -13,7 +14,7 @@ export type ReservationQuote = {
 };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function root(){return import.meta.env.DEV||import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY==='true'?'/b3-mobile-api':getB3MobileApiBase();}
-function enabled(){if(import.meta.env.VITE_B3_WEB_ORDER_ENABLED!=='true')throw Error('Los pedidos web no están habilitados.');}
+function enabled(){if(!isWebOrderingEnabled())throw Error('Los pedidos web no están habilitados.');}
 async function api(path:string,method:'GET'|'POST',body?:unknown,access?:string,key?:string){
  const headers:Record<string,string>={Accept:'application/json'};
  if(body!==undefined)headers['Content-Type']='application/json';
