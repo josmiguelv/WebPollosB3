@@ -30,7 +30,7 @@ const fixture={
   fingerprint:'qa-visual-sin-pedido-real',
 };
 try{
- for(const stage of ['WAITING_APPROVAL','PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED','CANCELLED','REJECTED']){
+ for(const stage of ['WAITING_APPROVAL','PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED','DELIVERED','CANCELLED','REJECTED']){
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.evaluate(session=>{
     sessionStorage.setItem('b3-web-commerce-session-v1',JSON.stringify(session));
@@ -66,6 +66,8 @@ try{
    await page.getByText('Pago enviado a validación').first().waitFor({state:'visible'});
   }else if(stage==='CONFIRMED'){
    await page.getByText('¡Pedido confirmado!').waitFor({state:'visible'});
+  }else if(stage==='DELIVERED'){
+   await page.getByText('¡Pedido entregado!').first().waitFor({state:'visible'});
   }else if(stage==='CANCELLED'){
    await page.getByText('Solicitud cancelada').first().waitFor({state:'visible'});
   }else if(stage==='REJECTED'){
@@ -75,7 +77,7 @@ try{
     WAITING_APPROVAL:'b3_wait_first_form.avif',
     AWAITING_VERIFICATION:'b3_wait_payment.avif',
     CONFIRMED:'b3_payment_confirmed.avif',
-    CANCELLED:'b3_request_cancelled.avif',
+    DELIVERED:'b3_request_cancelled.avif',
     REJECTED:'b3_products_unconfirmed.avif',
   }[stage];
   if(art){
