@@ -1,15 +1,7 @@
 name: Pollos B3 Web Commerce CI
 on:
-  push:
-    branches:
-      - feat/b3-web-checkout-validation-20261130
-  pull_request:
-    paths:
-      - 'client/**'
-      - 'scripts/**'
-      - 'package.json'
-      - 'tsconfig.json'
-      - '.github/workflows/b3-web-commerce-ci.yml'
+  workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

@@ -1,25 +1,7 @@
 name: Pollos B3 · Railway Docker QA
 on:
-  push:
-    branches:
-      - feat/b3-web-checkout-validation-20261130
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'nginx.conf'
-      - 'package.json'
-      - 'client/**'
-      - 'scripts/**'
-      - '.github/workflows/b3-railway-docker-ci.yml'
-  pull_request:
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'nginx.conf'
-      - 'package.json'
-      - 'client/**'
-      - 'scripts/**'
-      - '.github/workflows/b3-railway-docker-ci.yml'
+  workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

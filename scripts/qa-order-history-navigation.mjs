@@ -75,7 +75,8 @@ try {
  if(result.pathname!=='/pedidos'||result.scroll>result.width+2)
    throw Error('Navegación incorrecta '+JSON.stringify(result));
  await page.reload({waitUntil:'domcontentloaded'});
- const visibleOrders=await page.evaluate(()=>{
+ await page.waitForFunction(()=>document.querySelector('.b3-orders-pwa h1')?.textContent==='Mis pedidos',{timeout:12000});
+ const visibleOrdersAfterReload=await page.evaluate(()=>{
    const el=document.querySelector('.b3-orders-pwa');
    const heading=el?.querySelector('h1');
    if(!el||!heading)return {present:false};
@@ -86,10 +87,10 @@ try {
      display:css.display,visibility:css.visibility,heading:heading.textContent,
      scrollY:window.scrollY,viewport:window.innerHeight};
  });
- console.log('ORDER CONTENT CHECK',JSON.stringify(visibleOrders));
- if(!visibleOrders.present||visibleOrders.width<200||visibleOrders.height<200||
-    visibleOrders.heading!=='Mis pedidos')
-   throw Error('No se renderizó la vista de Mis pedidos '+JSON.stringify(visibleOrders));
+ console.log('ORDER CONTENT AFTER RELOAD',JSON.stringify(visibleOrdersAfterReload));
+ if(!visibleOrdersAfterReload.present||visibleOrdersAfterReload.width<200||visibleOrdersAfterReload.height<200||
+    visibleOrdersAfterReload.heading!=='Mis pedidos')
+   throw Error('No se renderizó la vista de Mis pedidos '+JSON.stringify(visibleOrdersAfterReload));
  const historyAfterReload=await page.locator('.b3-orders-pwa-list').innerText();
  if(!historyAfterReload.includes('PEDIDOS DE ESTA SESIÓN')||!historyAfterReload.includes('Pedido inmediato'))
    throw Error('El historial autorizado no se muestra tras navegar');

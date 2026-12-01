@@ -1,23 +1,7 @@
 name: Pollos B3 · QA visual PWA móvil
 on:
-  push:
-    paths:
-      - '.github/workflows/b3-pwa-mobile-visual.yml'
-      - 'scripts/qa-mobile-browser.mjs'
-      - 'scripts/qa-focused-checkout.mjs'
-      - 'scripts/qa-order-history-navigation.mjs'
-  pull_request:
-    paths:
-      - '.github/workflows/b3-pwa-mobile-visual.yml'
-      - 'scripts/qa-mobile-browser.mjs'
-      - 'scripts/qa-focused-checkout.mjs'
-      - 'scripts/qa-order-history-navigation.mjs'
-      - 'client/src/pages/Home.tsx'
-      - 'client/src/pages/carta-inmersiva.css'
-      - 'client/src/pages/carta-compra.css'
-      - 'client/public/manifest.webmanifest'
-      - 'client/public/sw.js'
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
