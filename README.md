@@ -1,3 +1,21 @@
+## PWA instalable de Pollos B3 (Android y iPhone)
+
+La misma web premium es instalable como **Progressive Web App** en Android y
+iPhone cuando se publica con HTTPS. Conserva la Carta, vídeos, FLIP, carrito,
+checkout y su estructura. Reutiliza el arte versionado del splash Android y
+presenta el contador dorado del 1 al 100 % durante 3 segundos. Los iconos
+PWA proceden del lanzador Android original.
+
+La PWA usa un service worker limitado a recursos públicos. **Pedidos, pagos,
+formularios y comunicaciones con TU VERSO nunca se sirven desde caché** y
+requieren conexión. El checkout público sigue protegido por el ajuste
+`VITE_B3_WEB_ORDER_ENABLED`.
+
+Revisa `docs/PWA_MOBILE_POLLOS_B3.md` y los controles automáticos
+`npm run check:static`, `npm run check`, `npm run build`. El workflow
+`Pollos B3 · QA visual PWA móvil` guarda capturas a 320, 360, 390,
+430 y 768 píxeles.
+
 ## Web Commerce — compra conectada (rama de revisión, 30/11/2026)
 
 Se incorporó un flujo de compra conectado al Integrador en la Carta existente, con compra invitada, pedidos inmediatos de delivery/recojo, reservas programadas, validación de la sede, primer y segundo FORM, decisiones comerciales del agente, recibos firmados para Yape/Plin, pago al recibir, cancelación y seguimiento de sesión. Mantiene la estructura/animaciones existentes. Es una rama en revisión: **la compra está deshabilitada de forma predeterminada** (`VITE_B3_WEB_ORDER_ENABLED=false`), sin compilación E2E acreditada ni despliegue a producción. Para alcance y límites ver `docs/WEB_CHECKOUT_COTIZACION_20261130.md`.
