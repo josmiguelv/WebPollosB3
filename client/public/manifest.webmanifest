@@ -1,0 +1,35 @@
+{
+  "name": "Pollos B3 · Carta y pedidos",
+  "short_name": "Pollos B3",
+  "description": "Carta y pedidos oficiales de Pollos B3 en Santa Anita, Lima.",
+  "lang": "es-PE",
+  "id": "/carta",
+  "start_url": "/carta",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#100b08",
+  "theme_color": "#100b08",
+  "categories": [
+    "food",
+    "shopping"
+  ],
+  "icons": [
+    {
+      "src": "/brand/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
