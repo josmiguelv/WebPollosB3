@@ -352,9 +352,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           {step==='payment'&&<>
             <p className="b3-ci-buyflow-note">La confirmación del pedido y del pago depende de la respuesta real del Integrador y del agente.</p>
             <div className="b3-ci-buyflow-summary"><h2>Tu selección</h2>
-              {(session?session.items.map(x=>({key:x.productId,qty:x.quantity,name:x.name,line:x.line/100})):
-                cart.map(x=>({key:x.key,qty:x.qty,name:x.name,line:x.qty*x.unit}))).map(x=>
-                  <div key={x.key}><span>{x.qty} × {x.name}</span><b>{soles(x.line)}</b></div>)}
+              {(session?session.items.map(x=>({key:x.productId,qty:x.quantity,name:x.name,line:x.line/100,
+                  imageUrl:x.imageUrl||data?.products.find(p=>p.id===x.productId)?.imageUrl})):
+                cart.map(x=>({key:x.key,qty:x.qty,name:x.name,line:x.qty*x.unit,
+                  imageUrl:data?.products.find(p=>p.id===x.productId)?.imageUrl}))).map(x=>
+                  <div key={x.key} className="b3-ci-buyflow-summary-product">
+                    {x.imageUrl?<img src={x.imageUrl} alt={x.name} loading="lazy"/>:
+                      <span className="b3-ci-buyflow-product-placeholder" aria-hidden="true">B3</span>}
+                    <span>{x.qty} × {x.name}</span><b>{soles(x.line)}</b>
+                  </div>)}
               <div><span>Modalidad</span><b>{(session?.mode||mode)==='delivery'?'Delivery':'Recojo'}</b></div>
               <div><span>Local</span><b>{session?.storeId||activeQuote?.storeName||store?.name||'Pendiente'}</b></div>
               {(schedule==='later'||session?.kind==='reservation')&&
@@ -448,7 +454,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <div aria-live="polite" style={{maxHeight:270,overflowY:'auto',display:'grid',gap:8}}>
                 {allMessages.map(m=><div key={m.id} style={{textAlign:m.agent?'left':'right',wordBreak:'break-word'}}>
                   <strong>{m.agent?'Agente B3':'Tú'}: </strong>{m.text}
-                  {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer"> Ver imagen</a>}
+                  {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer" className="b3-ci-buyflow-chat-media">
+                    <img src={m.imageUrl} loading="lazy" alt="Imagen compartida por el agente de Pollos B3"/>
+                    <span>Ampliar imagen</span>
+                  </a>}
                 </div>)}
               </div>
               <label>Mensaje<input value={message} maxLength={8000} onChange={e=>setMessage(e.target.value)}
