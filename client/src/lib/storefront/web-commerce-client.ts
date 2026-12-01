@@ -26,6 +26,7 @@ export type B3WebSession = {
  customer:{firstName:string;lastName:string;phone:string;email?:string};
  messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string}>;
  form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
+ paymentForm?:{title:string;subtitle:string;imageUrl?:string;fields:Array<{variable:string;value:string}>};
  fingerprint:string;
 };
 const SESSION_KEY='b3-web-commerce-session-v1';
@@ -335,7 +336,9 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
   fields:paymentFields(s,total,isCash?input.cashAmount:undefined),
  };
  if(!s.paymentFormKey)s.paymentFormKey=uid();
- s.paymentMethod=input.method;saveWebSession(s);
+ s.paymentMethod=input.method;
+ s.paymentForm=form;
+ saveWebSession(s);
  // Baseline before second FORM; the first commercial ACCEPTED must not confirm payment.
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const status=await request('/interactions/'+s.interactionId+'/status?'+params,{accessKey:s.accessKey});
@@ -350,6 +353,16 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
   s.paymentFormSent=true;s.stage='AWAITING_VERIFICATION';saveWebSession(s);
  }catch(error){s.stage='PAYMENT_UNCERTAIN';saveWebSession(s);throw error;}
  return s;
+}
+/** Replay exactly the same prepared FORM and idempotency key after a lost ACK.
+ * Never upload another receipt or create a second commercial interaction. */
+export async function retryUncertainPaymentForm(s:B3WebSession):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||s.stage!=='PAYMENT_UNCERTAIN'||!s.paymentForm||!s.paymentFormKey||!s.interactionId)
+  throw Error('No se encontró un formulario de pago preparado para recuperar.');
+ const id=await postForm(s,s.paymentForm,s.paymentFormKey,!!s.paymentForm.imageUrl);
+ s.paymentMessageId=id;s.paymentFormSent=true;s.stage='AWAITING_VERIFICATION';
+ return saveWebSession(s);
 }
 export async function readWebPaymentWindow(s:B3WebSession):Promise<B3WebSession>{
  if(!s.interactionId)return s;
