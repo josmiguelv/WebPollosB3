@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
+import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
 import {
   readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
@@ -52,7 +53,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [notice,setNotice]=useState('');
   const inFlight=useRef(false);
   const reduced=useReducedMotion();
-  const enabled=import.meta.env.VITE_B3_WEB_ORDER_ENABLED==='true';
+  const enabled=isWebOrderingEnabled();
   const index=steps.indexOf(step);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
   const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
