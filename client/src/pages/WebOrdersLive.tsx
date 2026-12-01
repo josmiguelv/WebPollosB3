@@ -71,7 +71,7 @@ export function WebOrdersLive(){
     <p><strong>{stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
     {s.date&&s.time&&<p>{s.date} · {s.time}</p>}
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
-    {s.stage==='CONFIRMED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
+    {s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
       to="/carta" onClick={()=>{
         try{sessionStorage.setItem('b3-web-reorder-intent-v1',JSON.stringify({
           orderKey:s.createKey,items:s.items.map(item=>({productId:item.productId,quantity:item.quantity,name:item.name}))
