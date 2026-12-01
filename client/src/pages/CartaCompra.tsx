@@ -45,6 +45,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [method,setMethod]=useState<B3Method|null>(null);
   const [cashAmount,setCashAmount]=useState('');
   const [receipt,setReceipt]=useState<File|null>(null);
+  const [receiptPreview,setReceiptPreview]=useState<string|null>(null);
   const [message,setMessage]=useState('');
   const [clock,setClock]=useState(Date.now());
   const [locating,setLocating]=useState(false);
@@ -53,6 +54,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [notice,setNotice]=useState('');
   const [submitPhase,setSubmitPhase]=useState('');
   const inFlight=useRef(false);
+  useEffect(()=>{
+    if(!receipt){setReceiptPreview(null);return;}
+    const url=URL.createObjectURL(receipt);
+    setReceiptPreview(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[receipt]);
   const reduced=useReducedMotion();
   const enabled=isWebOrderingEnabled();
   const index=steps.indexOf(step);
@@ -432,6 +439,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   <div className="b3-ci-buyflow-fields"><label>Comprobante de pago (JPG, PNG o WebP)
                     <input type="file" accept="image/jpeg,image/png,image/webp"
                       onChange={e=>setReceipt(e.target.files?.[0]||null)}/></label>
+                    {receiptPreview&&<img src={receiptPreview} alt="Vista previa del comprobante seleccionado"
+                      style={{display:'block',width:'100%',maxWidth:280,maxHeight:260,objectFit:'contain',margin:'8px auto',borderRadius:12}}/>}
                     <small>Solo adjunta el comprobante de un pago realizado a los datos oficiales mostrados por el negocio. Esta web no genera cobros.</small>
                   </div>}
                 {method&&method!=='card'&&<button type="button" className="b3-ci-buyflow-clear"
