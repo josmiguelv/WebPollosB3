@@ -297,8 +297,9 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
         {oneTap?'Agregar al pedido':available(product)?'Elegir presentación':'No disponible'}
         <Plus size={19} strokeWidth={2.6}/>
       </button>
-      {oneTap&&<button type="button" className="b3-ci-personalize" onClick={()=>onOpen(product)}>
-        Personalizar
+      {oneTap&&<button type="button" className="b3-ci-personalize"
+        aria-label={`¿Qué lleva ${product.name}?`} onClick={()=>onOpen(product)}>
+        ¿Qué lleva?
       </button>}
     </div>;
   };
