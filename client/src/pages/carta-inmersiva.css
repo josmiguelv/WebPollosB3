@@ -480,3 +480,61 @@
  .b3-website--menu .b3-ci-add-actions{grid-template-columns:1fr}
  .b3-website--menu .b3-ci-reorder-row{flex-wrap:wrap}
 }
+
+/* B3 / ajuste de escala editorial de la Carta, contrastado con HTML Qehay.
+   Sin afectar otras rutas, backend, FLIP, checkout ni animación de splash.
+   Qehay usa columna 480px, fotos 4:3/16:9 y carrusel de ~168px. */
+.b3-website--menu .b3-ci-shell{max-width:480px}
+.b3-website--menu .b3-ci-content{padding-left:18px;padding-right:18px}
+.b3-website--menu .b3-ci-header{padding-inline:18px}
+.b3-website--menu .b3-ci-lead{margin-bottom:30px}
+.b3-website--menu .b3-ci-discoveries{margin-bottom:35px}
+.b3-website--menu .b3-ci-reel{gap:12px;padding-bottom:10px}
+.b3-website--menu .b3-ci-reel-card{width:168px;min-width:168px}
+.b3-website--menu .b3-ci-reel-photo{height:126px;border-radius:13px}
+.b3-website--menu .b3-ci-reel-add{min-height:44px}
+.b3-website--menu .b3-ci-catalog-heading{margin-bottom:12px}
+.b3-website--menu .b3-ci-category-section{padding-top:11px}
+.b3-website--menu .b3-ci-section-heading{margin-bottom:12px;padding-bottom:10px}
+.b3-website--menu .b3-ci-dish{margin-bottom:16px;border-radius:16px}
+.b3-website--menu .b3-ci-dish-photo{aspect-ratio:4/3}
+.b3-website--menu .b3-ci-dish--compact .b3-ci-dish-photo{aspect-ratio:16/9}
+.b3-website--menu .b3-ci-dish-copy{padding:13px 16px 16px}
+.b3-website--menu .b3-ci-dish-copy>p{display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;line-clamp:2;overflow:hidden;line-height:1.4;margin-bottom:7px}
+.b3-website--menu .b3-ci-dish--compact .b3-ci-dish-copy>p:empty{display:none}
+.b3-website--menu .b3-ci-dish-copy>strong{margin:6px 0 12px}
+.b3-website--menu .b3-ci-add{min-height:46px}
+.b3-website--menu .b3-ci-lead-photo{aspect-ratio:4/3}
+.b3-website--menu .b3-ci-flip-photo.b3-ci-lead-photo-button{aspect-ratio:4/3}
+.b3-website--menu .b3-ci-buybar{width:min(448px,calc(100vw - 24px))}
+.b3-website--menu .b3-ci-sheet{width:min(100%,480px)}
+.b3-website--menu .detail-sheet{max-width:480px}
+/* Ajustar también elementos centrados anteriormente sobre una columna de 656px. */
+@media(min-width:800px){
+  .b3-website--menu .b3-ci-top{left:calc(50% - 222px)}
+}
+@media(max-width:680px){
+  .b3-website--menu .b3-ci-content{padding-left:18px;padding-right:18px}
+  .b3-website--menu .b3-ci-header{padding-inline:14px}
+  .b3-website--menu .b3-ci-lead-photo{aspect-ratio:4/3}
+  .b3-website--menu .b3-ci-flip-photo.b3-ci-lead-photo-button{aspect-ratio:4/3}
+  .b3-website--menu .b3-ci-reel-card{width:168px;min-width:168px}
+  .b3-website--menu .b3-ci-reel-photo{height:126px}
+  .b3-website--menu .b3-ci-dish-photo{aspect-ratio:4/3}
+  .b3-website--menu .b3-ci-dish--compact .b3-ci-dish-photo{aspect-ratio:16/9}
+  .b3-website--menu .b3-ci-dish-copy{padding:12px 15px 14px}
+  .b3-website--menu .b3-ci-dish-copy>strong{margin:6px 0 11px}
+  .b3-website--menu .b3-ci-add{min-height:46px}
+  .b3-website--menu .b3-ci-lead{margin-bottom:27px}
+}
+@media(max-width:390px){
+  .b3-website--menu .b3-ci-content{padding-left:14px;padding-right:14px}
+  .b3-website--menu .b3-ci-dish-copy{padding:12px 13px 14px}
+}
+/* Pantallas pequeñas conservan objetivos táctiles y vista del plato. */
+@media(max-width:350px){
+  .b3-website--menu .b3-ci-content{padding-left:11px;padding-right:11px}
+  .b3-website--menu .b3-ci-reel-card{width:156px;min-width:156px}
+  .b3-website--menu .b3-ci-reel-photo{height:117px}
+}
