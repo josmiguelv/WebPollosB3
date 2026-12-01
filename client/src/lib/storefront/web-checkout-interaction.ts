@@ -3,6 +3,7 @@ import type { CartItem } from '@/pages/Home';
 import type { CheckoutQuote } from './web-checkout-validation';
 import { getWebOrderClient, type InteractionEntry } from './web-order-transport';
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
+import { isWebOrderingEnabled } from './web-qa-config';
 import { buildOrderApprovalForm, splitCustomerName, validatePublishedCart } from './web-order-flow';
 
 /**
@@ -20,7 +21,7 @@ export async function submitWebDeliveryApproval(input: {
   customerName: string;
   customerPhone: string;
 }): Promise<InteractionEntry> {
-  if (import.meta.env.VITE_B3_WEB_ORDER_ENABLED !== 'true')
+  if (!isWebOrderingEnabled())
     throw Error('La recepción de pedidos desde la web no está habilitada en este entorno.');
   if (input.quote.mode !== 'delivery')
     throw Error('El contrato de recepción de recojo web todavía no está certificado.');
