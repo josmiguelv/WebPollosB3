@@ -542,24 +542,79 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       </AnimatePresence>
     </div>
     <footer className="b3-ci-buyflow-footer">
-      <div><span>Subtotal</span><strong>{soles(session?.subtotal??total)}</strong></div>
-      {demoInCart&&<small>Los productos del carrito son demostrativos.</small>}
-      {step==='payment'&&error&&<div className="b3-ci-buyflow-error" role="alert"><strong>No se pudo continuar</strong><p>{error}</p></div>}
-      {step==='payment'&&busy&&submitPhase&&<small role="status">{submitPhase}</small>}
+      <div><span>{step==='payment'?'Total del pedido':'Subtotal'}</span>
+        <strong>{soles(session?session.subtotal+session.deliveryFeePen:
+          activeQuote?total+activeQuote.deliveryFeePen:total)}</strong></div>
       {step==='payment'?
-        session?.stage==='CONFIRMED'?<button type="button" disabled><ShieldCheck size={18}/> Pedido confirmado</button>:
-        session?<button type="button" disabled><ShieldCheck size={18}/>{stableStatus[session.stage]}</button>:
-        activeQuote&&enabled&&!demoInCart?
-          <button type="button" disabled={busy} onClick={submit}>{busy?'Enviando solicitud…':'Solicitar aprobación del pedido'} <ArrowRight size={18}/></button>:
+        !session?(activeQuote&&enabled&&!demoInCart?
+          <button type="button" disabled={busy} onClick={submit}>
+            {busy?'Enviando solicitud…':'Solicitar aprobación'} <ArrowRight size={18}/></button>:
           <button type="button" disabled={busy||!readyToValidate} onClick={validate}>
-            {busy?'Validando…':readyToValidate?'Validar mi pedido':'Completa los datos del pedido'} <ArrowRight size={18}/>
-          </button>:
-
+            {busy?'Validando…':readyToValidate?'Validar mi pedido':'Completa tus datos'} <ArrowRight size={18}/>
+          </button>):
+        paymentScreen==='approval'?(
+          ['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)?
+          <button type="button" disabled={busy} onClick={()=>run(async()=>{
+            displaySession(session.kind==='reservation'?await submitWebReservation(session):
+              await submitImmediateWebOrder(session));
+          })}>Recuperar la solicitud <ArrowRight size={18}/></button>:
+          <button type="button" disabled><Clock3 size={19}/> Esperando respuesta del local</button>
+        ):
+        paymentScreen==='opening'?
+          <button type="button" disabled={busy} onClick={beginPayment}>
+            {busy?'Abriendo pago…':'Continuar al pago'} <ArrowRight size={18}/></button>:
+        paymentScreen==='payment'?(
+          paymentPanel==='methods'?
+            <button type="button" disabled><CreditCard size={18}/> Elige un método arriba</button>:
+            <button type="button" disabled={busy||!method||method==='card'||
+              (session.kind==='immediate'&&['yape','plin'].includes(method)&&(!receipt||!paymentImage))}
+              onClick={pay}>
+              {busy?'Enviando comprobante…':
+                method==='cash'?'Enviar método al agente':
+                session.kind==='reservation'?'Registrar método de pago':'Enviar comprobante a validar'}
+              <ArrowRight size={18}/>
+            </button>
+        ):
+        paymentScreen==='verification'?(
+          session.stage==='PAYMENT_UNCERTAIN'?
+            <button type="button" disabled={busy} onClick={()=>run(async()=>
+              displaySession(await retryUncertainPaymentForm(session)))}>
+              Reintentar sin duplicar el pago <ArrowRight size={18}/></button>:
+            <button type="button" disabled><Clock3 size={18}/> Esperando validación del pago</button>
+        ):
+        paymentScreen==='success'?
+          <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:
+          <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
         <button type="button" disabled={!valid||!!pending} onClick={next}>
           {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar y pagar'}
           <ArrowRight size={18}/>
         </button>}
-      <small>Precios y disponibilidad sujetos a confirmación de Pollos B3.</small>
+      {step==='payment'&&busy&&submitPhase&&<small role="status">{submitPhase}</small>}
+      <small>El pedido y el pago requieren confirmación de Pollos B3.</small>
     </footer>
+    {chatOpen&&canChat&&<div className="b3-ci-chat-modal" role="presentation">
+      <button type="button" className="b3-ci-chat-backdrop" aria-label="Cerrar conversación"
+        onClick={()=>setChatOpen(false)}/>
+      <section className="b3-ci-chat-panel" role="dialog" aria-modal="true" aria-label="Conversación con el agente">
+        <header><strong>Conversación con el agente</strong>
+          <button type="button" aria-label="Cerrar chat" onClick={()=>setChatOpen(false)}><X size={22}/></button>
+        </header>
+        <div className="b3-ci-chat-messages" aria-live="polite">
+          {allMessages.length?allMessages.map(m=><div key={m.id} className={m.agent?'agent':'customer'}>
+            <strong>{m.agent?'Agente B3':'Tú'}</strong>
+            <p>{m.text}</p>
+            {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer"
+              className="b3-ci-buyflow-chat-media">
+              <img src={m.imageUrl} alt="Imagen compartida por el agente" loading="lazy"/>
+              <span>Ampliar imagen</span></a>}
+          </div>):<p>El chat estará disponible durante la atención del pedido.</p>}
+        </div>
+        <div className="b3-ci-chat-compose">
+          <label>Mensaje<input value={message} maxLength={8000} autoComplete="off"
+            onChange={e=>setMessage(e.target.value)} placeholder="Escribe al agente"/></label>
+          <button type="button" disabled={busy||!message.trim()} onClick={chat}>Enviar</button>
+        </div>
+      </section>
+    </div>}
   </section>;
 }
