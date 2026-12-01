@@ -3,6 +3,16 @@ on:
   push:
     paths:
       - '.github/workflows/b3-pwa-mobile-visual.yml'
+      - 'scripts/qa-mobile-browser.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/b3-pwa-mobile-visual.yml'
+      - 'scripts/qa-mobile-browser.mjs'
+      - 'client/src/pages/Home.tsx'
+      - 'client/src/pages/carta-inmersiva.css'
+      - 'client/src/pages/carta-compra.css'
+      - 'client/public/manifest.webmanifest'
+      - 'client/public/sw.js'
   workflow_dispatch:
 permissions:
   contents: read
