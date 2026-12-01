@@ -31,7 +31,19 @@ try {
  const debug=await page.evaluate(()=>({
   route:location.pathname,main:document.getElementById('main-content')?.innerText.slice(0,800),
   body:document.body.innerText.slice(0,800),
-  headings:[...document.querySelectorAll('h1,h2')].map(x=>x.textContent).slice(0,15)
+  headings:[...document.querySelectorAll('h1,h2')].map(x=>x.textContent).slice(0,15),
+  visibility:(()=>{
+   const nodes=['.b3-orders-pwa','.b3-orders-pwa-list','.commercial-checkout-card','#main-content','.b3-website'];
+   return nodes.map(sel=>{
+    const el=document.querySelector(sel);
+    if(!el)return {sel,exists:false};
+    const style=getComputedStyle(el);const rect=el.getBoundingClientRect();
+    return {sel,exists:true,display:style.display,visibility:style.visibility,
+      opacity:style.opacity,width:rect.width,height:rect.height,
+      parent:el.parentElement?.tagName,position:style.position};
+   });
+  })(),
+  orderMatches:[...document.querySelectorAll('.b3-orders-pwa')].length,
  }));
  console.log('NAVIGATION DIAGNOSTIC',JSON.stringify(debug));
  await page.screenshot({path:'mobile-qa-screenshots/b3-after-visit-orders.png',fullPage:false});
