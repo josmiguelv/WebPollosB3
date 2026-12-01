@@ -41,8 +41,8 @@ export function VideoGiroDemo({ fallbackImage }: { fallbackImage?: string }) {
       {!mediaError ? <video
         ref={videoRef}
         className="b3-ci-motion-video"
-        src={useExistingClip ? '/media/b3-giro-demo.mp4' : '/media/b3-medio-pollo-giro.mp4'}
-        poster={useExistingClip ? '/media/b3-giro-poster.webp' : '/media/b3-medio-pollo-poster.webp'}
+        src={useExistingClip ? '/media/b3-giro-demo.mp4' : '/media/pollos-b3-animacion.mp4'}
+        poster={useExistingClip ? '/media/b3-giro-poster.webp' : (fallbackImage || '/media/b3-medio-pollo-poster.webp')}
         loop muted playsInline preload="metadata"
         disablePictureInPicture
         aria-label="Presentación de pollo a la brasa"
