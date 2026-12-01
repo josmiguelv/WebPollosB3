@@ -12,6 +12,7 @@ export type CheckoutQuote = {
   deliveryFeePen: number;
   revision: number;
   paymentMethods: string[];
+  agentCheckedAt: number;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -112,5 +113,30 @@ export async function validateWebCheckout(input: {
   return {
     storeId, storeName: typeof raw.storeName === 'string' ? raw.storeName : store.name,
     mode: input.mode, deliveryFeePen: fee, revision: checked.revision, paymentMethods,
+    agentCheckedAt: Date.now(),
   };
+}
+
+/** The UI may stay open while an agent disconnects; Android verifies the
+ * agent independently before its first CREATE. Never recheck on idempotent
+ * CREATE retry, because the original interaction may already exist. */
+export async function confirmImmediateAgentBeforeCreate(quote: CheckoutQuote): Promise<void> {
+  if (Date.now() - quote.agentCheckedAt < 30_000) return;
+  const apiRoot = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true'
+    ? '/b3-mobile-api' : getB3MobileApiBase();
+  let result: Response;
+  try {
+    result = await fetch(apiRoot + '/stores/' + encodeURIComponent(quote.storeId) +
+      '/agent-availability?appId=' + encodeURIComponent(POLLOS_B3_APP_ID), {
+      method:'GET',credentials:'omit',redirect:'error',cache:'no-store',
+      headers:{Accept:'application/json'}
+    });
+  } catch {
+    throw Error('No se pudo confirmar que haya un agente en línea. No enviamos el pedido.');
+  }
+  if (!result.ok) throw Error('La disponibilidad del agente ya no está confirmada. Vuelve a validar el pedido.');
+  const availability: unknown = await result.json();
+  if (!isRecord(availability) || availability.available !== true || availability.status !== 'AVAILABLE' ||
+      availability.storeId !== quote.storeId)
+    throw Error('La sede no tiene un agente disponible. No se envió el pedido.');
 }
