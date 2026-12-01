@@ -482,6 +482,13 @@ export default function Home() {
     const animation = circle.animate([{ transform:`translate(${sx}px,${sy}px) scale(1)`,opacity:1 },{transform:`translate(${(sx+ex)/2}px,${Math.min(sy,ey)-110}px) scale(.72)`,opacity:1,offset:.55},{transform:`translate(${ex}px,${ey}px) scale(.15)`,opacity:.6}],{duration:680,easing:'cubic-bezier(.21,.68,.16,1)',fill:'forwards'});
     animation.onfinish=()=>circle.remove(); animation.oncancel=()=>circle.remove();
   };
+  const quickAdd = (product:B3Product) => {
+    const variants=product.variants.filter(v=>v.available!==false);
+    if(!product.available||variants.length!==1){setOpenProduct(product);return;}
+    const variant=variants[0];
+    addToCart({key:[product.id,variant.id].join('::'),productId:product.id,
+      name:product.name,variant:variant.label,unit:variant.price,extras:[],qty:1},product.id);
+  };
   const addToCart = (item: CartItem, id: string) => {
     add(item);
     flyToCart(id);
@@ -525,7 +532,7 @@ export default function Home() {
         <HomePathways onChat={()=>setChatOpen(true)}/>
         <section className="support-modern layout-gutter" id="atencion"><div className="support-orbital"><MessageCircle size={88} strokeWidth={.7}/></div><div><p className="section-index section-index--light">TU VERSO / ATENCIÓN</p><h2>Hablemos.<br/><i>Sin salir de aquí.</i></h2><p>Un espacio de atención dentro de Pollos B3, preparado para el canal WEB de TU VERSO.</p><button className="b3-pill b3-pill--white" onClick={()=>setChatOpen(true)}>ABRIR ATENCIÓN WEB <ArrowUpRight size={18}/></button></div><span className="support-side-label">TU VERSO · BY INTEGRA B2G</span></section>
       </>}
-      {route==='/carta'&& <CartaInmersiva data={data} demo={demo} error={error} onOpen={setOpenProduct} cart={cart} total={total} cartArrival={cartArrival} setQty={setQty} delivery={delivery} setDelivery={setDelivery} query={query} setQuery={setQuery}/>}
+      {route==='/carta'&& <CartaInmersiva data={data} demo={demo} error={error} onOpen={setOpenProduct} onQuickAdd={quickAdd} cart={cart} total={total} cartArrival={cartArrival} setQty={setQty} delivery={delivery} setDelivery={setDelivery} query={query} setQuery={setQuery}/>}
       {route==='/combos'&& <><CommercialHero eyebrow="EXPERIENCIA / COMBOS" heading="Tu combo." highlight="Tus reglas." description="Una experiencia interactiva de tres pasos para elegir algo a tu medida. Las opciones y descuentos dependen de la carta oficial."/><ComboBuilder data={data} add={addToCart}/></>}
       {route==='/locales'&& <><CommercialHero eyebrow="SANTA ANITA / LOCALES" heading="Cerca de ti." highlight="A lo B3." description="Selecciona dónde recoger o introduce tu dirección de entrega. La cobertura y disponibilidad se validarán desde administración."><button className="commercial-button commercial-button--light" onClick={()=>setLocationOpen(true)}>ELEGIR MODALIDAD <ArrowRight size={17}/></button></CommercialHero><Locations data={data} openDelivery={()=>setLocationOpen(true)}/></>}
       {route==='/promociones'&&<PromotionsPage/>}
