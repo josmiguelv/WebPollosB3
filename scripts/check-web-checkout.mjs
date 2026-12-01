@@ -37,4 +37,9 @@ assert.ok(view.includes('paymentImage'),'El checkout debe mostrar la imagen de p
 assert.ok(!view.includes("['Yape','Plin','Tarjeta','Pago al recibir']"),'Prohibidos medios simulados');
 assert.ok(!checkout.includes('/api/admin/')&&!reservations.includes('/api/admin/'),
  'Prohibido usar API administrativa');
-console.log('PASS: contratos, pagos publicados, recepción segura, reservas y estados reales');
+const qa=fs.readFileSync('client/src/lib/storefront/web-qa-config.ts','utf8');
+const homepage=fs.readFileSync('client/src/pages/Home.tsx','utf8');
+assert.ok(qa.includes("import.meta.env.DEV && import.meta.env.VITE_B3_QA_COMMERCE === 'true'"), 'QA debe requerir modo desarrollo');
+assert.ok(homepage.includes('showDemoCatalog()'), 'QA excluye productos de demostración');
+assert.ok(fs.existsSync('scripts/qa-local.mjs') && fs.existsSync('.env.qa.example'), 'Configuración QA disponible');
+console.log('PASS: comercio real sujeto a QA, productos publicados y protección de pagos');
