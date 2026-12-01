@@ -1,0 +1,112 @@
+/* Popup premium de los combos recomendados. Se usa solo dentro de Carta.
+   Dos acciones visibles: agregar al pedido / compartir este plato. */
+.b3-recommended-backdrop{
+  position:fixed;inset:0;z-index:310;background:rgba(0,0,0,.84);
+  display:flex;align-items:center;justify-content:center;
+  padding:clamp(8px,2.5vw,20px);
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+.b3-recommended-dialog{
+  width:min(100%,480px);max-height:calc(100dvh - 22px);
+  display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;
+  position:relative;background:#0c0c0d;color:#fff;
+  border:1px solid #393539;border-radius:24px;
+  box-shadow:0 24px 80px rgba(0,0,0,.65);
+  scrollbar-width:thin;
+}
+.b3-recommended-top{
+  height:58px;display:flex;align-items:center;justify-content:space-between;
+  padding:5px 14px 5px 19px;flex:none;
+}
+.b3-recommended-top button{
+  border:0;background:transparent;color:white;cursor:pointer;
+  min-height:44px;display:inline-flex;align-items:center;gap:9px;
+  font:750 14px/1.2 'DM Sans',sans-serif;
+}
+.b3-recommended-top .b3-recommended-close{
+  width:44px;justify-content:center;
+}
+.b3-recommended-top button:focus-visible,.b3-recommended-actions button:focus-visible{
+  outline:3px solid #ff6a52;outline-offset:2px;
+}
+.b3-recommended-photo{
+  flex:none;position:relative;background:#171211;
+  width:100%;aspect-ratio:1.28;min-height:170px;
+  overflow:hidden;
+}
+.b3-recommended-photo img{
+  display:block;width:100%;height:100%;object-fit:cover;
+}
+.b3-recommended-photo.is-expanded{
+  flex:1;max-height:calc(100dvh - 108px);aspect-ratio:auto;
+  min-height:min(60dvh,460px);
+}
+.b3-recommended-photo.is-expanded img{object-fit:contain}
+.b3-recommended-no-photo{
+  height:100%;display:grid;place-items:center;text-align:center;
+  font-size:13px;color:#cac1ba;padding:22px;
+}
+.b3-recommended-demo{
+  position:absolute;bottom:10px;left:10px;background:#141414dc;
+  border-radius:8px;padding:6px 9px;font-size:10px;color:#fff;
+}
+.b3-recommended-information{padding:20px 20px 13px;flex:none}
+.b3-recommended-heading{
+  display:flex;align-items:baseline;justify-content:space-between;
+  gap:12px;
+}
+.b3-recommended-heading h2{
+  margin:0;min-width:0;font:850 clamp(21px,5.5vw,29px)/1.17 Montserrat,sans-serif;
+  letter-spacing:-.05em;overflow-wrap:anywhere;
+}
+.b3-recommended-heading strong{
+  flex:none;white-space:nowrap;color:#ff4e39;
+  font:850 clamp(15px,4.4vw,19px)/1.2 'DM Sans',sans-serif;
+}
+.b3-recommended-information p{
+  margin:10px 0 0;color:#c8c3c1;
+  font:450 13px/1.5 'DM Sans',sans-serif;
+}
+.b3-recommended-actions{
+  padding:3px 20px 20px;display:grid;gap:10px;flex:none;
+}
+.b3-recommended-actions button{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:9px;
+  min-height:52px;border-radius:12px;
+  font:800 14px/1.2 'DM Sans',sans-serif;cursor:pointer;
+}
+.b3-recommended-add{border:1px solid #f21408;background:#f21408;color:white}
+.b3-recommended-add:disabled{background:#5a3530;border-color:#5a3530;color:#e6c3bc;cursor:not-allowed}
+.b3-recommended-share{border:1px solid #39383b;background:#1b1b1e;color:#fff}
+.b3-recommended-share-options{
+  padding:0 20px 19px;display:flex;gap:10px;flex-wrap:wrap;
+  font-size:12px;color:#ded9d6;
+}
+.b3-recommended-share-options p{width:100%;margin:0}
+.b3-recommended-share-options a,.b3-recommended-share-options button{
+  display:flex;align-items:center;gap:5px;border:1px solid #565053;
+  padding:10px 12px;min-height:44px;border-radius:10px;
+  background:#242326;color:white;text-decoration:none;font-weight:800;
+}
+.b3-recommended-share-options input{
+  width:100%;min-height:42px;background:#242326;color:#ddd;border:1px solid #565053;
+  border-radius:8px;padding:9px;font-size:12px;
+}
+.b3-recommended-share-options small{width:100%}
+@media(max-width:540px){
+ .b3-recommended-backdrop{padding:0;align-items:flex-end}
+ .b3-recommended-dialog{
+   width:100%;max-height:100dvh;border-radius:22px 22px 0 0;
+   padding-bottom:env(safe-area-inset-bottom);
+ }
+ .b3-recommended-photo{aspect-ratio:1.38}
+ .b3-recommended-information{padding:16px 16px 9px}
+ .b3-recommended-actions{padding:3px 16px 15px}
+ .b3-recommended-photo.is-expanded{min-height:60dvh}
+}
+@media(max-height:670px){
+ .b3-recommended-photo{aspect-ratio:1.9}
+ .b3-recommended-top{height:48px}
+ .b3-recommended-actions button{min-height:47px}
+ .b3-recommended-information{padding-top:12px}
+}
