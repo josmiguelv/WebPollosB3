@@ -516,7 +516,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </>}
               {paymentScreen==='verification'&&session&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="wait_payment"/>
-                <h2>{session.stage==='PAYMENT_UNCERTAIN'?'Verificando el envío':'Comprobante enviado'}</h2>
+                <h2>{session.stage==='PAYMENT_UNCERTAIN'?'Verificando el envío':
+                  session.kind==='reservation'?'Método registrado':
+                  session.paymentMethod==='yape'||session.paymentMethod==='plin'?
+                  'Comprobante enviado':'Pago enviado a validación'}</h2>
                 <p>{session.stage==='PAYMENT_UNCERTAIN'?
                   'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
                   session.kind==='reservation'?
