@@ -23,6 +23,14 @@ const kitSplash=fs.readFileSync('client/public/brand/b3_splash_background.avif')
 assert.equal(kitSplash.subarray(4,12).toString(),'ftypavif',
  'La imagen proporcionada del kit Android debe ser un archivo AVIF válido');
 assert.ok(kitSplash.length > 5000, 'El arte de la versión Android no puede estar vacío');
+// New high-detail splash must be published as a fresh asset URL (avoid stale PWA cache).
+const sharp=fs.readFileSync('client/public/brand/b3-splash-sharp-v2.avif');
+assert.equal(sharp.subarray(4,12).toString(),'ftypavif','El splash mejorado debe ser AVIF válido');
+assert.ok(sharp.length>120000&&sharp.length<600000,'Splash AVIF debe conservar detalle sin sobrepeso');
+const sharpFallback=fs.readFileSync('client/public/brand/b3-splash-sharp-v2.webp');
+assert.equal(sharpFallback.subarray(0,4).toString(),'RIFF','Fallback WebP inválido');
+assert.equal(sharpFallback.subarray(8,12).toString(),'WEBP','Fallback WebP inválido');
+assert.ok(sharpFallback.length>100000&&sharpFallback.length<750000,'El fallback debe conservar detalle');
 const splash=fs.readFileSync('client/public/brand/android-splash.webp');
 assert.equal(splash.subarray(0,4).toString(),'RIFF','Splash Android sin cabecera WebP');
 assert.equal(splash.subarray(8,12).toString(),'WEBP','Splash Android no es WebP');
@@ -34,12 +42,12 @@ for(const part of ["request.method!=='GET'","'/b3-mobile-api'","'/b3-mobile-conf
  else assert.ok(sw.includes(part),'No debe cachearse tráfico privado: '+part);
 }
 const intro=read('client/src/pages/Home.tsx');
-for(const part of ['b3-mobile-splash','b3_splash_background.avif',
+for(const part of ['b3-mobile-splash','b3-splash-sharp-v2.avif',
  'CARTA_SPLASH_TOTAL_MS = 3000','String(percent).padStart','aria-valuenow']){
  assert.ok(intro.includes(part),'Falta splash móvil: '+part);
 }
 const html=read('client/index.html');
-assert.ok(html.includes('/brand/b3_splash_background.avif'),'Preload del arte del kit Android');
+assert.ok(html.includes('/brand/b3-splash-sharp-v2.avif'),'Preload del splash nítido B3');
 for(const part of ['rel="manifest"','apple-touch-icon','viewport-fit=cover']){
  assert.ok(html.includes(part),'Falta configuración PWA iOS: '+part);
 }
