@@ -52,3 +52,32 @@
 .commercial-featured-media{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}.commercial-featured-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}.commercial-featured-media .commercial-illustration{margin:auto}
 
 .commercial-featured-media .commercial-photo-disclaimer{position:absolute;z-index:2;top:15px;right:15px;color:#fff;background:#161311cc;padding:6px 9px;border-radius:4px;font-weight:800;font-size:9px;letter-spacing:.08em}
+
+/* Mis pedidos de la PWA: la información aparece primero, sin splash adicional
+ * ni una segunda portada antes de poder revisar la entrega. */
+.b3-orders-pwa{
+  background:#101011;color:#f8f8f8;min-height:100dvh;
+  padding:max(18px,env(safe-area-inset-top)) clamp(16px,4vw,36px)
+    max(35px,env(safe-area-inset-bottom));
+}
+.b3-orders-pwa-head{max-width:700px;margin:0 auto 20px;display:grid;gap:10px}
+.b3-orders-pwa-back{color:#e7e2df;text-decoration:none;display:inline-flex;
+  align-items:center;gap:7px;width:max-content;min-height:44px;font-size:13px;font-weight:750}
+.b3-orders-pwa-head h1{font:850 clamp(26px,6vw,36px)/1.15 Montserrat,sans-serif;
+  letter-spacing:-.045em;margin:0}
+.b3-orders-pwa-head p{margin:0;font-size:13px;color:#c5bec0;line-height:1.5}
+.b3-orders-pwa-list{max-width:700px;margin:0 auto}
+.b3-orders-pwa-list .commercial-checkout-card{
+  position:static;top:auto;background:#1d1d20;color:#f7f7f7;
+  border:1px solid #414044;border-radius:16px;padding:clamp(16px,3.5vw,26px)
+}
+.b3-orders-pwa-list .commercial-checkout-card>p,
+.b3-orders-pwa-list .commercial-order-line p,
+.b3-orders-pwa-list .commercial-order-line small{color:#ccc5c4}
+.b3-orders-pwa-list .commercial-order-line{border-color:#403e40}
+.b3-orders-pwa-list .commercial-order-line>strong{color:#fff}
+.b3-orders-pwa-list .commercial-cart-empty h3{color:#fff}
+@media(max-width:380px){
+ .b3-orders-pwa{padding-left:12px;padding-right:12px}
+ .b3-orders-pwa-list .commercial-checkout-card{padding:15px}
+}
