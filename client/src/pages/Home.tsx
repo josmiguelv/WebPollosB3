@@ -482,12 +482,12 @@ export default function Home() {
     const animation = circle.animate([{ transform:`translate(${sx}px,${sy}px) scale(1)`,opacity:1 },{transform:`translate(${(sx+ex)/2}px,${Math.min(sy,ey)-110}px) scale(.72)`,opacity:1,offset:.55},{transform:`translate(${ex}px,${ey}px) scale(.15)`,opacity:.6}],{duration:680,easing:'cubic-bezier(.21,.68,.16,1)',fill:'forwards'});
     animation.onfinish=()=>circle.remove(); animation.oncancel=()=>circle.remove();
   };
-  const quickAdd = (product:B3Product) => {
+  const quickAdd = (product:B3Product,quantity=1) => {
     const variants=product.variants.filter(v=>v.available!==false);
     if(!product.available||variants.length!==1){setOpenProduct(product);return;}
     const variant=variants[0];
     addToCart({key:[product.id,variant.id].join('::'),productId:product.id,
-      name:product.name,variant:variant.label,unit:variant.price,extras:[],qty:1},product.id);
+      name:product.name,variant:variant.label,unit:variant.price,extras:[],qty:Math.min(99,Math.max(1,quantity))},product.id);
   };
   const addToCart = (item: CartItem, id: string) => {
     add(item);
