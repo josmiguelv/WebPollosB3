@@ -48,12 +48,12 @@ jobs:
           done
           cat /tmp/pollos-b3-preview.log
           exit 1
+      - name: Verificar navegación del pedido confirmado a Mis pedidos sin splash
+        run: node scripts/qa-order-history-navigation.mjs
       - name: Probar splash y checkout táctil a 320, 360, 390, 430 y 768px
         run: node scripts/qa-mobile-browser.mjs
       - name: Validar pantallas independientes de aprobación y pago sin emitir pedidos
         run: node scripts/qa-focused-checkout.mjs
-      - name: Verificar navegación del pedido confirmado a Mis pedidos sin splash
-        run: node scripts/qa-order-history-navigation.mjs
       - name: Capturas de validación
         if: always()
         uses: actions/upload-artifact@v4
