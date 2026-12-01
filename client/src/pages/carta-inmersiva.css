@@ -548,3 +548,6 @@
  .b3-website--menu .b3-ci-dish-copy>p{font-size:14px}
  .b3-website--menu .b3-ci-add{font-size:14px}
 }
+
+/* Compensate embedded 16:9 letterboxing in the published B3 MP4 only. */
+.b3-website--menu .b3-ci-steam-product-video[src*="d5100f55-8f54-4c31-a57e-633732eed7b7"]{transform:scale(1.333333);transform-origin:center;}
