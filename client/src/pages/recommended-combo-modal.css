@@ -110,3 +110,5 @@
  .b3-recommended-actions button{min-height:47px}
  .b3-recommended-information{padding-top:12px}
 }
+
+.b3-recommended-photo video{display:block;width:100%;height:100%;object-fit:contain;aspect-ratio:4/3;}
