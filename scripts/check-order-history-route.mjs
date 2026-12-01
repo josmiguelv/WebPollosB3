@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const router=fs.readFileSync('client/src/lib/navigation.tsx','utf8');
+const home=fs.readFileSync('client/src/pages/Home.tsx','utf8');
+const checkout=fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8');
+const orders=fs.readFileSync('client/src/pages/WebOrdersLive.tsx','utf8');
+
+assert.ok(router.includes("cleaned === '/pedidos' ? '/pedidos' : '/carta'"),
+  'En modo Carta, la ruta Mis pedidos no puede regresar a /carta');
+assert.ok(router.includes("path !== '/pedidos'"),
+  'La navegación SPA no debe transformar /pedidos en /carta');
+assert.ok(checkout.includes('to="/pedidos"'),
+  'El botón confirmado debe navegar al historial por SPA');
+assert.ok(!checkout.includes('href="/pedidos"'),
+  'La navegación con enlace tradicional recarga el splash');
+assert.ok(home.includes("route!=='/pedidos'"),
+  'El splash nunca debe mostrarse sobre la ruta de pedidos');
+assert.ok(home.includes("!/^\\/pedidos\\/?$/.test(window.location.pathname)"),
+  'Un enlace directo al historial tampoco debe disparar el splash');
+assert.ok(home.includes("route==='/pedidos'&&<OrdersPage"),
+  'La ruta Mis pedidos debe mostrar el componente de historial');
+assert.ok(orders.includes('readWebSession()')&&orders.includes('readWebOrderHistory()'),
+  'Conservar pedidos confirmados durante la misma sesión');
+console.log('PASS: navegar de Pedido confirmado a Mis pedidos sin redirigir ni reiniciar splash.');
