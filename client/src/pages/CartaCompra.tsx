@@ -18,6 +18,7 @@ import {
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import { B3CustomerActions } from './B3CustomerActions';
+import { B3StateIllustration } from './B3StateIllustration';
 import './carta-compra.css';
 
 type Step = 'cart' | 'delivery' | 'contact' | 'payment';
@@ -133,6 +134,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     session.stage==='PAYMENT_PENDING'?'payment':
     ['PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?'verification':
     session.stage==='CONFIRMED'?'success':'stopped';
+  // Solo mostramos ilustraciones de error cuando hay evidencia del motivo
+  // en la respuesta comercial; un rechazo genérico no prueba falta de stock.
+  const productsUnconfirmed=session?.stage==='REJECTED'&&
+    !!session.messages?.some(x=>/productos? no confirmad|productos? no disponibles?|sin stock|agotad|falta.*producto/i.test(x.text));
+  const deliveryUnavailable=mode==='delivery'&&
+    /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={
     review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
     payment:'Elegir y pagar',verification:'Validando el pago',success:'Pedido confirmado',
@@ -439,7 +446,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </>}
               {paymentScreen==='approval'&&session&&<>
                 <div className="b3-ci-focus-hero">
-                  <div className="b3-ci-focus-symbol is-waiting"><Clock3 size={36}/></div>
+                  <B3StateIllustration state="wait_first_form"/>
                   <h2>{stableStatus[session.stage]}</h2>
                   <p>Tu solicitud está en proceso. El local debe confirmar que puede atender tu pedido.</p>
                   {approvalRemaining!==null&&<div className="b3-ci-focus-countdown" role="timer">
@@ -508,7 +515,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
               {paymentScreen==='verification'&&session&&<div className="b3-ci-focus-hero">
-                <div className="b3-ci-focus-symbol is-waiting"><ShieldCheck size={40}/></div>
+                <B3StateIllustration state="wait_payment"/>
                 <h2>{session.stage==='PAYMENT_UNCERTAIN'?'Verificando el envío':'Comprobante enviado'}</h2>
                 <p>{session.stage==='PAYMENT_UNCERTAIN'?
                   'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
@@ -519,7 +526,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </div>}
               {paymentScreen==='success'&&<>
                 <div className="b3-ci-focus-hero">
-                  <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
+                  <B3StateIllustration state="payment_confirmed"/>
                   <h2>¡Pedido confirmado!</h2>
                   <p>El servidor confirmó tu pedido. Consulta su estado desde Mis pedidos.</p>
                   <a className="b3-ci-focus-orders" href="/pedidos">Ver mis pedidos <ArrowRight size={18}/></a>
@@ -527,7 +534,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <B3CustomerActions/>
               </>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
-                <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>
+                {session.stage==='CANCELLED'?<B3StateIllustration state="request_cancelled"/>:
+                  productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
+                  <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>}
                 <h2>{stableStatus[session.stage]}</h2>
                 <p>Esta solicitud ha terminado. Puedes preparar otro pedido.</p>
               </div>}
@@ -538,6 +547,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </button>}
               {notice&&<p role="status" className="b3-ci-focus-notice">{notice}</p>}
               {error&&<div role="alert" className="b3-ci-buyflow-error">
+                {deliveryUnavailable&&<B3StateIllustration state="delivery_unavailable"/>}
                 <strong>No se pudo continuar</strong><p>{error}</p>
               </div>}
             </section>
