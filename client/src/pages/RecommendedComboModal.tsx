@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, Maximize2, Share2, X } from 'lucide-react';
 import type { B3Product } from '@/lib/storefront/catalog';
 import { soles } from '@/lib/storefront/catalog';
 import './recommended-combo-modal.css';
+import { SilentSteamProductVideo } from './CartaInmersiva';
 
 type Props = {
   product:B3Product;
@@ -93,7 +94,7 @@ export function RecommendedComboModal({product,onClose,onAdd}:Props){
             aria-label="Cerrar detalle del combo" onClick={onClose}><X size={25}/></button>
         </header>
         <div className={'b3-recommended-photo'+(expanded?' is-expanded':'')}>
-          {product.imageUrl?
+          {product.videoUrl ? <SilentSteamProductVideo key={product.videoUrl} url={product.videoUrl} poster={product.imageUrl} active/> : product.imageUrl?
             <img src={product.imageUrl} alt={`Imagen de ${product.name}`}
               loading="eager" decoding="async"/>:
             <div className="b3-recommended-no-photo">Imagen del combo por publicar</div>}
