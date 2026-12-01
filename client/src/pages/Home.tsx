@@ -572,6 +572,23 @@ export default function Home() {
   const notify = (title:string,text:string) => setNotice({title,text});
   const onNavigate = () => { setMobileMenu(false); setCartOpen(false); };
   useEffect(() => { document.title = `${route === '/404' ? 'No encontrada' : pageTitles[route]} | Pollos B3 · Santa Anita`; }, [route]);
+  // Compartir un producto crea una URL que vuelve a abrir exactamente su ficha
+  // después de cargar el catálogo oficial; nunca se recrea un precio de la URL.
+  useEffect(()=>{
+    if(route!=='/carta'||!data?.products.length)return;
+    const id=new URLSearchParams(window.location.search).get('producto');
+    if(!id)return;
+    const found=data.products.find(p=>p.id===id && p.available);
+    if(found)setOpenProduct(previous=>previous?.id===id?previous:found);
+  },[route,data?.products]);
+  const closeProduct=()=>{
+    setOpenProduct(null);
+    const url=new URL(window.location.href);
+    if(url.searchParams.has('producto')){
+      url.searchParams.delete('producto');
+      window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+    }
+  };
   const openById = (id: string) => { const product=data?.products.find(p=>p.id===id); if(product) setOpenProduct(product); else navigate('/carta'); };
   const openCart = () => setCartOpen(true);
   useEffect(() => { if(!toastTimer.current)return;return()=>{if(toastTimer.current)clearTimeout(toastTimer.current);}; },[]);
@@ -617,7 +634,7 @@ export default function Home() {
     <nav className="bottom-nav-modern" aria-label="Navegación móvil">
       {([['/','Inicio',Flame],['/carta','Carta',UtensilsCrossed],['/pedidos','Pedidos',ShoppingBag],['/mi-cuenta','Mi cuenta',UserRound]] as const).map(([href,label,Icon])=><SiteLink key={href} to={href} onClick={onNavigate} aria-current={route===href?'page':undefined}><Icon size={19}/><span>{label}</span></SiteLink>)}
     </nav>
-    <AnimatePresence>{openProduct&&<ProductDetail key={openProduct.id} product={openProduct} close={()=>setOpenProduct(null)} add={addToCart}/>}</AnimatePresence>
+    <AnimatePresence>{openProduct&&<ProductDetail key={openProduct.id} product={openProduct} close={closeProduct} add={addToCart}/>}</AnimatePresence>
     <AnimatePresence>{cartOpen&&<CartDrawer cart={cart} total={total} setQty={setQty} close={()=>setCartOpen(false)} openDelivery={()=>{setCartOpen(false);navigate('/checkout');}}/>}</AnimatePresence>
     {locationOpen&&<LocationPicker data={data} close={()=>setLocationOpen(false)} set={setDelivery}/>}
     {notice&&<NoticeDialog notice={notice} close={()=>setNotice(null)}/>}
