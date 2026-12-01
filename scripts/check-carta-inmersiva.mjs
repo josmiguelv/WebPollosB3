@@ -36,7 +36,7 @@ const giro = fs.readFileSync('client/src/pages/VideoGiroDemo.tsx','utf8');
 assert.ok(giro.includes('IntersectionObserver') && giro.includes('video.pause()'),'Control de consumo fuera de pantalla');
 assert.ok(giro.includes('mediaError') && giro.includes('fallbackImage'),'Fallback si falta video');
 assert.ok(giro.includes('!reduced') && giro.includes('loop muted playsInline'),'Accesibilidad y reproducción silenciosa');
-assert.ok(carta.includes('B3_CARTA_PILOT && <VideoGiroDemo'),'Video visible durante el piloto, sin depender del catálogo demo');
+assert.ok(carta.includes("B3_CARTA_PILOT && products.every(p => p.id.startsWith('demo-'))"),'Video editorial limitado a demo');
 assert.ok(carta.includes('const lead = products.find(p => p.id === STEAM_COMBO_ID'), 'El video de vapor se muestra primero al entrar a la Carta');
 assert.ok(giro.includes('id="b3-video-giro"'),'Ancla de video');
 const clip = fs.statSync('client/public/media/b3-giro-demo.mp4');
@@ -88,7 +88,7 @@ console.log('Categoria: ejes de scroll separados; fotos completas y reverso refi
 const silentMenuVideo = fs.readFileSync('client/src/pages/CartaInmersiva.tsx','utf8');
 assert.ok(silentMenuVideo.includes("const STEAM_COMBO_ID = 'demo-combo-entero-medio'"), 'Video solamente en combo correspondiente');
 assert.ok(silentMenuVideo.includes('function SilentSteamProductVideo('), 'Video reemplaza fotografía dentro de la tarjeta existente');
-assert.ok(silentMenuVideo.includes('kind === \'lead\' && !flipped'), 'El video aparece al inicio y se pausa al girar, sin duplicarse en la categoría');
+assert.ok(silentMenuVideo.includes('videoActive={!flipped}') && silentMenuVideo.includes('Boolean(product.videoUrl)') && silentMenuVideo.includes('src={url}'), 'Video publicado en tarjetas, pausa al girar');
 assert.ok(silentMenuVideo.includes('muted playsInline loop'), 'Video explícitamente silencioso y apto para móvil');
 assert.ok(silentMenuVideo.includes('video.muted = true'), 'Silencio reforzado en reproducción');
 assert.ok(silentMenuVideo.includes("document.addEventListener('visibilitychange', sync)"), 'Pausa al ocultar pestaña');
@@ -99,7 +99,7 @@ console.log('PASS: nuevo video silencioso en una foto y estructura de compra int
 
 const steamLeadSource = carta.slice(carta.indexOf('const products ='),carta.indexOf('const recommendedCombos ='));
 assert.ok(steamLeadSource.includes("p.id === STEAM_COMBO_ID"), 'El combo del video aparece primero en la Carta piloto');
-const leadRendering = carta.slice(carta.indexOf('{lead && <section className="b3-ci-lead"'),carta.indexOf('B3_CARTA_PILOT && <VideoGiroDemo'));
+const leadRendering = carta.slice(carta.indexOf('{lead && <section className="b3-ci-lead"'),carta.indexOf('B3_CARTA_PILOT && products.every'));
 assert.ok(leadRendering.indexOf('<FlipDishPhoto product={lead} kind="lead" priority/>') <
   leadRendering.indexOf('id="b3-ci-lead-title"'), 'El video es lo primero que se ve del producto destacado');
 assert.ok(!carta.includes('href="#b3-video-giro"'), 'No enviar al cliente a otro video antes del destacado');
