@@ -17,6 +17,7 @@ import {
 } from '@/lib/storefront/web-reservations-client';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
+import { B3CustomerActions } from './B3CustomerActions';
 import './carta-compra.css';
 
 type Step = 'cart' | 'delivery' | 'contact' | 'payment';
@@ -274,7 +275,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     displaySession(await sendWebOrderMessage(session,message));setMessage('');
   });
   const next=()=>{
-    if(!valid||index>=3)return;
+    if(!valid||index>=3){
+      setError(step==='delivery'?'Revisa la sede o completa la dirección y ubicación de entrega.':
+        step==='contact'?'Completa nombre, apellido y celular para continuar.':'Selecciona un producto disponible.');
+      return;
+    }
+    setError('');
     if(step==='delivery')setDelivery({mode,address:mode==='delivery'?[address.trim(),district.trim(),reference.trim()].filter(Boolean).join(' · '):'',
       storeId:mode==='pickup'?storeId:'',...(mode==='delivery'&&coords?{coords}:{})});
     setStep(steps[index+1]);
@@ -294,6 +300,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     <div className="b3-ci-buyflow-progress" aria-label={'Paso '+(index+1)+' de 4'}>
       {steps.map((s,i)=><span key={s} className={i<=index?'active':''}/>)}
     </div>
+    <p className="b3-ci-step-caption" aria-live="polite">Paso {index+1} de 4 · {labels[step]}</p>
     <div className="b3-ci-buyflow-main">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={step} initial={reduced?false:{opacity:0,x:14}} animate={{opacity:1,x:0}}
@@ -370,7 +377,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             </div>
           </>}
           {step==='payment'&&<>
-            <p className="b3-ci-buyflow-note">La confirmación del pedido y del pago depende de la respuesta real del Integrador y del agente.</p>
+            <p className="b3-ci-buyflow-note">Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.</p>
             <div className="b3-ci-buyflow-summary"><h2>Tu selección</h2>
               {(session?session.items.map(x=>({key:x.productId,qty:x.quantity,name:x.name,line:x.line/100,
                   imageUrl:x.imageUrl||data?.products.find(p=>p.id===x.productId)?.imageUrl})):
@@ -411,6 +418,18 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             {session&&<div className="b3-ci-buyflow-warning" role="status">
               <ShieldCheck size={23}/><div>
                 <b>{stableStatus[session.stage]}</b>
+                <div className="b3-ci-approval-timeline" aria-label="Avance del pedido">
+                  {(['Solicitud enviada','Respuesta del local','Verificación del pago','Pedido confirmado'] as const)
+                    .map((label,i)=>{
+                      const stageIndex=['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)?0:
+                        session.stage==='WAITING_APPROVAL'?1:
+                        ['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?2:
+                        session.stage==='CONFIRMED'?3:1;
+                      return <div key={label} className={i<stageIndex?'done':i===stageIndex?'current':''}>
+                        <span aria-hidden="true">{i<stageIndex?'✓':i+1}</span><small>{label}</small>
+                      </div>;
+                    })}
+                </div>
                 <p>{session.kind==='reservation'?'Reserva '+(session.reservationId||'en registro'):
                   'Solicitud '+(session.interactionId||'en registro')}</p>
                 {approvalRemaining!==null&&<p>Tiempo de aceptación: {Math.floor(approvalRemaining/60)}:{String(approvalRemaining%60).padStart(2,'0')}</p>}
@@ -466,8 +485,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </>}
             {session?.stage==='AWAITING_VERIFICATION'&&
               <p role="status" className="b3-ci-buyflow-note">{session.kind==='reservation'?'Método de pago registrado. La reserva continúa pendiente de verificación; esto no acredita un cobro.':'El formulario de pago se envió para verificación. Aún no está confirmado por el agente.'}</p>}
-            {session?.stage==='CONFIRMED'&&
-              <p role="status" className="b3-ci-buyflow-note">El servidor confirmó el pedido. Puedes consultar su seguimiento desde Mis pedidos.</p>}
+            {session?.stage==='CONFIRMED'&&<>
+              <p role="status" className="b3-ci-buyflow-note">Tu pedido fue confirmado. Puedes consultar su seguimiento desde Mis pedidos.</p>
+              <B3CustomerActions/>
+            </>}
             {session&&['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage)&&
               <button type="button" className="b3-ci-buyflow-clear" onClick={newOrder}>Preparar otro pedido</button>}
             {session?.stage==='FORM_UNCERTAIN'&&
@@ -520,7 +541,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar y pagar'}
           <ArrowRight size={18}/>
         </button>}
-      <small>Precios, disponibilidad y medios de pago sujetos al Integrador.</small>
+      <small>Precios y disponibilidad sujetos a confirmación de Pollos B3.</small>
     </footer>
   </section>;
 }
