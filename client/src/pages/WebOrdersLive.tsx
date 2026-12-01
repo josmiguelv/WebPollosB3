@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, RefreshCw, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
-import { readWebSession, readWebOrderHistory, pollImmediateWebOrder,
+import { readWebSession, readWebOrderHistory, pollImmediateWebOrder, closeDeliveredWebOrder,
   type B3WebSession } from '@/lib/storefront/web-commerce-client';
 import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
 
@@ -11,7 +11,7 @@ const stateText:Record<string,string>={
  FORM_UNCERTAIN:'Formularios pendientes de verificar',
  WAITING_APPROVAL:'Esperando respuesta del agente',APPROVED:'Aceptado por el agente',
  PAYMENT_PENDING:'Pago pendiente',PAYMENT_UNCERTAIN:'Verificando recepción del pago',
- AWAITING_VERIFICATION:'Pago pendiente de validación',CONFIRMED:'Pedido confirmado',
+ AWAITING_VERIFICATION:'Pago pendiente de validación',CONFIRMED:'Pedido confirmado',DELIVERED:'Pedido entregado',
  REJECTED:'Rechazado',CANCELLED:'Cancelado',EXPIRED:'Vencido',
 };
 function displayCode(s:B3WebSession){
@@ -31,6 +31,15 @@ export function WebOrdersLive(){
    if(latest){
     const result=latest.kind==='reservation'?
      await pollWebReservation(latest):await pollImmediateWebOrder(latest);
+    // Delivery requires an explicit agent message plus backend close confirmation.
+    // A payment confirmation by itself is never proof of delivery.
+    if(result.kind==='immediate'&&result.stage==='CONFIRMED'&&
+       !result.communicationClosed&&result.messages?.some(m=>
+         ['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE')
+           .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim()
+           .replace(/[.!]+$/,'').trim()))){
+      try{await closeDeliveredWebOrder(result);}catch{}
+    }
     setCurrent({...result});
    }else setCurrent(null);
    setHistory(readWebOrderHistory());
