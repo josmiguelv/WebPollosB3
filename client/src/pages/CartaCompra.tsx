@@ -399,145 +399,144 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             </div>
           </>}
           {step==='payment'&&<>
-            <p className="b3-ci-buyflow-note">Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.</p>
-            <div className="b3-ci-buyflow-summary"><h2>Tu selección</h2>
-              {(session?session.items.map(x=>({key:x.productId,qty:x.quantity,name:x.name,line:x.line/100,
-                  imageUrl:x.imageUrl||data?.products.find(p=>p.id===x.productId)?.imageUrl})):
-                cart.map(x=>({key:x.key,qty:x.qty,name:x.name,line:x.qty*x.unit,
-                  imageUrl:data?.products.find(p=>p.id===x.productId)?.imageUrl}))).map(x=>
-                  <div key={x.key} className="b3-ci-buyflow-summary-product">
-                    {x.imageUrl?<img src={x.imageUrl} alt={x.name} loading="lazy"/>:
-                      <span className="b3-ci-buyflow-product-placeholder" aria-hidden="true">B3</span>}
-                    <span>{x.qty} × {x.name}</span><b>{soles(x.line)}</b>
-                  </div>)}
-              <div><span>Modalidad</span><b>{(session?.mode||mode)==='delivery'?'Delivery':'Recojo'}</b></div>
-              <div><span>Local</span><b>{session?.storeId||activeQuote?.storeName||store?.name||'Pendiente'}</b></div>
-              {(schedule==='later'||session?.kind==='reservation')&&
-                <div><span>Fecha programada</span><b>{session?.date||date} {session?.time||time}</b></div>}
-              <div><span>Reparto</span><b>{session||activeQuote?
-                soles(session?.deliveryFeePen??activeQuote?.deliveryFeePen??0):'Por validar'}</b></div>
-              <div><span>Total</span><b>{session?
-                soles(session.subtotal+session.deliveryFeePen):
-                activeQuote?soles(total+activeQuote.deliveryFeePen):'Por confirmar'}</b></div>
-            </div>
-            {!session&&<>
-              {validationIssues.length>0&&<div className="b3-ci-buyflow-checklist" role="status">
-                <strong>Para continuar, completa lo siguiente:</strong>
-                <ul>{validationIssues.map(issue=><li key={issue}>{issue}</li>)}</ul>
-                <button type="button" onClick={()=>setStep(
-                  validationIssues.some(x=>/dirección|distrito|GPS|sede|fecha|hora/i.test(x))?'delivery':
-                  validationIssues.some(x=>/nombre|apellido|teléfono|correo/i.test(x))?'contact':'cart'
-                )}>Corregir datos <ArrowRight size={16}/></button>
-              </div>}
-              {activeQuote?<p className="b3-ci-buyflow-note" role="status">✓ Cobertura y precios verificados. Continúa desde el botón inferior para solicitar la aprobación.</p>:
-                <p className="b3-ci-buyflow-note">El botón inferior validará cobertura, horario y métodos de pago cuando completes los datos.</p>}
-              {submitPhase&&busy&&<p role="status" className="b3-ci-buyflow-note">{submitPhase}</p>}
-              {!enabled&&<p className="b3-ci-buyflow-note">El envío de pedidos desde esta web aún no está activado en su configuración.</p>}
-            </>}
-            {session&&<div className="b3-ci-buyflow-warning" role="status">
-              <ShieldCheck size={23}/><div>
-                <b>{stableStatus[session.stage]}</b>
-                <div className="b3-ci-approval-timeline" aria-label="Avance del pedido">
-                  {(['Solicitud enviada','Respuesta del local','Verificación del pago','Pedido confirmado'] as const)
-                    .map((label,i)=>{
-                      const stageIndex=['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)?0:
-                        session.stage==='WAITING_APPROVAL'?1:
-                        ['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?2:
-                        session.stage==='CONFIRMED'?3:1;
-                      return <div key={label} className={i<stageIndex?'done':i===stageIndex?'current':''}>
-                        <span aria-hidden="true">{i<stageIndex?'✓':i+1}</span><small>{label}</small>
-                      </div>;
-                    })}
-                </div>
-                <p>{session.kind==='reservation'?'Reserva '+(session.reservationId||'en registro'):
-                  'Solicitud '+(session.interactionId||'en registro')}</p>
-                {approvalRemaining!==null&&<p>Tiempo de aceptación: {Math.floor(approvalRemaining/60)}:{String(approvalRemaining%60).padStart(2,'0')}</p>}
-                {paymentRemaining!==null&&['PAYMENT_PENDING','AWAITING_VERIFICATION'].includes(session.stage)&&
-                  <p>Plazo de pago: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
-                {pending&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
-                  onClick={cancel}>Cancelar solicitud</button>}
-                {['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
-                  onClick={()=>run(async()=>displaySession(session.kind==='reservation'?
-                    await submitWebReservation(session):await submitImmediateWebOrder(session)))}>Reintentar creación con el mismo identificador</button>}
-                {session.stage==='APPROVED'&&session.kind==='immediate'&&
-                  <button type="button" className="b3-ci-buyflow-clear" disabled={busy} onClick={beginPayment}>Continuar al pago</button>}
+            <section className="b3-ci-focus-stage" aria-label={paymentTitle[paymentScreen]} aria-live="polite">
+              <div className="b3-ci-focus-stepper" aria-label="Etapas del pedido">
+                {['Solicitud','Local','Pago','Confirmación'].map((label,i)=>{
+                  const current=paymentScreen==='review'?0:paymentScreen==='approval'?1:
+                    paymentScreen==='opening'||paymentScreen==='payment'||paymentScreen==='verification'?2:
+                    paymentScreen==='success'?3:1;
+                  return <div key={label} className={i<current?'done':i===current?'current':''}>
+                    <span>{i<current?'✓':i+1}</span><small>{label}</small>
+                  </div>;
+                })}
               </div>
-            </div>}
-            {session&&['APPROVED','PAYMENT_PENDING'].includes(session.stage)&&
-              (session.kind==='reservation'||session.stage==='PAYMENT_PENDING')&&<>
-                <h2 className="b3-ci-buyflow-method-title">Métodos de pago habilitados</h2>
-                <div className="b3-ci-buyflow-methods">
+              {paymentScreen==='review'&&<>
+                <h2 className="b3-ci-focus-title">Revisa tu pedido</h2>
+                <p className="b3-ci-focus-subtitle">Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.</p>
+                <div className="b3-ci-buyflow-summary b3-ci-focus-order">
+                  {cart.map(x=><div key={x.key} className="b3-ci-buyflow-summary-product">
+                    {data?.products.find(p=>p.id===x.productId)?.imageUrl?
+                      <img src={data.products.find(p=>p.id===x.productId)!.imageUrl} alt="" loading="lazy"/>:
+                      <span className="b3-ci-buyflow-product-placeholder" aria-hidden="true">B3</span>}
+                    <span>{x.qty} × {x.name}</span><b>{soles(x.qty*x.unit)}</b>
+                  </div>)}
+                  <div><span>Local</span><b>{storeName}</b></div>
+                  <div><span>Reparto</span><b>{activeQuote?soles(activeQuote.deliveryFeePen):'Por validar'}</b></div>
+                  <div><span>Total</span><b>{activeQuote?soles(total+activeQuote.deliveryFeePen):'Por confirmar'}</b></div>
+                </div>
+                {validationIssues.length>0&&<div className="b3-ci-buyflow-checklist" role="status">
+                  <strong>Completa estos datos:</strong><ul>{validationIssues.map(x=><li key={x}>{x}</li>)}</ul>
+                  <button type="button" onClick={()=>setStep(validationIssues.some(x=>/dirección|distrito|GPS|sede|fecha|hora/i.test(x))?'delivery':'contact')}>
+                    Corregir datos <ArrowRight size={16}/></button>
+                </div>}
+                {activeQuote&&<p className="b3-ci-focus-good"><Check size={16}/> Cobertura y precios validados. Ahora el local debe aceptar.</p>}
+                {!enabled&&<p role="alert">La compra web aún no está habilitada.</p>}
+                {demoInCart&&<p role="alert">Los productos demostrativos no pueden comprarse.</p>}
+              </>}
+              {paymentScreen==='approval'&&session&&<>
+                <div className="b3-ci-focus-hero">
+                  <div className="b3-ci-focus-symbol is-waiting"><Clock3 size={36}/></div>
+                  <h2>{stableStatus[session.stage]}</h2>
+                  <p>Tu solicitud está en proceso. El local debe confirmar que puede atender tu pedido.</p>
+                  {approvalRemaining!==null&&<div className="b3-ci-focus-countdown" role="timer">
+                    {Math.floor(approvalRemaining/60)}:{String(approvalRemaining%60).padStart(2,'0')}
+                    <small>Tiempo disponible para responder</small>
+                  </div>}
+                  {busy&&submitPhase&&<p>{submitPhase}</p>}
+                </div>
+                {pending&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={cancel}>
+                  Cancelar solicitud</button>}
+              </>}
+              {paymentScreen==='opening'&&<div className="b3-ci-focus-hero">
+                <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
+                <h2>¡El local aceptó tu pedido!</h2><p>Estamos preparando los métodos de pago disponibles.</p>
+              </div>}
+              {paymentScreen==='payment'&&session&&paymentPanel==='methods'&&<>
+                <h2 className="b3-ci-focus-title">Elige cómo pagar</h2>
+                <p className="b3-ci-focus-subtitle">Selecciona un método para ver sus instrucciones.</p>
+                <div className="b3-ci-buyflow-methods b3-ci-focus-methods">
                   {methods.map(m=><button key={m} type="button" disabled={m==='card'||busy}
                     className={method===m?'selected':''} aria-pressed={method===m}
-                    onClick={()=>setMethod(m)}>
+                    onClick={()=>{setMethod(m);setReceipt(null);setPaymentPanel('details');}}>
                     {paymentArtworkFor(m)?<img className="b3-ci-payment-method-image"
-                      src={paymentArtworkFor(m)!} alt="" loading="lazy"/>:<CreditCard size={18}/>}
-                    {methodLabel[m]}{method===m&&<Check size={17}/>}</button>)}
+                      src={paymentArtworkFor(m)!} alt="" loading="lazy"/>:<CreditCard size={22}/>}
+                    <span>{methodLabel[m]}</span><ArrowRight size={17}/>
+                  </button>)}
                 </div>
-                {method==='card'&&<p className="b3-ci-buyflow-note">La pasarela de tarjeta todavía no está disponible para este checkout.</p>}
-                {method==='cash'&&session.kind==='immediate'&&
-                  <div className="b3-ci-buyflow-fields"><label>¿Con cuánto efectivo pagarás?
-                    <input inputMode="decimal" value={cashAmount} onChange={e=>setCashAmount(e.target.value)}
-                      placeholder="Ej. 100.00"/></label></div>}
-                {method&&['yape','plin'].includes(method)&&
-                  <div className="b3-ci-buyflow-fields">
-                    {paymentImage?<div>
-                      <img src={paymentImage} alt={'Datos de pago oficiales de '+methodLabel[method]}
-                        style={{display:'block',width:'100%',maxWidth:300,margin:'12px auto',objectFit:'contain'}}/>
-                      <p>Comprueba que el destinatario corresponde a Pollos B3 antes de pagar.</p>
-                    </div>:<p role="alert">
-                      La sede no ha publicado una imagen oficial de este medio. No efectúes un pago ni envíes un comprobante.
-                    </p>}
-                  </div>}
-                {method&&['yape','plin'].includes(method)&&session.kind==='immediate'&&
-                  <div className="b3-ci-buyflow-fields"><label>Comprobante de pago (JPG, PNG o WebP)
-                    <input type="file" accept="image/jpeg,image/png,image/webp"
-                      onChange={e=>setReceipt(e.target.files?.[0]||null)}/></label>
-                    {receiptPreview&&<img src={receiptPreview} alt="Vista previa del comprobante seleccionado"
-                      style={{display:'block',width:'100%',maxWidth:280,maxHeight:260,objectFit:'contain',margin:'8px auto',borderRadius:12}}/>}
-                    <small>Solo adjunta el comprobante de un pago realizado a los datos oficiales mostrados por el negocio. Esta web no genera cobros.</small>
-                  </div>}
-                {method&&method!=='card'&&<button type="button" className="b3-ci-buyflow-clear"
-                  disabled={busy||(['yape','plin'].includes(method)&&!paymentImage)} onClick={pay}>
-                  {session.kind==='reservation'?'Registrar método de pago de reserva':'Enviar formulario de pago para validación'}
-                </button>}
+                {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
+                  Tiempo de pago: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
-            {session?.stage==='AWAITING_VERIFICATION'&&
-              <p role="status" className="b3-ci-buyflow-note">{session.kind==='reservation'?'Método de pago registrado. La reserva continúa pendiente de verificación; esto no acredita un cobro.':'El formulario de pago se envió para verificación. Aún no está confirmado por el agente.'}</p>}
-            {session?.stage==='CONFIRMED'&&<>
-              <p role="status" className="b3-ci-buyflow-note">Tu pedido fue confirmado. Puedes consultar su seguimiento desde Mis pedidos.</p>
-              <B3CustomerActions/>
-            </>}
-            {session&&['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage)&&
-              <button type="button" className="b3-ci-buyflow-clear" onClick={newOrder}>Preparar otro pedido</button>}
-            {session?.stage==='FORM_UNCERTAIN'&&
-              <p role="alert" className="b3-ci-buyflow-note">La entrega del primer formulario no está confirmada. Puedes reintentar con la misma clave de solicitud, sin crear otra conversación.</p>}
-            {session?.stage==='PAYMENT_UNCERTAIN'&&<>
-              <p role="alert" className="b3-ci-buyflow-note">No se confirmó la recepción del segundo formulario. Verificaremos la misma solicitud sin volver a cargar el comprobante.</p>
-              <button type="button" className="b3-ci-buyflow-action" disabled={busy}
-                onClick={()=>run(async()=>{displaySession(await retryUncertainPaymentForm(session));})}>
-                Reintentar el mismo formulario sin duplicar el pago
-              </button>
-            </>}
-            {canChat&&<div className="b3-ci-buyflow-fields">
-              <h2 className="b3-ci-buyflow-method-title">Conversación sobre tu pedido</h2>
-              <div aria-live="polite" style={{maxHeight:270,overflowY:'auto',display:'grid',gap:8}}>
-                {allMessages.map(m=><div key={m.id} style={{textAlign:m.agent?'left':'right',wordBreak:'break-word'}}>
-                  <strong>{m.agent?'Agente B3':'Tú'}: </strong>{m.text}
-                  {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer" className="b3-ci-buyflow-chat-media">
-                    <img src={m.imageUrl} loading="lazy" alt="Imagen compartida por el agente de Pollos B3"/>
-                    <span>Ampliar imagen</span>
-                  </a>}
-                </div>)}
-              </div>
-              <label>Mensaje<input value={message} maxLength={8000} onChange={e=>setMessage(e.target.value)}
-                placeholder="Escribe al agente"/></label>
-              <button type="button" className="b3-ci-buyflow-clear" disabled={busy||!message.trim()} onClick={chat}>Enviar mensaje</button>
-            </div>}
-            {notice&&<p role="status" className="b3-ci-buyflow-note">{notice}</p>}
-            {error&&<div role="alert" className="b3-ci-buyflow-error"><strong>No se pudo continuar</strong><p>{error}</p></div>}
-            {demoInCart&&<p className="b3-ci-buyflow-note">Los productos de demostración no se pueden pedir ni pagar.</p>}
-            <p className="b3-ci-buyflow-note">El pedido se confirma únicamente después de la validación comercial del agente.</p>
+              {paymentScreen==='payment'&&session&&paymentPanel==='details'&&<>
+                <div className="b3-ci-focus-inline-title">
+                  <h2 className="b3-ci-focus-title">{method==='cash'?'Pago en efectivo':method?'Pagar con '+methodLabel[method]:'Elige un método'}</h2>
+                  <button type="button" className="b3-ci-focus-change" onClick={()=>{setReceipt(null);setPaymentPanel('methods');}}>
+                    Cambiar</button>
+                </div>
+                {method==='cash'&&<div className="b3-ci-buyflow-fields b3-ci-focus-cash">
+                  <p>Tu pedido debe ser confirmado por el agente. Indica cuánto efectivo entregarás.</p>
+                  {session.kind==='immediate'&&<label>Monto en efectivo
+                    <input inputMode="decimal" value={cashAmount} onChange={e=>setCashAmount(e.target.value)}
+                      placeholder="Ej. 100.00"/></label>}
+                </div>}
+                {method&&['yape','plin'].includes(method)&&<>
+                  {paymentImage?<div className="b3-ci-focus-pay-art">
+                    <a href={paymentImage} target="_blank" rel="noopener noreferrer"
+                      aria-label={'Ampliar los datos oficiales de '+methodLabel[method]}>
+                      <img src={paymentImage} alt={'Datos oficiales de '+methodLabel[method]}/>
+                    </a><p>Comprueba que el destinatario sea Pollos B3 antes de pagar.</p>
+                  </div>:<p role="alert" className="b3-ci-buyflow-error">
+                    No hay datos oficiales de este método. No efectúes pagos.</p>}
+                  {session.kind==='immediate'&&<div className="b3-ci-focus-receipt">
+                    <label className={'b3-ci-focus-upload'+(receipt?' has-file':'')}>
+                      <UploadCloud size={22}/>
+                      <span>{receipt?'Imagen adjunta: '+receipt.name:'Adjuntar comprobante'}</span>
+                      <small>{receipt?'Lista para enviar al agente':'Imagen JPG, PNG o WebP'}</small>
+                      <input type="file" accept="image/jpeg,image/png,image/webp"
+                        onChange={e=>setReceipt(e.target.files?.[0]||null)}/>
+                    </label>
+                    {receiptPreview&&<div className="b3-ci-focus-preview" role="status">
+                      <img src={receiptPreview} alt="Vista previa del comprobante"/>
+                      <span><CheckCircle2 size={16}/> Archivo listo. Pulsa «Enviar comprobante» abajo.</span>
+                    </div>}
+                  </div>}
+                </>}
+                {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
+                  Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
+              </>}
+              {paymentScreen==='verification'&&session&&<div className="b3-ci-focus-hero">
+                <div className="b3-ci-focus-symbol is-waiting"><ShieldCheck size={40}/></div>
+                <h2>{session.stage==='PAYMENT_UNCERTAIN'?'Verificando el envío':'Comprobante enviado'}</h2>
+                <p>{session.stage==='PAYMENT_UNCERTAIN'?
+                  'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
+                  session.kind==='reservation'?
+                  'El método de pago está registrado. La reserva sigue pendiente de confirmación.':
+                  'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
+                <p>No necesitas adjuntar otro comprobante mientras se verifica.</p>
+              </div>}
+              {paymentScreen==='success'&&<>
+                <div className="b3-ci-focus-hero">
+                  <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
+                  <h2>¡Pedido confirmado!</h2>
+                  <p>El servidor confirmó tu pedido. Consulta su estado desde Mis pedidos.</p>
+                  <a className="b3-ci-focus-orders" href="/pedidos">Ver mis pedidos <ArrowRight size={18}/></a>
+                </div>
+                <B3CustomerActions/>
+              </>}
+              {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
+                <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>
+                <h2>{stableStatus[session.stage]}</h2>
+                <p>Esta solicitud ha terminado. Puedes preparar otro pedido.</p>
+              </div>}
+              {session&&<small className="b3-ci-focus-order-id">{storeName} · Solicitud {(session.interactionId||session.reservationId||session.createKey).slice(0,8)}</small>}
+              {canChat&&<button type="button" className="b3-ci-focus-chat-open" onClick={()=>setChatOpen(true)}>
+                <MessageCircle size={19}/> Conversar con el agente
+                {session?.messages?.length?<span>{session.messages.length} mensajes</span>:null}
+              </button>}
+              {notice&&<p role="status" className="b3-ci-focus-notice">{notice}</p>}
+              {error&&<div role="alert" className="b3-ci-buyflow-error">
+                <strong>No se pudo continuar</strong><p>{error}</p>
+              </div>}
+            </section>
           </>}
         </motion.div>
       </AnimatePresence>
