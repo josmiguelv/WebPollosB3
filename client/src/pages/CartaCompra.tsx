@@ -90,12 +90,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(district.trim().length<2)validationIssues.push('Completa el distrito.');
     if(!coords)validationIssues.push('Confirma la ubicación GPS desde el paso Entrega.');
   }
-  if(schedule==='later'&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)))
+  if(schedule==='later'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
     validationIssues.push('Selecciona la fecha y hora del pedido programado.');
-  if(person.name.trim().split(/\\s+/).filter(Boolean).length<2)validationIssues.push('Completa nombre y apellido.');
-  if(!(/^9\\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\\+[1-9]\\d{6,14}$/.test(person.phone.trim())))
+  if(person.name.trim().split(/\s+/).filter(Boolean).length<2)validationIssues.push('Completa nombre y apellido.');
+  if(!(/^9\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\+[1-9]\d{6,14}$/.test(person.phone.trim())))
     validationIssues.push('Revisa el teléfono: nueve dígitos peruanos o prefijo internacional válido.');
-  if(person.email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(person.email.trim()))
+  if(person.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()))
     validationIssues.push('Revisa el correo electrónico.');
   const readyToValidate=validationIssues.length===0;
   const validationLabel=activeQuote?'Cotización validada':'Validar cobertura, horario y métodos de pago';
