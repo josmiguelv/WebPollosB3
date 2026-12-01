@@ -63,7 +63,7 @@ try{
    await page.getByText('Pago en efectivo').waitFor({state:'visible'});
    await page.getByRole('button',{name:/Enviar método al agente/}).waitFor({state:'visible'});
   }else if(stage==='AWAITING_VERIFICATION'){
-   await page.getByText('Comprobante enviado').first().waitFor({state:'visible'});
+   await page.getByText('Pago enviado a validación').first().waitFor({state:'visible'});
   }else if(stage==='CONFIRMED'){
    await page.getByText('¡Pedido confirmado!').waitFor({state:'visible'});
   }else if(stage==='CANCELLED'){
