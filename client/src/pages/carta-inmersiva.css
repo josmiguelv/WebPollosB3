@@ -538,3 +538,13 @@
   .b3-website--menu .b3-ci-reel-card{width:156px;min-width:156px}
   .b3-website--menu .b3-ci-reel-photo{height:117px}
 }
+
+/* B3 / escala tipográfica móvil: conservar estructura y accesibilidad. */
+@media(max-width:680px){
+ .b3-website--menu .b3-ci-catalog-heading h2{font-size:24px}
+ .b3-website--menu .b3-ci-subheading h2{font-size:18px}
+ .b3-website--menu .b3-ci-section-heading h3{font-size:18px}
+ .b3-website--menu .b3-ci-dish-copy h4{font-size:16px}
+ .b3-website--menu .b3-ci-dish-copy>p{font-size:14px}
+ .b3-website--menu .b3-ci-add{font-size:14px}
+}
