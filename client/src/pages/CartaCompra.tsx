@@ -118,7 +118,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   if(person.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()))
     validationIssues.push('Revisa el correo electrónico.');
   const readyToValidate=validationIssues.length===0;
-  const pending=session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage);
+  const pending=session&&!['CONFIRMED','DELIVERED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage);
   const approvalDeadline=session?.approvalDeadlineAt&&Number.isFinite(Date.parse(session.approvalDeadlineAt))
     ?Date.parse(session.approvalDeadlineAt)
     :data?.orderAcceptance?.enabled!==false&&data?.orderAcceptance?.minutes&&session
@@ -134,7 +134,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     session.stage==='APPROVED'?'opening':
     session.stage==='PAYMENT_PENDING'?'payment':
     ['PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?'verification':
-    session.stage==='CONFIRMED'?'success':'stopped';
+    session.stage==='CONFIRMED'?'success':session.stage==='DELIVERED'?'delivered':'stopped';
   // Solo mostramos ilustraciones de error cuando hay evidencia del motivo
   // en la respuesta comercial; un rechazo genérico no prueba falta de stock.
   const productsUnconfirmed=session?.stage==='REJECTED'&&
@@ -143,7 +143,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={
     review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
-    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pedido confirmado',
+    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pedido confirmado',delivered:'Pedido entregado',
     stopped:'Estado del pedido',
   };
   const storeName=session?
@@ -157,7 +157,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     PAYMENT_PENDING:'Selecciona el medio de pago',
     PAYMENT_UNCERTAIN:'Verificando recepción del comprobante o formulario',
     AWAITING_VERIFICATION:'Esperando validación del pago',
-    CONFIRMED:'Pedido confirmado',REJECTED:'Solicitud rechazada',
+    CONFIRMED:'Pedido confirmado',DELIVERED:'Pedido entregado',REJECTED:'Solicitud rechazada',
     EXPIRED:'Solicitud vencida',CANCELLED:'Solicitud cancelada',
   };
   const displaySession=(value:B3WebSession)=>{setSession({...value});setClock(Date.now());};
@@ -169,7 +169,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   },[session?.stage]);
   useEffect(()=>{
     if(!session||!enabled||!session.interactionId&&!session.reservationId&&session.kind==='immediate')return;
-    if(['REJECTED','EXPIRED','CANCELLED'].includes(session.stage))return;
+    if(['REJECTED','EXPIRED','CANCELLED','DELIVERED'].includes(session.stage))return;
     let active=true,checking=false;
     const check=async()=>{
       if(checking)return;checking=true;
@@ -197,7 +197,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             // must not falsely mark the communication closed.
             try{await closeDeliveredWebOrder(result);}catch{}
           }
-          displaySession(result);setNotice('');
+          displaySession(result.stage==='CONFIRMED'&&result.communicationClosed?
+            {...result,stage:'DELIVERED'}:result);setNotice('');
         }
       }catch(e){if(active)setNotice(e instanceof Error?e.message:'No fue posible actualizar la solicitud.');}
       finally{checking=false;}
@@ -537,9 +538,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 </div>
                 <B3CustomerActions/>
               </>}
+              {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
+                <B3StateIllustration state="request_cancelled"/>
+                <h2>¡Pedido entregado!</h2>
+                <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
+                <SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>
+              </div>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
-                {session.stage==='CANCELLED'?<B3StateIllustration state="request_cancelled"/>:
-                  productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
+                {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
                   <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>}
                 <h2>{stableStatus[session.stage]}</h2>
                 <p>Esta solicitud ha terminado. Puedes preparar otro pedido.</p>
@@ -600,6 +606,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               Reintentar sin duplicar el pago <ArrowRight size={18}/></button>:
             <button type="button" disabled><Clock3 size={18}/> Esperando validación del pago</button>
         ):
+        paymentScreen==='delivered'?
+          <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:
         paymentScreen==='success'?
           <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:
           <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
