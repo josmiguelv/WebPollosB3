@@ -78,11 +78,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const methods=session?.paymentMethods??(
     activeQuote?.paymentMethods.map(m=>String(m).toLowerCase()==='efectivo'?'cash' as const:
       String(m).toLowerCase() as B3Method).filter(m=>Object.hasOwn(methodLabel,m))??[]);
-  const paymentImage=method && data ? (
+  const paymentArtworkFor=(choice:B3Method):string|null=>data?(
     data.stores.find(x=>x.id===(session?.storeId??activeQuote?.storeId))?.paymentOptions?.[
       session?.kind==='reservation'?'reservation':session?.mode??mode
-    ]?.find(x=>x.method===method)?.imageUrl || data.paymentImages?.[method] || null
+    ]?.find(x=>x.method===choice)?.imageUrl||data.paymentImages?.[choice]||null
   ):null;
+  const paymentImage=method?paymentArtworkFor(method):null;
   const validDestination=mode==='pickup'?!!store:
     address.trim().length>=6&&district.trim().length>=2&&!!coords;
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
@@ -430,7 +431,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <div className="b3-ci-buyflow-methods">
                   {methods.map(m=><button key={m} type="button" disabled={m==='card'||busy}
                     className={method===m?'selected':''} aria-pressed={method===m}
-                    onClick={()=>setMethod(m)}><CreditCard size={18}/>{methodLabel[m]}{method===m&&<Check size={17}/>}</button>)}
+                    onClick={()=>setMethod(m)}>
+                    {paymentArtworkFor(m)?<img className="b3-ci-payment-method-image"
+                      src={paymentArtworkFor(m)!} alt="" loading="lazy"/>:<CreditCard size={18}/>}
+                    {methodLabel[m]}{method===m&&<Check size={17}/>}</button>)}
                 </div>
                 {method==='card'&&<p className="b3-ci-buyflow-note">La pasarela de tarjeta todavía no está disponible para este checkout.</p>}
                 {method==='cash'&&session.kind==='immediate'&&
