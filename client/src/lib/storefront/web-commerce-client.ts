@@ -20,7 +20,7 @@ export type B3WebSession = {
  communicationClosed?:boolean;
  approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
  customerExternalId:string;revision:number;
- items:Array<{productId:string;quantity:number;name:string;line:number}>;
+ items:Array<{productId:string;quantity:number;name:string;line:number;imageUrl?:string}>;
  subtotal:number;deliveryFeePen:number;mode:B3Mode;paymentMethods:B3Method[];
  address?:string;district?:string;reference?:string;note?:string;date?:string;time?:string;
  customer:{firstName:string;lastName:string;phone:string;email?:string};
@@ -148,7 +148,9 @@ export function prepareImmediateWebOrder(input:{
  const prepared:B3WebSession={
   kind:'immediate',stage:'PREPARED',appId:POLLOS_B3_APP_ID,storeId:input.quote.storeId,
   accessKey:uid(),createKey:'',formKey:uid(),createdAt:Date.now(),
-  customerExternalId:anonymousId(),revision:checked.revision,items:checked.items,
+  customerExternalId:anonymousId(),revision:checked.revision,
+  items:checked.items.map(item=>({...item,
+   imageUrl:input.data.products.find(product=>product.id===item.productId)?.imageUrl})),
   subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
   paymentMethods:input.quote.paymentMethods.map(x=>x.toLowerCase()==='efectivo'?'cash':x.toLowerCase() as B3Method).filter(x=>METHODS.has(x)),
   ...(input.mode==='delivery'?{address,district,reference}:{}),
