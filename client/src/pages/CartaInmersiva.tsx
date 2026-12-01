@@ -288,6 +288,20 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
     else scrollOnlyTheCorrectAxes();
   };
   const available = (p: B3Product) => p.available && minPrice(p) !== null;
+  // Combos y promociones son las únicas categorías donde el cliente ve
+  // nombre + descripción. Para platos comunes la descripción es el título;
+  // si está vacía, usar el nombre sin inventar información.
+  const isComboOrPromotion=(product:B3Product,categoryName='')=>
+    product.kind==='combo' || /combo|promo(?:ci[oó]n)?/i.test(categoryName) ||
+    /combo|promo/i.test(product.categoryId);
+  const dishInfo=(product:B3Product,categoryName='')=>{
+    const description=product.description?.trim()||'';
+    const showBoth=isComboOrPromotion(product,categoryName);
+    return <>
+      <h4>{showBoth?product.name:(description||product.name)}</h4>
+      {showBoth&&description&&<p>{description}</p>}
+    </>;
+  };
   const mainButton = (product: B3Product, extraClass = '') => {
     const variants=product.variants.filter(v=>v.available!==false);
     const oneTap=available(product)&&variants.length===1;
@@ -297,10 +311,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
         {oneTap?'Agregar al pedido':available(product)?'Elegir presentación':'No disponible'}
         <Plus size={19} strokeWidth={2.6}/>
       </button>
-      {oneTap&&<button type="button" className="b3-ci-personalize"
-        aria-label={`¿Qué lleva ${product.name}?`} onClick={()=>onOpen(product)}>
-        ¿Qué lleva?
-      </button>}
+
     </div>;
   };
 
@@ -356,8 +367,9 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
         {lead && <section className="b3-ci-lead" aria-labelledby="b3-ci-lead-title">
           <FlipDishPhoto product={lead} kind="lead" priority/>
           <p className="b3-ci-pretitle">ELIGE A TU MANERA</p>
-          <h1 id="b3-ci-lead-title">{lead.name}</h1>
-          <p className="b3-ci-lead-description">{lead.description}</p>
+          <h1 id="b3-ci-lead-title">{isComboOrPromotion(lead,categories.find(c=>c.id===lead.categoryId)?.name)?lead.name:(lead.description?.trim()||lead.name)}</h1>
+          {isComboOrPromotion(lead,categories.find(c=>c.id===lead.categoryId)?.name)&&lead.description?.trim()&&
+            <p className="b3-ci-lead-description">{lead.description}</p>}
           <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button><button className="b3-ci-secondary" onClick={() => onOpen(lead)}>Ver detalles</button></div>
         </section>}
         {B3_CARTA_PILOT && <VideoGiroDemo fallbackImage={lead?.imageUrl}/>}
@@ -365,7 +377,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Para descubrir</h2><span>Desliza para explorar <ChevronDown size={14}/></span></div>
           <div className="b3-ci-reel">{discoveries.map(p => <article className="b3-ci-reel-card" key={p.id}>
             <FlipDishPhoto product={p} kind="reel"/>
-            <h3>{p.name}</h3><button className="b3-ci-reel-add" onClick={() => p.variants.filter(v=>v.available!==false).length===1?onQuickAdd(p):onOpen(p)}>{p.variants.filter(v=>v.available!==false).length===1?'Agregar +':'Elegir +'}</button>
+            <h3>{isComboOrPromotion(p,categories.find(c=>c.id===p.categoryId)?.name)?p.name:(p.description?.trim()||p.name)}</h3><button className="b3-ci-reel-add" onClick={() => p.variants.filter(v=>v.available!==false).length===1?onQuickAdd(p):onOpen(p)}>{p.variants.filter(v=>v.available!==false).length===1?'Agregar +':'Elegir +'}</button>
           </article>)}</div>
         </section>}
       </>}
@@ -382,10 +394,10 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
           <div className="b3-ci-section-heading"><h3>{cat.name}</h3><span>{cat.products.length} {cat.products.length === 1 ? 'producto' : 'productos'}</span></div>
           {cat.products.map(product => <article className={'b3-ci-dish'+(!product.description?.trim()?' b3-ci-dish--compact':'')} key={product.id}>
             <FlipDishPhoto product={product}/>
-            <div className="b3-ci-dish-copy"><span className="b3-ci-dish-category">{cat.name}</span><h4>{product.name}</h4><p>{product.description}</p><strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div>
+            <div className="b3-ci-dish-copy">{dishInfo(product,cat.name)}<strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div>
           </article>)}
         </section>)}
-        {remaining.length > 0 && <section id="b3-ci-cat-otros" data-b3-ci-category="otros" className="b3-ci-category-section"><div className="b3-ci-section-heading"><h3>Otros productos</h3><span>{remaining.length} productos</span></div>{remaining.map(product => <article className={'b3-ci-dish'+(!product.description?.trim()?' b3-ci-dish--compact':'')} key={product.id}><FlipDishPhoto product={product}/><div className="b3-ci-dish-copy"><h4>{product.name}</h4><p>{product.description}</p><strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div></article>)}</section>}
+        {remaining.length > 0 && <section id="b3-ci-cat-otros" data-b3-ci-category="otros" className="b3-ci-category-section"><div className="b3-ci-section-heading"><h3>Otros productos</h3><span>{remaining.length} productos</span></div>{remaining.map(product => <article className={'b3-ci-dish'+(!product.description?.trim()?' b3-ci-dish--compact':'')} key={product.id}><FlipDishPhoto product={product}/><div className="b3-ci-dish-copy">{dishInfo(product)}<strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div></article>)}</section>}
       </section>
       <footer className="b3-ci-endnote"><img src="/brand/pollos-b3-logo.png" alt=""/><span>POLLOS B3 · SANTA ANITA</span>{!B3_CARTA_PILOT && <><p>Vuelve al inicio para explorar la experiencia completa.</p><SiteLink to="/">Ir a Inicio <ArrowLeft size={16}/></SiteLink></>}</footer>
     </div>
