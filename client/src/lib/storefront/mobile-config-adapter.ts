@@ -147,12 +147,16 @@ export function normalizeMobileConfig(
     seenProducts.add(id);
     const category = classifyCategory(raw.category);
     if (!categories.some(c => c.id === category.id)) categories.push({ id: category.id, name: category.label });
+    const media = object(raw.media);
+    const candidate = media?.videoEnabled === true && (!media.mimeType || media.mimeType === 'video/mp4') ? imageUrl(media.videoUrl, sourceUrl, false) : undefined;
+    const videoUrl = candidate && new URL(candidate).pathname.startsWith('/api/v1/mobile/videos/') ? candidate : undefined;
     products.push({
       id, name,
       description: cleanText(raw.description),
       categoryId: category.id,
       kind: category.kind,
-      imageUrl: imageUrl(raw.image_url ?? raw.imageUrl, sourceUrl, imageProxy),
+      imageUrl: imageUrl(raw.image_url ?? raw.imageUrl, sourceUrl, imageProxy) ?? imageUrl(media?.posterUrl, sourceUrl, imageProxy),
+      ...(videoUrl ? { videoUrl } : {}),
       available: raw.active !== false && raw.available !== false,
       featured: false,
       variants: [{ id: 'regular', label: 'Presentación', price }],
