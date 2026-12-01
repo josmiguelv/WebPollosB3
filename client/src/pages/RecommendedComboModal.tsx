@@ -97,8 +97,7 @@ export function RecommendedComboModal({product,onClose,onAdd}:Props){
             <img src={product.imageUrl} alt={`Imagen de ${product.name}`}
               loading="eager" decoding="async"/>:
             <div className="b3-recommended-no-photo">Imagen del combo por publicar</div>}
-          {product.id.startsWith('demo-')&&
-            <span className="b3-recommended-demo">Imagen referencial</span>}
+
         </div>
         {!expanded&&<>
           <div className="b3-recommended-information">
