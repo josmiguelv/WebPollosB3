@@ -1,3 +1,21 @@
+## Despliegue Railway — listo para configurar
+
+La web/PWA de Pollos B3 está preparada para Railway mediante Docker multi-etapa
+(Node/Vite + Nginx), puerto **8080**, `GET /healthz`, proxy HTTPS
+al Integrador, servicio worker y manifiesto PWA. No se modifican los proyectos
+Android, TU VERSO ni Administrador/Integrador.
+
+**Publicación inicial sin pedidos reales**:
+`VITE_B3_WEB_ORDER_ENABLED=false`. Las variables Vite son de
+**tiempo de compilación**; para alterarlas se debe reconstruir el Docker.
+
+Consulta los pasos exactos, DNS Namecheap, variables y pruebas:
+[`docs/RAILWAY_DEPLOY_POLLOS_B3.md`](docs/RAILWAY_DEPLOY_POLLOS_B3.md).
+
+El proceso de integración incluye la prueba de la **imagen Docker real**,
+no solamente el `npm run build`. El repositorio no publica automáticamente
+la web en Railway.
+
 ## PWA instalable de Pollos B3 (Android y iPhone)
 
 La misma web premium es instalable como **Progressive Web App** en Android y
