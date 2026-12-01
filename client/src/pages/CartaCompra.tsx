@@ -17,6 +17,7 @@ import {
 } from '@/lib/storefront/web-reservations-client';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
+import { SiteLink } from '@/lib/navigation';
 import { B3CustomerActions } from './B3CustomerActions';
 import { B3StateIllustration } from './B3StateIllustration';
 import './carta-compra.css';
@@ -532,7 +533,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   <B3StateIllustration state="payment_confirmed"/>
                   <h2>¡Pedido confirmado!</h2>
                   <p>El servidor confirmó tu pedido. Consulta su estado desde Mis pedidos.</p>
-                  <a className="b3-ci-focus-orders" href="/pedidos">Ver mis pedidos <ArrowRight size={18}/></a>
+                  <SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>
                 </div>
                 <B3CustomerActions/>
               </>}
