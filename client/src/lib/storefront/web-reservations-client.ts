@@ -94,7 +94,9 @@ export function prepareWebReservation(input:{
  const session:B3WebSession={
   kind:'reservation',stage:'PREPARED',appId:POLLOS_B3_APP_ID,storeId:input.quote.storeId,
   accessKey:uid(),createKey:uid(),formKey:uid(),createdAt:Date.now(),
-  customerExternalId:'web_'+uid(),revision:checked.revision,items:checked.items,
+  customerExternalId:'web_'+uid(),revision:checked.revision,
+  items:checked.items.map(item=>({...item,
+   imageUrl:input.data.products.find(product=>product.id===item.productId)?.imageUrl})),
   subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
   paymentMethods:input.quote.paymentMethods,
   date:input.quote.date,time:input.quote.time,
