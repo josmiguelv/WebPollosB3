@@ -153,6 +153,13 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         const result=latest.kind==='reservation'?await pollWebReservation(latest):
           await pollImmediateWebOrder(latest,data?.orderAcceptance?.enabled===false);
         if(!active)return;
+        // Android advances directly to its payment window after commercial
+        // acceptance. The Integrador owns this timer, and repeated POSTs
+        // preserve the original deadline rather than restarting the clock.
+        if(result.kind==='immediate'&&result.stage==='APPROVED'){
+          try{await beginImmediatePayment(result);}
+          catch(error){if(active)setNotice(error instanceof Error?error.message:'No se pudo iniciar el pago.');}
+        }
         if(result.kind==='immediate'&&result.stage==='PAYMENT_PENDING')
           await readWebPaymentWindow(result);
         if(active){
