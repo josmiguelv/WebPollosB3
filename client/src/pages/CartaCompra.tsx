@@ -51,6 +51,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const [submitPhase,setSubmitPhase]=useState('');
   const inFlight=useRef(false);
   const reduced=useReducedMotion();
   const enabled=isWebOrderingEnabled();
@@ -76,7 +77,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   ):null;
   const validDestination=mode==='pickup'?!!store:
     address.trim().length>=6&&district.trim().length>=2&&!!coords;
-  const validContact=person.name.trim().split(/\s+/).filter(Boolean).length>=2&&
+  const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
+  const validContact=contactParts.length>=2&&contactParts[0].length>=2&&contactParts.slice(1).join(' ').length>=2&&
+    contactParts[0].length<=60&&contactParts.slice(1).join(' ').length<=60&&
     (/^9\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\+[1-9]\d{6,14}$/.test(person.phone.trim()))&&
     (!person.email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()));
   const valid=step==='cart'?count>0:step==='delivery'?validDestination:step==='contact'?validContact:false;
@@ -92,7 +95,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   }
   if(schedule==='later'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
     validationIssues.push('Selecciona la fecha y hora del pedido programado.');
-  if(person.name.trim().split(/\s+/).filter(Boolean).length<2)validationIssues.push('Completa nombre y apellido.');
+  if(contactParts.length<2||contactParts[0].length<2||contactParts.slice(1).join(' ').length<2||
+    contactParts[0].length>60||contactParts.slice(1).join(' ').length>60)
+    validationIssues.push('Ingresa nombre y apellido completos (mínimo 2 letras cada uno).');
   if(!(/^9\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\+[1-9]\d{6,14}$/.test(person.phone.trim())))
     validationIssues.push('Revisa el teléfono: nueve dígitos peruanos o prefijo internacional válido.');
   if(person.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()))
@@ -158,9 +163,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   },[session?.createKey,session?.stage,enabled,data?.orderAcceptance?.enabled]);
   const run=async(work:()=>Promise<void>)=>{
     if(inFlight.current)return;
-    inFlight.current=true;setBusy(true);setError('');
+    inFlight.current=true;setBusy(true);setError('');setNotice('');
     try{await work();}catch(e){
-      setError(e instanceof Error?e.message:'No se pudo completar la solicitud.');
+      const message=e instanceof Error?e.message:'No se pudo completar la solicitud.';
+      setError(message);
+      console.warn('[B3 web checkout] Acción detenida antes de confirmar el pedido:',message);
       const saved=readWebSession();if(saved)displaySession(saved);
     }finally{inFlight.current=false;setBusy(false);}
   };
@@ -185,6 +192,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     setValidatedKey(fingerprint);
   });
   const submit=()=>run(async()=>{
+    setSubmitPhase('Preparando solicitud comercial…');
+    console.info('[B3 web checkout] Solicitud iniciada', {mode,schedule,quoteReady:!!activeQuote});
     if(!enabled||demoInCart||!data||!activeQuote)throw Error('No se ha validado el pedido.');
     if(session&&!['REJECTED','CANCELLED','EXPIRED'].includes(session.stage))
       throw Error('Primero finaliza o cancela tu solicitud anterior.');
@@ -194,12 +203,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       prepared=prepareWebReservation({data,cart,quote:currentReservationQuote,mode,address,district,reference,
         coords,name:person.name,phone:person.phone,email:person.email});
       displaySession(prepared);
+      setSubmitPhase('Enviando reserva al Integrador…');
       displaySession(await submitWebReservation(prepared));
     }else{
       if(!currentQuote)throw Error('Vuelve a validar la cotización.');
       prepared=prepareImmediateWebOrder({data,cart,quote:currentQuote,mode,address,district,reference,
         name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
+      setSubmitPhase('Creando interacción y enviando formulario al agente…');
       displaySession(await submitImmediateWebOrder(prepared));
     }
   });
@@ -366,6 +377,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {activeQuote&&<p className="b3-ci-buyflow-note">Cotización provisional validada. El agente confirma la disponibilidad comercial.</p>}
               {activeQuote&&!demoInCart&&enabled&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                 onClick={submit}>Solicitar aprobación del pedido</button>}
+              {submitPhase&&busy&&<p role="status" className="b3-ci-buyflow-note">{submitPhase}</p>}
               {!enabled&&<p className="b3-ci-buyflow-note">El envío de pedidos desde esta web aún no está activado en su configuración.</p>}
             </>}
             {session&&<div className="b3-ci-buyflow-warning" role="status">
@@ -442,7 +454,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <button type="button" className="b3-ci-buyflow-clear" disabled={busy||!message.trim()} onClick={chat}>Enviar mensaje</button>
             </div>}
             {notice&&<p role="status" className="b3-ci-buyflow-note">{notice}</p>}
-            {error&&<p role="alert" className="b3-ci-buyflow-note">{error}</p>}
+            {error&&<div role="alert" className="b3-ci-buyflow-error"><strong>No se pudo continuar</strong><p>{error}</p></div>}
             {demoInCart&&<p className="b3-ci-buyflow-note">Los productos de demostración no se pueden pedir ni pagar.</p>}
             <p className="b3-ci-buyflow-note">El pedido se confirma únicamente después de la validación comercial del agente.</p>
           </>}
@@ -452,6 +464,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     <footer className="b3-ci-buyflow-footer">
       <div><span>Subtotal</span><strong>{soles(session?.subtotal??total)}</strong></div>
       {demoInCart&&<small>Los productos del carrito son demostrativos.</small>}
+      {step==='payment'&&error&&<div className="b3-ci-buyflow-error" role="alert"><strong>No se pudo continuar</strong><p>{error}</p></div>}
+      {step==='payment'&&busy&&submitPhase&&<small role="status">{submitPhase}</small>}
       {step==='payment'?
         session?.stage==='CONFIRMED'?<button type="button" disabled><ShieldCheck size={18}/> Pedido confirmado</button>:
         session?<button type="button" disabled><ShieldCheck size={18}/>{stableStatus[session.stage]}</button>:
