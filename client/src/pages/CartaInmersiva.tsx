@@ -15,6 +15,7 @@ type Props = {
   demo: boolean;
   error: string;
   onOpen: (product: B3Product) => void;
+  onRecommendedOpen: (product: B3Product) => void;
   onQuickAdd: (product: B3Product, quantity?:number) => void;
   cart: CartItem[];
   total: number;
@@ -100,7 +101,7 @@ function DishPhoto({ product, priority = false, label = false, videoActive = fal
 }
 
 /* Un toque en la foto la gira; el botón de compra permanece separado. */
-function FlipDishPhoto({ product, kind = 'dish', priority = false }: { product: B3Product; kind?: 'dish'|'lead'|'reel'; priority?: boolean }) {
+function FlipDishPhoto({ product, kind = 'dish', priority = false, onView }: { product: B3Product; kind?: 'dish'|'lead'|'reel'; priority?: boolean; onView?: (product:B3Product)=>void }) {
   const [flipped, setFlipped] = useState(false);
   const included = product.name.split(/\s+\+\s+/).filter(Boolean);
   const isReference = product.id.startsWith('demo-');
@@ -115,8 +116,8 @@ function FlipDishPhoto({ product, kind = 'dish', priority = false }: { product: 
   const price = minPrice(product);
   const layoutProps = kind === 'dish' ? { layoutId: 'b3-image-' + product.id, transition: { type: 'tween' as const, duration: .48 } } : {};
   return <motion.button type="button" className={base + ' b3-ci-flip-photo'} data-product-id={product.id} {...layoutProps}
-    aria-label={(flipped ? 'Volver a la foto de ' : 'Girar foto y ver qué incluye ') + product.name}
-    aria-pressed={flipped} onClick={() => setFlipped(previous => !previous)}>
+    aria-label={onView?'Ver detalles de '+product.name:(flipped ? 'Volver a la foto de ' : 'Girar foto y ver qué incluye ') + product.name}
+    aria-pressed={onView?undefined:flipped} onClick={() => onView?onView(product):setFlipped(previous => !previous)}>
     <div className={'b3-ci-flip-inner' + (flipped ? ' is-flipped' : '')}>
       <div className={'b3-ci-flip-face b3-ci-flip-front' + (kind === 'lead' ? ' b3-ci-lead-photo' : '')}>
         <DishPhoto product={product} priority={priority} label videoActive={kind === 'lead' && !flipped}/>
@@ -171,7 +172,7 @@ function AnimatedOrderSubtotal({ total }: { total: number }) {
   return <span className="b3-ci-amount-number" aria-hidden="true">{soles(shown)}</span>;
 }
 
-export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
+export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, onQuickAdd, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
   const [purchaseOpen,setPurchaseOpen]=useState(false);
   const [fastPath,setFastPath]=useState(false);
   const [reorder,setReorder]=useState<Array<{productId:string;quantity:number;name:string}>>(()=>{
@@ -382,7 +383,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
         {recommendedCombos.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Recomendados</h2><span>Desliza para ver combos <ChevronDown size={14}/></span></div>
           <div className="b3-ci-reel">{recommendedCombos.map(p => <article className="b3-ci-reel-card" key={p.id}>
-            <FlipDishPhoto product={p} kind="reel"/>
+            <FlipDishPhoto product={p} kind="reel" onView={onRecommendedOpen}/>
             <h3>{p.name}</h3><button className="b3-ci-reel-add" onClick={() => p.variants.filter(v=>v.available!==false).length===1?onQuickAdd(p):onOpen(p)}>{p.variants.filter(v=>v.available!==false).length===1?'Agregar +':'Elegir +'}</button>
           </article>)}</div>
         </section>}
