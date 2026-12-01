@@ -380,12 +380,12 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
         {!matching.length && <div className="b3-ci-empty"><strong>La carta estará disponible aquí.</strong><p>{query ? 'No encontramos productos con esa búsqueda. Prueba con otro nombre.' : 'Los productos oficiales aparecerán cuando se conecte el administrador de Pollos B3.'}</p>{query && <button onClick={() => setQuery('')}>Mostrar toda la carta</button>}</div>}
         {categoryEntries.filter(cat => cat.products.length > 0).map(cat => <section id={`b3-ci-cat-${cat.id}`} data-b3-ci-category={cat.id} className="b3-ci-category-section" key={cat.id}>
           <div className="b3-ci-section-heading"><h3>{cat.name}</h3><span>{cat.products.length} {cat.products.length === 1 ? 'producto' : 'productos'}</span></div>
-          {cat.products.map(product => <article className="b3-ci-dish" key={product.id}>
+          {cat.products.map(product => <article className={'b3-ci-dish'+(!product.description?.trim()?' b3-ci-dish--compact':'')} key={product.id}>
             <FlipDishPhoto product={product}/>
             <div className="b3-ci-dish-copy"><span className="b3-ci-dish-category">{cat.name}</span><h4>{product.name}</h4><p>{product.description}</p><strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div>
           </article>)}
         </section>)}
-        {remaining.length > 0 && <section id="b3-ci-cat-otros" data-b3-ci-category="otros" className="b3-ci-category-section"><div className="b3-ci-section-heading"><h3>Otros productos</h3><span>{remaining.length} productos</span></div>{remaining.map(product => <article className="b3-ci-dish" key={product.id}><FlipDishPhoto product={product}/><div className="b3-ci-dish-copy"><h4>{product.name}</h4><p>{product.description}</p><strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div></article>)}</section>}
+        {remaining.length > 0 && <section id="b3-ci-cat-otros" data-b3-ci-category="otros" className="b3-ci-category-section"><div className="b3-ci-section-heading"><h3>Otros productos</h3><span>{remaining.length} productos</span></div>{remaining.map(product => <article className={'b3-ci-dish'+(!product.description?.trim()?' b3-ci-dish--compact':'')} key={product.id}><FlipDishPhoto product={product}/><div className="b3-ci-dish-copy"><h4>{product.name}</h4><p>{product.description}</p><strong>{minPrice(product) === null ? 'Precio por confirmar' : soles(minPrice(product)!)}</strong>{mainButton(product)}</div></article>)}</section>}
       </section>
       <footer className="b3-ci-endnote"><img src="/brand/pollos-b3-logo.png" alt=""/><span>POLLOS B3 · SANTA ANITA</span>{!B3_CARTA_PILOT && <><p>Vuelve al inicio para explorar la experiencia completa.</p><SiteLink to="/">Ir a Inicio <ArrowLeft size={16}/></SiteLink></>}</footer>
     </div>
