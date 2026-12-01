@@ -8,6 +8,7 @@ import {
   readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
   readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, closeDeliveredWebOrder,
+  retryUncertainPaymentForm,
   type B3WebSession, type B3Method,
 } from '@/lib/storefront/web-commerce-client';
 import {
@@ -112,8 +113,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const readyToValidate=validationIssues.length===0;
   const validationLabel=activeQuote?'Cotización validada':'Validar cobertura, horario y métodos de pago';
   const pending=session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage);
-  const approvalRemaining=session&&session.stage==='WAITING_APPROVAL'&&data?.orderAcceptance?.enabled!==false&&data?.orderAcceptance?.minutes
-    ?Math.max(0,Math.ceil((session.createdAt+data.orderAcceptance.minutes*60_000-clock)/1000)):null;
+  const approvalDeadline=session?.approvalDeadlineAt&&Number.isFinite(Date.parse(session.approvalDeadlineAt))
+    ?Date.parse(session.approvalDeadlineAt)
+    :data?.orderAcceptance?.enabled!==false&&data?.orderAcceptance?.minutes&&session
+      ?session.createdAt+data.orderAcceptance.minutes*60_000:null;
+  const approvalRemaining=session?.stage==='WAITING_APPROVAL'&&approvalDeadline!==null
+    ?Math.max(0,Math.ceil((approvalDeadline-clock)/1000)):null;
   const paymentRemaining=session?.paymentExpiresAt&&Number.isFinite(Date.parse(session.paymentExpiresAt))
     ?Math.max(0,Math.ceil((Date.parse(session.paymentExpiresAt)-clock)/1000)):null;
   const accepted=['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(session?.stage??'');
@@ -405,7 +410,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   <p>Plazo de pago: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
                 {pending&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                   onClick={cancel}>Cancelar solicitud</button>}
-                {['PREPARED','CREATING'].includes(session.stage)&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
+                {['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)&&<button type="button" className="b3-ci-buyflow-clear" disabled={busy}
                   onClick={()=>run(async()=>displaySession(session.kind==='reservation'?
                     await submitWebReservation(session):await submitImmediateWebOrder(session)))}>Reintentar creación con el mismo identificador</button>}
                 {session.stage==='APPROVED'&&session.kind==='immediate'&&
@@ -455,9 +460,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             {session&&['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage)&&
               <button type="button" className="b3-ci-buyflow-clear" onClick={newOrder}>Preparar otro pedido</button>}
             {session?.stage==='FORM_UNCERTAIN'&&
-              <p role="alert" className="b3-ci-buyflow-note">La respuesta del primer formulario es incierta. No lo volveremos a enviar automáticamente para evitar duplicados.</p>}
-            {session?.stage==='PAYMENT_UNCERTAIN'&&
-              <p role="alert" className="b3-ci-buyflow-note">No se confirmó la recepción del segundo formulario. Consulta la conversación antes de intentar otro pago.</p>}
+              <p role="alert" className="b3-ci-buyflow-note">La entrega del primer formulario no está confirmada. Puedes reintentar con la misma clave de solicitud, sin crear otra conversación.</p>}
+            {session?.stage==='PAYMENT_UNCERTAIN'&&<>
+              <p role="alert" className="b3-ci-buyflow-note">No se confirmó la recepción del segundo formulario. Verificaremos la misma solicitud sin volver a cargar el comprobante.</p>
+              <button type="button" className="b3-ci-buyflow-action" disabled={busy}
+                onClick={()=>run(async()=>{displaySession(await retryUncertainPaymentForm(session));})}>
+                Reintentar el mismo formulario sin duplicar el pago
+              </button>
+            </>}
             {canChat&&<div className="b3-ci-buyflow-fields">
               <h2 className="b3-ci-buyflow-method-title">Conversación sobre tu pedido</h2>
               <div aria-live="polite" style={{maxHeight:270,overflowY:'auto',display:'grid',gap:8}}>
