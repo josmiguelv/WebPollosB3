@@ -5,6 +5,7 @@ on:
       - feat/b3-web-checkout-validation-20261130
     paths:
       - 'Dockerfile'
+      - '.dockerignore'
       - 'nginx.conf'
       - 'package.json'
       - 'client/**'
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - 'Dockerfile'
+      - '.dockerignore'
       - 'nginx.conf'
       - 'package.json'
       - 'client/**'
