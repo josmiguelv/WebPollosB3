@@ -174,6 +174,24 @@ function AnimatedOrderSubtotal({ total }: { total: number }) {
 export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
   const [purchaseOpen,setPurchaseOpen]=useState(false);
   const [fastPath,setFastPath]=useState(false);
+  const [reorder,setReorder]=useState<Array<{productId:string;quantity:number;name:string}>>(()=>{
+    try {
+      const value:unknown=JSON.parse(sessionStorage.getItem('b3-web-reorder-intent-v1')||'null');
+      if(!value||typeof value!=='object'||Array.isArray(value))return [];
+      const items=(value as {items?:unknown}).items;
+      return Array.isArray(items)?items.filter((x):x is {productId:string;quantity:number;name:string}=>
+        !!x&&typeof x.productId==='string'&&typeof x.name==='string'&&
+        Number.isInteger(x.quantity)&&x.quantity>0&&x.quantity<=99).slice(0,20):[];
+    }catch{return [];}
+  });
+  const removeReorder=(id:string)=>setReorder(current=>{
+    const result=current.filter(x=>x.productId!==id);
+    try{
+      if(result.length)sessionStorage.setItem('b3-web-reorder-intent-v1',JSON.stringify({items:result}));
+      else sessionStorage.removeItem('b3-web-reorder-intent-v1');
+    }catch{}
+    return result;
+  });
   const catalogStart=useRef<HTMLElement|null>(null);
   const goToProducts=()=>{
     setFastPath(true);
@@ -308,6 +326,28 @@ export function CartaInmersiva({ data, demo, error, onOpen, onQuickAdd, cart, to
           Quiero explorar
         </button>
       </div>}
+      {reorder.length>0&&<section className="b3-ci-reorder" aria-label="Repetir selección">
+        <div className="b3-ci-reorder-heading">
+          <strong>Tu última selección</strong>
+          <button type="button" onClick={()=>{setReorder([]);sessionStorage.removeItem('b3-web-reorder-intent-v1');}}>
+            Cerrar <X size={15}/>
+          </button>
+        </div>
+        <p>Elige de nuevo tus platos. Revisaremos precios, variantes y disponibilidad actual antes del pago.</p>
+        {reorder.map(item=>{
+          const product=products.find(p=>p.id===item.productId&&p.available);
+          return <div className="b3-ci-reorder-row" key={item.productId}>
+            <span>{item.quantity} × {item.name}</span>
+            {product?<button type="button" onClick={()=>{
+              if(product.variants.filter(v=>v.available!==false).length===1){
+                for(let n=0;n<Math.min(item.quantity,20);n++)onQuickAdd(product);
+              }else onOpen(product);
+              removeReorder(item.productId);
+            }}>{product.variants.filter(v=>v.available!==false).length===1?'Agregar de nuevo':'Elegir opciones'}</button>
+            :<small>Ya no disponible</small>}
+          </div>;
+        })}
+      </section>}
       {fastPath&&<p className="b3-ci-fast-hint" role="status">Elige tu plato. Los productos con una sola presentación se agregan en un toque.</p>}
       {demo && <p className="b3-ci-design-notice">VISTA DE DISEÑO · PRODUCTOS, FOTOS Y PRECIOS REFERENCIALES. SIN PEDIDOS REALES.</p>}
       {!query && <>
