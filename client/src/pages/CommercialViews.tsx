@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, CircleHelp, ClipboardList, CreditCard, Flame, Heart, MapPin, MessageCircle, Minus, Navigation, PackageCheck, Plus, ShieldCheck, ShoppingBag, Store, Truck, UserRound, X } from 'lucide-react';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import { soles } from '@/lib/storefront/catalog';
-import { SiteLink } from '@/lib/navigation';
+import { SiteLink, B3_CARTA_PILOT } from '@/lib/navigation';
 import type { CartItem, Delivery } from './Home';
 import './commercial.css';
 import { WebOrdersLive } from './WebOrdersLive';
@@ -68,6 +68,17 @@ export function CheckoutPage({ cart,total,delivery,data,onChooseLocation,demo }:
 }
 
 export function OrdersPage({ onChat }: {onChat:()=>void}) {
+  // En la PWA de Carta, el cliente llega aquí desde el pedido confirmado.
+  // No le obligamos a saltar una portada editorial antes de ver el seguimiento.
+  if(B3_CARTA_PILOT)return <div className="b3-orders-pwa" aria-label="Mis pedidos de Pollos B3">
+    <header className="b3-orders-pwa-head">
+      <SiteLink to="/carta" className="b3-orders-pwa-back"><ArrowLeft size={19}/> Volver a la Carta</SiteLink>
+      <span className="commercial-kicker">POLLOS B3 · SEGUIMIENTO</span>
+      <h1>Mis pedidos</h1>
+      <p>Consulta aquí el estado real de tus pedidos de esta sesión.</p>
+    </header>
+    <div className="b3-orders-pwa-list"><WebOrdersLive/></div>
+  </div>;
   return <><CommercialHero eyebrow="TUS PEDIDOS" heading="Cada pedido," highlight="en su momento." description="Estamos preparando el seguimiento sincronizado con el mismo administrador que utiliza la aplicación móvil."/>
   <section className="layout-gutter"><WebOrdersLive/></section><section className="commercial-two-column layout-gutter"><div className="commercial-editorial-block"><span className="commercial-kicker">SEGUIMIENTO INTELIGENTE</span><h2>Sigue tu pedido<br/>sin perder el hilo.</h2><p>El estado de cada compra se consultará directamente desde el sistema de pedidos de Pollos B3, sin mostrar movimientos simulados.</p><div className="commercial-status-preview"><span><ClipboardList size={19}/> Pedido recibido</span><i/><span><Flame size={19}/> En preparación</span><i/><span><Truck size={19}/> En despacho / listo para recojo</span><i/><span><PackageCheck size={19}/> Entregado</span></div></div><div className="commercial-side-note"><span className="commercial-kicker">PEDIDOS EN LÍNEA</span><h3>Todo en un solo lugar.</h3><p>Al conectar el administrador, aquí aparecerán tus compras y el seguimiento seguro por código de pedido.</p><SiteLink className="commercial-button commercial-button--red" to="/carrito">VER MI CARRITO <ArrowRight size={18}/></SiteLink><button className="commercial-text-link" onClick={onChat}>NECESITO AYUDA <MessageCircle size={17}/></button></div></section></>;
 }
