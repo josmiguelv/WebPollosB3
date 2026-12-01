@@ -5,7 +5,11 @@ const home=fs.readFileSync('client/src/pages/Home.tsx','utf8');
 const carta=fs.readFileSync('client/src/pages/CartaInmersiva.tsx','utf8');
 const css=fs.readFileSync('client/src/pages/premium.css','utf8');
 
-assert.ok(carta.includes('¿Qué lleva?'),'El botón de ficha debe decir ¿Qué lleva?');
+assert.ok(!carta.includes('b3-ci-personalize'),'No mostrar botón ¿Qué lleva? en las tarjetas');
+assert.ok(carta.includes('const dishInfo=')&&carta.includes("isComboOrPromotion("),
+  'El detalle del plato debe ser único y combos/promociones mostrar ambos campos');
+assert.ok(carta.includes("description||product.name"),
+  'Si el producto no tiene descripción debe mostrarse su nombre, sin texto inventado');
 assert.ok(!carta.includes('>\n        Personalizar\n'),'Quitar etiqueta Personalizar');
 assert.ok(home.includes('createPortal(<motion.div className="detail-backdrop b3-product-modal"'),
   'La ficha debe estar en un portal fuera de la Carta');
@@ -28,4 +32,4 @@ assert.ok(home.includes('addCurrent') && home.includes('close();'),
 assert.ok(css.includes('.detail-backdrop.b3-product-modal') &&
   css.includes('.b3-product-modal .detail-share-button'),
   'Faltan estilos del popup en celulares');
-console.log('PASS: ¿Qué lleva?, popup bloqueante, compartir nativo y enlaces de producto');
+console.log('PASS: tarjeta sin ¿Qué lleva?, modal de variantes y compartir disponibles');
