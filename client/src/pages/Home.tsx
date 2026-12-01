@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
@@ -581,14 +581,14 @@ export default function Home() {
     const found=data.products.find(p=>p.id===id && p.available);
     if(found)setOpenProduct(previous=>previous?.id===id?previous:found);
   },[route,data?.products]);
-  const closeProduct=()=>{
+  const closeProduct=useCallback(()=>{
     setOpenProduct(null);
     const url=new URL(window.location.href);
     if(url.searchParams.has('producto')){
       url.searchParams.delete('producto');
       window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
     }
-  };
+  },[]);
   const openById = (id: string) => { const product=data?.products.find(p=>p.id===id); if(product) setOpenProduct(product); else navigate('/carta'); };
   const openCart = () => setCartOpen(true);
   useEffect(() => { if(!toastTimer.current)return;return()=>{if(toastTimer.current)clearTimeout(toastTimer.current);}; },[]);
