@@ -143,7 +143,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={
     review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
-    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pedido confirmado',delivered:'Pedido entregado',
+    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pago validado',delivered:'Pedido entregado',
     stopped:'Estado del pedido',
   };
   const storeName=session?
@@ -414,10 +414,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           {step==='payment'&&<>
             <section className="b3-ci-focus-stage" aria-label={paymentTitle[paymentScreen]} aria-live="polite">
               <div className="b3-ci-focus-stepper" aria-label="Etapas del pedido">
-                {['Solicitud','Local','Pago','Confirmación'].map((label,i)=>{
+                {['Solicitud','Local','Pago','Entrega'].map((label,i)=>{
                   const current=paymentScreen==='review'?0:paymentScreen==='approval'?1:
                     paymentScreen==='opening'||paymentScreen==='payment'||paymentScreen==='verification'?2:
-                    paymentScreen==='success'||paymentScreen==='delivered'?3:1;
+                    paymentScreen==='delivered'?4:paymentScreen==='success'?3:1;
                   return <div key={label} className={i<current?'done':i===current?'current':''}>
                     <span>{i<current?'✓':i+1}</span><small>{label}</small>
                   </div>;
@@ -529,21 +529,22 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
                 <p>No necesitas adjuntar otro comprobante mientras se verifica.</p>
               </div>}
-              {paymentScreen==='success'&&<>
-                <div className="b3-ci-focus-hero">
-                  <B3StateIllustration state="payment_confirmed"/>
-                  <h2>¡Pedido confirmado!</h2>
-                  <p>El servidor confirmó tu pedido. Consulta su estado desde Mis pedidos.</p>
-                  <SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>
-                </div>
-                <B3CustomerActions/>
-              </>}
+              {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
+                <B3StateIllustration state="payment_confirmed"/>
+                <h2>Pago validado</h2>
+                <p>El local confirmó el pago y tu pedido continúa en atención.
+                  Te avisaremos del estado de entrega cuando el agente lo confirme.</p>
+                <SiteLink className="b3-ci-focus-orders" to="/pedidos">
+                  Consultar seguimiento <ArrowRight size={18}/>
+                </SiteLink>
+              </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="request_cancelled"/>
                 <h2>¡Pedido entregado!</h2>
                 <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
                 <SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>
               </div>}
+              {paymentScreen==='delivered'&&<B3CustomerActions/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
                 {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
                   <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>}
@@ -609,7 +610,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         paymentScreen==='delivered'?
           <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:
         paymentScreen==='success'?
-          <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:
+          <button type="button" disabled><Clock3 size={18}/> Esperando entrega del pedido</button>:
           <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
         <button type="button" disabled={!valid||!!pending} onClick={next}>
           {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar y pagar'}
