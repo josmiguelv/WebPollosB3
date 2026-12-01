@@ -15,7 +15,7 @@ export type B3WebSession = {
  kind:'immediate'|'reservation';stage:B3Stage;appId:string;storeId:string;
  interactionId?:string;reservationId?:string;
  accessKey:string;createKey:string;formKey:string;paymentFormKey?:string;
- createdAt:number;acceptedAt?:number;paymentExpiresAt?:string|null;
+ createdAt:number;acceptedAt?:number;approvalDeadlineAt?:string|null;paymentExpiresAt?:string|null;
  firstFormSent?:boolean;paymentFormSent?:boolean;paymentMethod?:B3Method;
  communicationClosed?:boolean;
  approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
@@ -213,6 +213,12 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
  if(response.interactionId!==s.interactionId||response.storeId!==s.storeId)
   throw Error('El seguimiento corresponde a otra solicitud.');
  const status=String(response.status||'');
+ const acceptance=response.acceptance;
+ if(acceptance&&typeof acceptance==='object'&&!Array.isArray(acceptance)){
+  const policy=acceptance as Record<string,unknown>;
+  if(typeof policy.deadlineAt==='string'&&Number.isFinite(Date.parse(policy.deadlineAt)))
+   s.approvalDeadlineAt=policy.deadlineAt;
+ }
  if(status==='EXPIRED'||status==='CANCELLED'||status==='REJECTED'){
   s.stage=status==='CANCELLED'?'CANCELLED':status==='EXPIRED'?'EXPIRED':'REJECTED';
   return saveWebSession(s);
@@ -224,8 +230,13 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
    !!row&&typeof row==='object'&&typeof row.id==='string'&&UUID.test(row.id)&&
    typeof row.text==='string'&&typeof row.createdAt==='string').slice(-100):[];
  if(response.messagesAvailable===true)s.messages=messages;
- const agentDecision=(items:B3AgentMessage[])=>{
-  for(const msg of items){
+ const agentDecision=(items:B3AgentMessage[],deadline?:string|null)=>{
+  const ordered=items.filter(msg=>{
+    const timestamp=Date.parse(msg.createdAt);
+    return Number.isFinite(timestamp)&&timestamp>=s.createdAt-15_000&&
+      (!deadline||timestamp<=Date.parse(deadline));
+  }).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
+  for(const msg of ordered){
    const value=msg.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim();
    if(['aceptar','acepto','aceptado','aceptada'].includes(value))return {kind:'ACCEPTED',message:msg};
    if(['rechazar','rechazado','rechazada'].includes(value))return {kind:'REJECTED',message:msg};
@@ -234,7 +245,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
  };
  if(['PREPARED','CREATING','FORM_UNCERTAIN','WAITING_APPROVAL'].includes(s.stage)){
   if(!s.firstFormSent){saveWebSession(s);return s;}
-  const decided=agentDecision(messages);
+  const decided=response.messagesAvailable===true?agentDecision(messages,s.approvalDeadlineAt):null;
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
   else if(decided?.kind==='ACCEPTED'){
    s.stage='APPROVED';s.approvalMessageId=decided.message.id;
@@ -244,7 +255,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
    s.stage='REJECTED';
  }else if(['PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(s.stage)&&s.paymentFormSent){
   const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id));
-  const decided=agentDecision(newer);
+  const decided=response.messagesAvailable===true?agentDecision(newer):null;
   if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
  }
