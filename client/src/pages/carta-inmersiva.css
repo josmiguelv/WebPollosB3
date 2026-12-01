@@ -411,7 +411,8 @@
   background:#100b08;overflow:hidden;
 }
 .b3-mobile-splash-art{position:absolute;inset:0;width:100%;height:100%;
-  object-fit:contain;pointer-events:none;user-select:none}
+  object-fit:contain;object-position:center center;image-rendering:auto;
+  pointer-events:none;user-select:none;-webkit-user-drag:none}
 .b3-mobile-splash-logo{position:absolute;z-index:1;left:10%;top:23%;width:80%;
   height:40%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 16px #0005)}
 .b3-mobile-splash-load{
