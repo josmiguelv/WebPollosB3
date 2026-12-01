@@ -48,5 +48,7 @@ jobs:
           curl -fsS http://127.0.0.1:18080/pedidos | grep -q 'id="root"'
           curl -fsS http://127.0.0.1:18080/manifest.webmanifest | grep -q '"standalone"'
           curl -fsS http://127.0.0.1:18080/sw.js | grep -q 'API_PREFIXES'
+          curl -fsSI http://127.0.0.1:18080/brand/b3-order-states/b3_wait_payment.avif | grep -qi 'content-type: image/avif'
+          curl -fsSI http://127.0.0.1:18080/brand/b3-order-states/b3_products_unconfirmed.avif | grep -qi 'content-type: image/avif'
           docker exec b3-web-railway-qa nginx -t
           echo "PASS: Railway Docker, puerto 8080, PWA y fallback SPA"
