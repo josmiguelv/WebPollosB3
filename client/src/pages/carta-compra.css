@@ -163,3 +163,21 @@
     padding-bottom:max(15px,env(safe-area-inset-bottom));
   }
 }
+
+/* Microcopy de pago y línea de progreso: no inventan aprobaciones ni cobros. */
+.b3-website--menu .b3-ci-step-caption{padding:4px 20px 0;margin:4px auto 10px;max-width:680px;color:var(--ci-muted);font:650 12px/1.4 'DM Sans',sans-serif}
+.b3-website--menu .b3-ci-approval-timeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0 14px}
+.b3-website--menu .b3-ci-approval-timeline>div{display:grid;justify-items:center;gap:5px;min-width:0;text-align:center;opacity:.58}
+.b3-website--menu .b3-ci-approval-timeline>div.done,.b3-website--menu .b3-ci-approval-timeline>div.current{opacity:1}
+.b3-website--menu .b3-ci-approval-timeline>div>span{display:grid;place-items:center;width:27px;height:27px;border:1px solid #ffffff55;border-radius:50%;font-size:12px;font-weight:900}
+.b3-website--menu .b3-ci-approval-timeline>div.done>span{background:#256c41;color:white;border-color:#256c41}
+.b3-website--menu .b3-ci-approval-timeline>div.current>span{background:var(--ci-accent);color:white;border-color:var(--ci-accent)}
+.b3-website--menu .b3-ci-approval-timeline small{font-size:10px;line-height:1.25;overflow-wrap:anywhere}
+.b3-website--menu .b3-ci-return-actions{margin:20px 0;padding:18px;background:var(--ci-card);color:var(--ci-fg);border:1px solid var(--ci-line);border-radius:17px}
+.b3-website--menu .b3-ci-return-actions>strong{display:block;font-size:18px;margin-bottom:7px}
+.b3-website--menu .b3-ci-return-actions p{color:var(--ci-muted);line-height:1.5;font-size:13px}
+.b3-website--menu .b3-ci-return-buttons{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.b3-website--menu .b3-ci-return-buttons button,.b3-website--menu .b3-ci-return-buttons a{min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--ci-line);border-radius:11px;background:var(--ci-bg);padding:10px;color:var(--ci-fg);font-weight:800;font-size:12px;text-align:center;text-decoration:none;cursor:pointer}
+.b3-website--menu .b3-ci-return-actions small{display:block;color:var(--ci-muted);font-size:11px;line-height:1.5;margin-top:10px}
+.b3-reorder-button{display:inline-flex!important;gap:8px;align-items:center;margin-top:12px}
+@media(max-width:355px){.b3-website--menu .b3-ci-approval-timeline small{font-size:9px}.b3-website--menu .b3-ci-return-actions{padding:12px}}
