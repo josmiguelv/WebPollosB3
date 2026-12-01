@@ -377,7 +377,7 @@
   background:radial-gradient(ellipse at 50% 50%,#33302e,#09090a 72%);
 }
 .b3-website--menu .b3-ci-steam-product-video{
-  display:block;width:100%;height:100%;object-fit:contain;
+  display:block;width:100%;height:100%;object-fit:cover;
   object-position:center center;background:transparent;pointer-events:none;
 }
 .b3-website--menu .b3-ci-steam-video-badge{
