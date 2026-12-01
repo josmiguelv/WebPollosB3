@@ -28,7 +28,7 @@ for (const [label, source, expected] of [
   ['Pago solo con confirmación del agente',buy,'Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.'],
 ]) assert.ok(source.includes(expected), label);
 assert.ok(home.includes("if (reduceMotion()) return;"),'Mantener animación original fuera de Carta');
-assert.ok(carta.includes('className="b3-ci-dish"'), 'No modificar tarjeta por fila');
+assert.ok(carta.includes("className={'b3-ci-dish'+(!product.description?.trim()?' b3-ci-dish--compact':'')}"), 'Preservar artículo por fila con variante compacta de imagen');
 assert.ok(carta.includes("layoutId: 'b3-image-' + product.id"), 'Mantener FLIP de foto');
 assert.ok(home.includes("<SpinCanvas urls={product.spinFrames}"), 'Mantener giro Canvas');
 console.log('PASS: sobre → subtotal → vapor, diseño y pagos conservados');
