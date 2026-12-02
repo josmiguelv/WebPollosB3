@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, confirmImmediateAgentBeforeCreate, checkStoreAgent, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
@@ -26,6 +26,19 @@ import { PaymentArtwork } from './PaymentArtwork';
 import { cashBreakdown } from '@/lib/storefront/payment-ui';
 import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 import './carta-compra.css';
+
+
+export function PickupDirections({store}:{store?:B3Store}){
+  if(!store)return null;
+  const {latitude,longitude,address}=store;
+  const valid=typeof latitude==='number'&&typeof longitude==='number'&&Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180&&(latitude!==0||longitude!==0);
+  const destination=valid?latitude+','+longitude:address?.trim();
+  if(!destination)return null;
+  return <div style={{display:'grid',gap:8,width:'100%',marginTop:8}}>
+    {address&&<small style={{color:'#aaa'}}>{address}</small>}
+    <a href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination)} target="_blank" rel="noopener noreferrer" style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,minHeight:44,padding:'10px 14px',border:'1px solid #ff3020',borderRadius:12,color:'#ff4938',textDecoration:'none',fontWeight:600}}><Navigation size={18}/> Cómo llegar <ExternalLink size={14}/></a>
+  </div>;
+}
 
 type Step = 'cart' | 'delivery' | 'contact' | 'payment';
 const steps: Step[] = ['cart','delivery','contact','payment'];
@@ -466,6 +479,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <option value="">Selecciona un local</option>
                 {stores.map(s=><option key={s.id} value={s.id} disabled={storeCheck.loading||!eligible(s)}>{s.name} — {storeStatus(s)}</option>)}
               </select></label>
+              <PickupDirections store={stores.find(s=>s.id===storeId)}/>
               {!storeCheck.loading&&!stores.some(eligible)&&<p>No hay sedes con recepción y agente confirmados para recojo.</p>}
             </div>}
           </>}
@@ -624,7 +638,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
                 <p>{session?.paymentMethod==='cash'?'Tu pedido ha sido confirmado por el local. Pagarás en efectivo al recibirlo o recogerlo.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
-              </div>}
+              {session?.mode==='pickup'&&<PickupDirections store={data?.stores.find(x=>x.id===session.storeId)??storeCheck.stores.find(x=>x.id===session.storeId)}/>}
+               </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="request_cancelled"/>
                 <h2>¡Pedido entregado!</h2>
