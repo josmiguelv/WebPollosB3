@@ -98,3 +98,5 @@ assert.ok(styles.includes(".b3-ci-lead h1 {font:750 21px/1.28 'DM Sans',sans-ser
 assert.ok(styles.includes('.b3-ci-lead h1{font-size:19px}'), 'El título del destacado no crece en móvil');
 assert.ok(styles.includes(".b3-ci-lead-description {font-family:'DM Sans',sans-serif"), 'Descripción de destacado coherente con Carta');
 console.log('PASS: tipografía premium compacta; estructura visual y compra sin cambios.');
+
+assert.ok(!carta.includes('Quiero explorar')&&carta.includes('Quiero pedir ahora'),'Retirar botón redundante y conservar acceso a productos');

@@ -457,10 +457,9 @@
 }
 
 /* Compra directa opcional, conservando todas las transiciones y fichas FLIP. */
-.b3-website--menu .b3-ci-choice-rail{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin:20px 0 9px}
+.b3-website--menu .b3-ci-choice-rail{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:20px 0 9px}
 .b3-website--menu .b3-ci-choice-rail button{border-radius:13px;min-height:52px;border:1px solid var(--ci-line);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;touch-action:manipulation}
 .b3-website--menu .b3-ci-choice-fast{background:var(--ci-accent);color:#fff}
-.b3-website--menu .b3-ci-choice-explore{background:var(--ci-card);color:var(--ci-fg)}
 .b3-website--menu .b3-ci-choice-fast svg:last-child{transform:rotate(180deg)}
 .b3-website--menu .b3-ci-fast-hint{color:var(--ci-muted);font-size:12px;line-height:1.45;margin:8px 0}
 .b3-website--menu .b3-ci-add-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}

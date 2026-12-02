@@ -362,10 +362,6 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
         <button type="button" className="b3-ci-choice-fast" onClick={goToProducts}>
           <ShoppingBag size={19}/> Quiero pedir ahora <ArrowUp size={16}/>
         </button>
-        <button type="button" className="b3-ci-choice-explore"
-          onClick={()=>document.querySelector('.b3-ci-lead')?.scrollIntoView({behavior:reduced?'instant':'smooth'})}>
-          Quiero explorar
-        </button>
       </div>}
       {reorder.length>0&&<section className="b3-ci-reorder" aria-label="Repetir selección">
         <div className="b3-ci-reorder-heading">
