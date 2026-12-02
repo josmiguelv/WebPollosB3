@@ -154,10 +154,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const validDestination=!storeCheck.loading&&validSchedule&&(mode==='pickup'?!!store:
     availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
-  const validContact=contactParts.length>=2&&contactParts[0].length>=2&&contactParts.slice(1).join(' ').length>=2&&
-    contactParts[0].length<=60&&contactParts.slice(1).join(' ').length<=60&&
-    (/^9\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\+[1-9]\d{6,14}$/.test(person.phone.trim()))&&
-    (!person.email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()));
+  const [contactAttempted,setContactAttempted]=useState(false);
+  const nameError=!person.name.trim()?'Ingresa tu nombre y apellido.':
+    contactParts[0].length<2?'Ingresa un nombre válido.':
+    contactParts.length<2||contactParts.slice(1).join(' ').length<2?'Ingresa tu apellido para continuar.':
+    contactParts[0].length>60||contactParts.slice(1).join(' ').length>60?'Nombre y apellido deben tener hasta 60 caracteres cada uno.':'';
+  const phoneError=!person.phone.trim()?'Ingresa tu número de celular.':
+    !/^\d{9}$/.test(person.phone.trim())?'Tu celular debe tener 9 dígitos.':
+    !/^9/.test(person.phone.trim())?'Tu celular debe comenzar con 9.':'';
+  const emailError=person.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim())?'Ingresa un correo electrónico válido.':'';
+  const validContact=!nameError&&!phoneError&&!emailError;
   const valid=step==='cart'?count>0:step==='delivery'?validDestination:step==='contact'?validContact:false;
   const validationIssues:string[]=[];
   if(!data?.revision)validationIssues.push('No se ha cargado una carta oficial con revisión válida.');
@@ -172,13 +178,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   }
   if(schedule==='later'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
     validationIssues.push('Selecciona la fecha y hora del pedido programado.');
-  if(contactParts.length<2||contactParts[0].length<2||contactParts.slice(1).join(' ').length<2||
-    contactParts[0].length>60||contactParts.slice(1).join(' ').length>60)
-    validationIssues.push('Ingresa nombre y apellido completos (mínimo 2 letras cada uno).');
-  if(!(/^9\d{8}$/.test(person.phone.trim())||schedule==='now'&&/^\+[1-9]\d{6,14}$/.test(person.phone.trim())))
-    validationIssues.push('Revisa el teléfono: nueve dígitos peruanos o prefijo internacional válido.');
-  if(person.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim()))
-    validationIssues.push('Revisa el correo electrónico.');
+  if(nameError)validationIssues.push(nameError);
+  if(phoneError)validationIssues.push(phoneError);
+  if(emailError)validationIssues.push(emailError);
   const readyToValidate=validationIssues.length===0;
   const pending=session&&!['CONFIRMED','DELIVERED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage);
   const approvalDeadline=session?.approvalDeadlineAt&&Number.isFinite(Date.parse(session.approvalDeadlineAt))
@@ -380,6 +382,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   });
   const next=()=>{
     if(inFlight.current)return;
+    if(step==='contact'){
+      setContactAttempted(true);
+      if(!validContact){
+        setError('');
+        const field=document.getElementById(nameError?'b3-contact-name':phoneError?'b3-contact-phone':'b3-contact-email');
+        field?.focus();
+        field?.scrollIntoView({block:'center',behavior:'smooth'});
+        return;
+      }
+    }
     if(!valid||index>=3){
       setError(step==='delivery'?'Revisa la sede o completa la dirección y ubicación de entrega.':
         step==='contact'?'Completa nombre, apellido y celular para continuar.':'Selecciona un producto disponible.');
@@ -486,12 +498,22 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           {step==='contact'&&<>
             <p className="b3-ci-buyflow-note">Continúa como invitado. Solo solicitamos los datos necesarios para atender tu pedido; no creamos una cuenta.</p>
             <div className="b3-ci-buyflow-fields">
-              <label>Nombre y apellido<input autoComplete="name" value={person.name}
-                onChange={e=>setPerson(v=>({...v,name:e.target.value}))} placeholder="Nombre completo"/></label>
-              <label>Celular<input inputMode="tel" autoComplete="tel" value={person.phone}
-                onChange={e=>setPerson(v=>({...v,phone:e.target.value}))} placeholder="9 dígitos o código internacional"/></label>
-              <label>Correo (opcional)<input type="email" autoComplete="email" value={person.email}
-                onChange={e=>setPerson(v=>({...v,email:e.target.value}))} placeholder="correo@ejemplo.com"/></label>
+              <label>Nombre y apellido *<input id="b3-contact-name" autoComplete="name" value={person.name}
+                aria-required="true" aria-invalid={contactAttempted&&!!nameError} aria-describedby={contactAttempted&&nameError?'b3-name-error':undefined}
+                style={contactAttempted&&nameError?{borderColor:'#ff4938'}:undefined}
+                onChange={e=>setPerson(v=>({...v,name:e.target.value}))} placeholder="Nombre completo"/>
+                {contactAttempted&&nameError&&<small id="b3-name-error" role="alert" style={{color:'#ff4938'}}>{nameError}</small>}</label>
+              <label>Celular *<span style={{display:'flex',alignItems:'center',gap:8}}><span style={{whiteSpace:'nowrap'}}>🇵🇪 +51</span><input id="b3-contact-phone" inputMode="numeric" autoComplete="tel-national" value={person.phone}
+                aria-required="true" aria-invalid={contactAttempted&&!!phoneError} aria-describedby={contactAttempted&&phoneError?'b3-phone-error':'b3-phone-count'}
+                style={{flex:1,minWidth:0,...(contactAttempted&&phoneError?{borderColor:'#ff4938'}:{})}}
+                onChange={e=>setPerson(v=>({...v,phone:e.target.value.replace(/^\+51/,'').replace(/\D/g,'').slice(0,9)}))} placeholder="9 dígitos"/></span>
+                <small id="b3-phone-count" style={{textAlign:'right'}}>{person.phone.length}/9</small>
+                {contactAttempted&&phoneError&&<small id="b3-phone-error" role="alert" style={{color:'#ff4938'}}>{phoneError}</small>}</label>
+              <label>Correo (opcional)<input id="b3-contact-email" type="email" autoComplete="email" value={person.email}
+                aria-invalid={contactAttempted&&!!emailError} aria-describedby={contactAttempted&&emailError?'b3-email-error':undefined}
+                style={contactAttempted&&emailError?{borderColor:'#ff4938'}:undefined}
+                onChange={e=>setPerson(v=>({...v,email:e.target.value}))} placeholder="correo@ejemplo.com"/>
+                {contactAttempted&&emailError&&<small id="b3-email-error" role="alert" style={{color:'#ff4938'}}>{emailError}</small>}</label>
               <label>Observaciones (opcional)<textarea rows={3} value={person.note}
                 onChange={e=>setPerson(v=>({...v,note:e.target.value}))} placeholder="Indicaciones de tu pedido"/></label>
               <small>Los datos de contacto no se guardan de forma permanente en el navegador.</small>
@@ -714,7 +736,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         paymentScreen==='success'?
           <button type="button" onClick={onClose}><ShoppingBag size={18}/> Volver a la carta</button>:
           <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
-        <button type="button" disabled={busy||!valid||!!pending} onClick={next}>
+        <button type="button" disabled={busy||(step!=='contact'&&!valid)||!!pending} onClick={next}>
           {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar pedido'}
           <ArrowRight size={18}/>
         </button>}
