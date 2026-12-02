@@ -12,7 +12,6 @@
 .b3-website--menu > .design-preview-banner { display:none!important; }
 .b3-website--menu #main-content { background:#060607; min-height:100svh; }
 .b3-website--menu .b3-ci-shell { --ci-accent:#FE1601; --ci-bg:#101011; --ci-card:#1c1c1e; --ci-line:#333336; --ci-fg:#f8f8f8; --ci-muted:#afadb0; max-width:656px; width:100%; min-height:100svh; margin:0 auto; background:var(--ci-bg); color:var(--ci-fg); box-shadow:0 0 0 1px #ffffff19,0 16px 90px #000b; isolation:isolate; font-family:'DM Sans',Arial,sans-serif; }
-.b3-website--menu .b3-ci-shell.b3-ci-light { --ci-bg:#fbfafa; --ci-card:#fff; --ci-line:#e2dddd; --ci-fg:#191617; --ci-muted:#6b6364; }
 .b3-website--menu .b3-ci-shell * { box-sizing:border-box; }
 .b3-website--menu .b3-ci-shell button { font-family:inherit; cursor:pointer; }
 .b3-website--menu .b3-ci-shell button:focus-visible,
