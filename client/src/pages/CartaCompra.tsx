@@ -115,8 +115,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     storeReceptionPhase(s)==='EARLY'?'Atención anticipada':'Disponible';
   const fingerprint=JSON.stringify({
     cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),
-    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,
+    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,person,
   });
+  const latestFingerprint=useRef(fingerprint);
+  latestFingerprint.current=fingerprint;
   const currentQuote=fingerprint===validatedKey?quote:null;
   const currentReservationQuote=fingerprint===validatedKey?reservationQuote:null;
   const activeQuote=schedule==='later'?currentReservationQuote:currentQuote;
@@ -267,43 +269,55 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     },()=>{if(generation!==locationGeneration.current)return;setLocating(false);setError('Debes permitir la ubicación en el punto de entrega para validar el reparto.');},
     {enableHighAccuracy:true,timeout:12000,maximumAge:0});
   };
-  const validate=()=>run(async()=>{
+  // Quotation has no commercial side effects. Calculate it automatically
+  // on the way to the review screen and repeat it before the first CREATE.
+  const getReviewQuote=async()=>{
     if(!data||!readyToValidate)throw Error(validationIssues[0]||'No se pudieron validar los datos del pedido.');
-    setQuote(null);setReservationQuote(null);setMethod(null);setPaymentPanel('methods');setValidatedKey('');
-    if(schedule==='later'){
-      const q=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
-      setReservationQuote(q);
-    }else{
-      const q=await validateWebCheckout({data,cart,mode,storeId,latitude:coords?.latitude,longitude:coords?.longitude});
-      setQuote(q);
-    }
+    setSubmitPhase('Comprobando disponibilidad y total…');
+    const fresh=schedule==='later'
+      ?await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference})
+      :await validateWebCheckout({data,cart,mode,storeId,latitude:coords?.latitude,longitude:coords?.longitude});
+    if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa los datos antes de continuar.');
+    return fresh;
+  };
+  const rememberQuote=(fresh:CheckoutQuote|ReservationQuote)=>{
+    if('agentCheckedAt' in fresh){setQuote(fresh);setReservationQuote(null);}
+    else{setReservationQuote(fresh);setQuote(null);}
     setValidatedKey(fingerprint);
-  });
+  };
   const submit=()=>run(async()=>{
-    setSubmitPhase('Preparando solicitud comercial…');
-    console.info('[B3 web checkout] Solicitud iniciada', {mode,schedule,quoteReady:!!activeQuote});
-    if(!enabled||demoInCart||!data||!activeQuote)throw Error('No se ha validado el pedido.');
-    if(session&&!['REJECTED','CANCELLED','EXPIRED'].includes(session.stage))
-      throw Error('Primero finaliza o cancela tu solicitud anterior.');
+    if(!enabled||demoInCart||!data||!readyToValidate)throw Error(validationIssues[0]||'No se puede enviar el pedido.');
+    if(session||readWebSession())throw Error('Primero finaliza o cancela tu solicitud anterior.');
+    const displayed=activeQuote;
+    const fresh=await getReviewQuote();
+    const changed=displayed
+      ?displayed.storeId!==fresh.storeId||displayed.revision!==fresh.revision||
+        Math.round(displayed.deliveryFeePen*100)!==Math.round(fresh.deliveryFeePen*100)
+      :mode==='delivery'||fresh.deliveryFeePen!==0||fresh.storeId!==storeId;
+    rememberQuote(fresh);
+    // Never send an order for a fee or destination the customer has not seen.
+    // Pickup at the chosen store with a zero fee can proceed on the same click.
+    if(changed){
+      setNotice(displayed?'La sede o tarifa cambió. Revisa el nuevo total y confirma el envío.':'Ya tenemos la tarifa y sede confirmadas. Revisa el total y confirma el envío.');
+      return;
+    }
     let prepared:B3WebSession;
-    if(schedule==='later'){
-      if(!currentReservationQuote)throw Error('Vuelve a validar el horario de reserva.');
-      const fresh=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
-      if(fresh.storeId!==currentReservationQuote.storeId||fresh.deliveryFeePen!==currentReservationQuote.deliveryFeePen||JSON.stringify(fresh.paymentMethods)!==JSON.stringify(currentReservationQuote.paymentMethods))throw Error('La disponibilidad o tarifa cambió. Vuelve a validar tu reserva.');
-      prepared=prepareWebReservation({data,cart,quote:currentReservationQuote,mode,address,district,reference,
-        coords,name:person.name,phone:person.phone,email:person.email});
-      displaySession(prepared);
-      setSubmitPhase('Enviando reserva al Integrador…');
-      displaySession(await submitWebReservation(prepared));
-    }else{
-      if(!currentQuote)throw Error('Vuelve a validar la cotización.');
-      setSubmitPhase('Verificando agente conectado antes de enviar…');
-      await confirmImmediateAgentBeforeCreate(currentQuote);
-      prepared=prepareImmediateWebOrder({data,cart,quote:currentQuote,mode,address,district,reference,
+    if('agentCheckedAt' in fresh){
+      setSubmitPhase('Confirmando agente disponible…');
+      await confirmImmediateAgentBeforeCreate(fresh);
+      if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa el total antes de enviarlo.');
+      prepared=prepareImmediateWebOrder({data,cart,quote:fresh,mode,address,district,reference,
         name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
-      setSubmitPhase('Creando interacción y enviando formulario al agente…');
+      setSubmitPhase('Enviando solicitud al local…');
       displaySession(await submitImmediateWebOrder(prepared));
+    }else{
+      if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa el total antes de enviarlo.');
+      prepared=prepareWebReservation({data,cart,quote:fresh,mode,address,district,reference,
+        coords,name:person.name,phone:person.phone,email:person.email});
+      displaySession(prepared);
+      setSubmitPhase('Enviando reserva al local…');
+      displaySession(await submitWebReservation(prepared));
     }
   });
   const beginPayment=()=>run(async()=>{
@@ -344,6 +358,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     displaySession(await sendWebOrderMessage(session,message));setMessage('');
   });
   const next=()=>{
+    if(inFlight.current)return;
     if(!valid||index>=3){
       setError(step==='delivery'?'Revisa la sede o completa la dirección y ubicación de entrega.':
         step==='contact'?'Completa nombre, apellido y celular para continuar.':'Selecciona un producto disponible.');
@@ -353,8 +368,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(step==='delivery')setDelivery({mode,address:mode==='delivery'?[address.trim(),district.trim(),reference.trim()].filter(Boolean).join(' · '):'',
       storeId:mode==='pickup'?storeId:'',...(mode==='delivery'&&coords?{coords}:{})});
     setStep(steps[index+1]);
+    if(step==='contact'&&!activeQuote){
+      void run(async()=>{rememberQuote(await getReviewQuote());});
+    }
   };
   const back=()=>{
+    if(inFlight.current)return;
     if(step==='payment'&&session?.stage==='PAYMENT_PENDING'&&paymentPanel==='details'){
       setPaymentPanel('methods');return;
     }
@@ -372,9 +391,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   useEffect(()=>{if(paymentScreen!=='payment')setPaymentPanel('methods');},[paymentScreen]);
   return <section className={'b3-ci-buyflow'+(step==='payment'?' b3-ci-buyflow--focused':'')} aria-label="Compra dentro de Carta">
     <header className="b3-ci-buyflow-head">
-      <button type="button" aria-label="Volver" onClick={back}><ArrowLeft size={22}/></button>
+      <button type="button" aria-label="Volver" disabled={busy} onClick={back}><ArrowLeft size={22}/></button>
       <div><small>POLLOS B3 · TU PEDIDO</small><h1>{step==='payment'?paymentTitle[paymentScreen]:labels[step]}</h1></div>
-      <button type="button" aria-label="Cerrar y regresar a Carta" onClick={onClose}><X size={21}/></button>
+      <button type="button" aria-label="Cerrar y regresar a Carta" disabled={busy} onClick={()=>{if(!inFlight.current)onClose();}}><X size={21}/></button>
     </header>
     <div className="b3-ci-buyflow-progress" aria-label={'Paso '+(index+1)+' de 4'}>
       {steps.map((s,i)=><span key={s} className={i<=index?'active':''}/>)}
@@ -479,15 +498,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                     <span>{x.qty} × {x.name}</span><b>{soles(x.qty*x.unit)}</b>
                   </div>)}
                   <div><span>Local</span><b>{storeName}</b></div>
-                  <div><span>Reparto</span><b>{activeQuote?soles(activeQuote.deliveryFeePen):'Por validar'}</b></div>
-                  <div><span>Total</span><b>{activeQuote?soles(total+activeQuote.deliveryFeePen):'Por confirmar'}</b></div>
+                  <div><span>Reparto</span><b>{activeQuote?soles(activeQuote.deliveryFeePen):mode==='pickup'?soles(0):busy?'Calculando…':'Por confirmar'}</b></div>
+                  <div><span>Total</span><b>{activeQuote?soles(total+activeQuote.deliveryFeePen):mode==='pickup'?soles(total):'Por confirmar'}</b></div>
                 </div>
                 {validationIssues.length>0&&<div className="b3-ci-buyflow-checklist" role="status">
                   <strong>Completa estos datos:</strong><ul>{validationIssues.map(x=><li key={x}>{x}</li>)}</ul>
                   <button type="button" onClick={()=>setStep(validationIssues.some(x=>/dirección|distrito|GPS|sede|fecha|hora/i.test(x))?'delivery':'contact')}>
                     Corregir datos <ArrowRight size={16}/></button>
                 </div>}
-                {activeQuote&&<p className="b3-ci-focus-good"><Check size={16}/> Cobertura y precios validados. Ahora el local debe aceptar.</p>}
+                {activeQuote&&<p className="b3-ci-focus-good"><Check size={16}/> Total y disponibilidad consultados. Envía el pedido para que el local lo confirme.</p>}
                 {!enabled&&<p role="alert">La compra web aún no está habilitada.</p>}
                 {demoInCart&&<p role="alert">Los productos demostrativos no pueden comprarse.</p>}
               </>}
@@ -613,14 +632,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     </div>
     <footer className="b3-ci-buyflow-footer">
       <div><span>{step==='payment'?'Total del pedido':'Subtotal'}</span>
-        <strong>{soles(session?session.subtotal+session.deliveryFeePen:
+        <strong>{step==='payment'&&!session&&!activeQuote&&mode==='delivery'?'Por confirmar':soles(session?session.subtotal+session.deliveryFeePen:
           activeQuote?total+activeQuote.deliveryFeePen:total)}</strong></div>
       {step==='payment'?
-        !session?(activeQuote&&enabled&&!demoInCart?
-          <button type="button" disabled={busy} onClick={submit}>
-            {busy?'Enviando solicitud…':'Solicitar aprobación'} <ArrowRight size={18}/></button>:
-          <button type="button" disabled={busy||!readyToValidate} onClick={validate}>
-            {busy?'Validando…':readyToValidate?'Validar mi pedido':'Completa tus datos'} <ArrowRight size={18}/>
+        !session?(
+          <button type="button" disabled={busy||!enabled||!readyToValidate||demoInCart} onClick={submit}>
+            {busy?(submitPhase||'Comprobando…'):!enabled?'Compra no habilitada':readyToValidate?'Enviar pedido':'Completa tus datos'} <ArrowRight size={18}/>
           </button>):
         paymentScreen==='approval'?(
           ['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)?
@@ -657,8 +674,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         paymentScreen==='success'?
           <button type="button" disabled><Clock3 size={18}/> Esperando entrega del pedido</button>:
           <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
-        <button type="button" disabled={!valid||!!pending} onClick={next}>
-          {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar y pagar'}
+        <button type="button" disabled={busy||!valid||!!pending} onClick={next}>
+          {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar pedido'}
           <ArrowRight size={18}/>
         </button>}
       {step==='payment'&&busy&&submitPhase&&<small role="status">{submitPhase}</small>}

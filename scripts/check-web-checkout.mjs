@@ -43,7 +43,12 @@ assert.ok(qa.includes("import.meta.env.DEV && import.meta.env.VITE_B3_QA_COMMERC
 assert.ok(homepage.includes('showDemoCatalog()'), 'QA excluye productos de demostración');
 assert.ok(fs.existsSync('scripts/qa-local.mjs') && fs.existsSync('.env.qa.example'), 'Configuración QA disponible');
 assert.ok(quote.includes('confirmImmediateAgentBeforeCreate'), 'Verificar agente conectado antes de crear pedido');
-assert.ok(view.includes('confirmImmediateAgentBeforeCreate(currentQuote)'), 'Web debe validar agente en el primer FORM');
+assert.ok(view.includes('confirmImmediateAgentBeforeCreate(fresh)'), 'Web debe validar agente en el primer FORM');
+assert.ok(!view.includes('Validar mi pedido')&&!view.includes('Solicitar aprobación')&&view.includes("readyToValidate?'Enviar pedido'"),'Un solo botón comercial');
+assert.ok(view.includes('rememberQuote(await getReviewQuote())'),'Cotización automática al abrir resumen');
+assert.ok(view.includes('const fresh=await getReviewQuote()')&&view.indexOf('if(changed){')<view.indexOf('prepared=prepareImmediateWebOrder'),'No enviar si cambió sede o tarifa');
+assert.ok(view.includes('displayed.deliveryFeePen*100')&&view.includes('latestFingerprint.current!==fingerprint'),'Comparar importe confirmado y datos vigentes');
+assert.ok(view.includes('if(inFlight.current)')&&view.includes('if(session||readWebSession())'),'Bloquear doble envío y sesiones existentes');
 assert.ok(view.includes('checkStoreAgent(s.id,controller.signal)'),'La selección consulta agentes antes de habilitar sedes');
 assert.ok(!quote.includes('quote.agentCheckedAt < 30_000'),'No reutilizar disponibilidad antes de CREATE');
 assert.ok(view.includes('beginImmediatePayment(result)'), 'Web debe iniciar el pago tras aceptación como Android');
