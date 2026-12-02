@@ -5,7 +5,8 @@ import { validatePublishedCart, splitCustomerName, buildOrderApprovalForm } from
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
-import { storeCanReceive, storeModeEnabled } from './store-reception';
+import { storeCanReceive, storeModeEnabled, canReserveAt } from './store-reception';
+import { scheduledApproval, scheduledPayment } from './scheduled-order-forms';
 
 export type B3Mode = 'delivery'|'pickup';
 export type B3Method = 'yape'|'plin'|'cash'|'card';
@@ -122,30 +123,32 @@ function fieldsForPickup(s:B3WebSession,storeName:string){
    {variable:'Subtotal',value:'S/ '+s.subtotal.toFixed(2)},
   ]};
 }
-function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mode){
+function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mode,scheduled?:{date:string;time:string}){
  const checked=validatePublishedCart(data,cart);
  if(quote.revision!==checked.revision||quote.mode!==mode)throw Error('La cotización ya no corresponde al carrito.');
- const store=data.stores.find(x=>x.id===quote.storeId&&storeModeEnabled(x,mode)&&storeCanReceive(x));
+ const store=data.stores.find(x=>x.id===quote.storeId&&storeModeEnabled(x,mode)&&storeCanReceive(x)&&(!scheduled||canReserveAt(x,scheduled.date,scheduled.time)));
  if(!store)
   throw Error('La sede elegida no está habilitada.');
- if(!Number.isFinite(quote.deliveryFeePen)||quote.deliveryFeePen<0)throw Error('La tarifa no está validada.');
+ if(!Number.isFinite(quote.deliveryFeePen)||quote.deliveryFeePen<0||(mode==='pickup'&&quote.deliveryFeePen!==0))throw Error('La tarifa no está validada.');
  return checked;
 }
 export function prepareImmediateWebOrder(input:{
  data:B3Catalog;cart:CartItem[];quote:CheckoutQuote;mode:B3Mode;
  address?:string;district?:string;reference?:string;note?:string;name:string;phone:string;email?:string;
+ scheduled?:{date:string;time:string};
 }):B3WebSession{
  ensureEnabled();
  if(hasActiveWebSession())throw Error('Existe una solicitud en curso. Primero consulta o cancela el pedido anterior.');
- const checked=checkQuote(input.data,input.cart,input.quote,input.mode);
- const customer=customerOf(input.name,input.phone,input.email,false);
+ const checked=checkQuote(input.data,input.cart,input.quote,input.mode,input.scheduled);
+ const customer=customerOf(input.name,input.phone,input.email,!!input.scheduled);
+ if(input.scheduled&&/^9\d{8}$/.test(customer.phone))customer.phone='+51'+customer.phone;
  const address=(input.address||'').trim(),district=(input.district||'').trim(),reference=(input.reference||'').trim();
  const note=(input.note||'').replace(/\s+/g,' ').trim();
  if(note.length>450||/[\x00-\x1f]/.test(note))throw Error('Las observaciones superan el límite permitido.');
  if(input.mode==='delivery'&&(address.length<6||district.length<2||address.length>180||
   district.length>80||reference.length>180))throw Error('Confirma tu dirección, distrito y referencia.');
  const snapshot=JSON.stringify({revision:checked.revision,items:checked.items.map(x=>[x.productId,x.quantity]),
-  storeId:input.quote.storeId,mode:input.mode,address,district});
+  storeId:input.quote.storeId,mode:input.mode,address,district,scheduled:input.scheduled});
  const prepared:B3WebSession={
   kind:'immediate',stage:'PREPARED',appId:POLLOS_B3_APP_ID,storeId:input.quote.storeId,
   accessKey:uid(),createKey:'',formKey:uid(),createdAt:Date.now(),
@@ -157,10 +160,11 @@ export function prepareImmediateWebOrder(input:{
   ...(input.mode==='delivery'?{address,district,reference}:{}),
   ...(note?{note}:{}),
   customer, fingerprint:snapshot,
+  ...(input.scheduled?{date:input.scheduled.date,time:input.scheduled.time}:{}),
  };
  prepared.createKey=prepared.accessKey; // CREATE idempotency key is also the scoped read access key.
  const store=input.data.stores.find(x=>x.id===input.quote.storeId)!;
- prepared.form=input.mode==='delivery'?
+ prepared.form=input.scheduled?scheduledApproval(prepared,store.name):input.mode==='delivery'?
   buildOrderApprovalForm(checked.items,checked.subtotal,address,district,reference):
   fieldsForPickup(prepared,store.name);
  // The direct-form endpoint rejects control characters; the legacy template
@@ -168,7 +172,7 @@ export function prepareImmediateWebOrder(input:{
  prepared.form.fields=prepared.form.fields.map(field=>({
   ...field,value:field.value.replace(/[\r\n]+/g,' · ').trim(),
  }));
- if(note)prepared.form.fields.push({variable:'Observaciones',value:note});
+ if(note&&!input.scheduled)prepared.form.fields.push({variable:'Observaciones',value:note});
  return saveWebSession(prepared);
 }
 async function postForm(s:B3WebSession,form:B3WebSession['form'],key:string,receipt=false){
@@ -255,11 +259,11 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
   else if(decided?.kind==='ACCEPTED'){
    s.stage='APPROVED';s.approvalMessageId=decided.message.id;
    s.acceptedAt=Date.parse(decided.message.createdAt)||Date.now();
-  }else if(approvalBypass){s.stage='APPROVED';s.acceptedAt=Date.now();}
+  }else if(approvalBypass&&!s.date){s.stage='APPROVED';s.acceptedAt=Date.now();}
   else if(['CLOSED','RESOLVED'].includes(String(response.operationalConversationStatus))&&response.messagesAvailable===true)
    s.stage='REJECTED';
  }else if(['PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(s.stage)&&s.paymentFormSent){
-  const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id));
+  const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id)&&m.id!==s.approvalMessageId);
   const decided=response.messagesAvailable===true?agentDecision(newer):null;
   if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
@@ -333,7 +337,9 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
  const total=Math.round((s.subtotal+s.deliveryFeePen)*100)/100;
  const isCash=input.method==='cash';
  if(!isCash&&!input.imageUrl)throw Error('Falta adjuntar el comprobante autorizado.');
- const form={
+ if(s.date&&(!s.approvalMessageId||!s.firstFormSent))throw Error('La reserva requiere la aceptación real del primer FORM.');
+ if(s.paymentExpiresAt&&Date.parse(s.paymentExpiresAt)<=Date.now())throw Error('El plazo de pago terminó.');
+ const form=s.date?scheduledPayment(s,input):{
   title:isCash?'PAGO AL RECIBIR':'PAGO REALIZADO - '+input.method.toUpperCase(),
   subtitle:isCash?'Confirmar pedido con pago en efectivo':'Comprobante adjunto',
   ...(!isCash?{imageUrl:input.imageUrl}: {}),
@@ -346,8 +352,9 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
  // Baseline before second FORM; the first commercial ACCEPTED must not confirm payment.
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const status=await request('/interactions/'+s.interactionId+'/status?'+params,{accessKey:s.accessKey});
- if(status.messagesAvailable!==true||!Array.isArray(status.agentMessages))
+ if(status.messagesAvailable!==true||!Array.isArray(status.agentMessages)||(s.date&&(status.interactionId!==s.interactionId||status.storeId!==s.storeId||!['PENDING','ACCEPTED'].includes(String(status.status))||!status.agentMessages.some(m=>m&&typeof m==='object'&&m.id===s.approvalMessageId))))
   throw Error('No se pudo obtener el historial verificado del agente. No enviaremos un segundo FORM sin distinguir la aprobación anterior.');
+ if(s.paymentExpiresAt&&Date.parse(s.paymentExpiresAt)<=Date.now())throw Error('El plazo de pago terminó.');
  s.paymentBaseline=Array.isArray(status.agentMessages)?
   status.agentMessages.filter((m):m is B3AgentMessage=>!!m&&typeof m==='object'&&typeof m.id==='string')
    .map(m=>m.id):[];

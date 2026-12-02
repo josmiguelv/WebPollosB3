@@ -1,6 +1,6 @@
 import type { B3Catalog } from './catalog';
 import type { CartItem } from '@/pages/Home';
-import { validatePublishedCart, splitCustomerName } from './web-order-flow';
+import { validatePublishedCart } from './web-order-flow';
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
@@ -8,7 +8,7 @@ import { canReserveAt, storeModeEnabled, reservationTime } from './store-recepti
 import { loadMobileConfig } from './mobile-config';
 import { checkStoreAgent } from './web-checkout-validation';
 import type { B3Mode, B3Method, B3WebSession, B3Stage } from './web-commerce-client';
-import { readWebSession, saveWebSession, hasActiveWebSession } from './web-commerce-client';
+import { saveWebSession, prepareImmediateWebOrder } from './web-commerce-client';
 
 export type ReservationQuote = {
  storeId:string;storeName:string;revision:number;mode:B3Mode;
@@ -97,37 +97,18 @@ export function prepareWebReservation(input:{
  name:string;phone:string;email?:string;
 }):B3WebSession{
  enabled();
- if(hasActiveWebSession())throw Error('Ya existe un pedido activo en esta sesión.');
- const checked=validatePublishedCart(input.data,input.cart);
- if(input.quote.revision!==checked.revision||input.quote.mode!==input.mode)
-  throw Error('La reserva ya no corresponde a los productos publicados.');
- const {firstName,lastName}=splitCustomerName(input.name);
- const phone=input.phone.trim();
- if(!/^9\d{8}$/.test(phone))throw Error('La reserva requiere un móvil peruano de 9 dígitos.');
- if(input.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))
-  throw Error('Corrige el correo electrónico.');
- const uid=()=>crypto.randomUUID();
- const session:B3WebSession={
-  kind:'reservation',stage:'PREPARED',appId:POLLOS_B3_APP_ID,storeId:input.quote.storeId,
-  accessKey:uid(),createKey:uid(),formKey:uid(),createdAt:Date.now(),
-  customerExternalId:'web_'+uid(),revision:checked.revision,
-  items:checked.items.map(item=>({...item,
-   imageUrl:input.data.products.find(product=>product.id===item.productId)?.imageUrl})),
-  subtotal:checked.subtotal,deliveryFeePen:input.quote.deliveryFeePen,mode:input.mode,
-  paymentMethods:input.quote.paymentMethods,
-  date:input.quote.date,time:input.quote.time,
-  customer:{firstName,lastName,phone,...(input.email?{email:input.email.trim()}: {})},
-  ...(input.mode==='delivery'?{address:input.address?.trim(),district:input.district?.trim(),
-    reference:input.reference?.trim()}:{}),
-  fingerprint:JSON.stringify({mode:input.mode,storeId:input.quote.storeId,date:input.quote.date,
-    time:input.quote.time,revision:checked.revision,items:checked.items.map(x=>[x.productId,x.quantity])}),
- };
- if(input.mode==='delivery'){
-  if(!input.coords)throw Error('Debes confirmar el punto de delivery.');
-  // Only preserve coordinates until the reservation POST is acknowledged.
-  (session as B3WebSession & {coordinates?:{latitude:number;longitude:number}}).coordinates=input.coords;
- }
- return saveWebSession(session);
+ if(input.mode==='delivery'&&!input.coords)throw Error('Debes confirmar el punto de delivery.');
+ if(input.quote.mode!==input.mode)throw Error('La cotización no corresponde a la modalidad.');
+ // Android uses the interaction API for scheduled and immediate orders.
+ // Keep kind=immediate as the existing transport discriminator; date/time
+ // distinguish scheduled fulfillment. Never migrate an old reservation ID.
+ return prepareImmediateWebOrder({
+  data:input.data,cart:input.cart,mode:input.mode,
+  quote:{...input.quote,agentCheckedAt:Date.now()},
+  scheduled:{date:input.quote.date,time:input.quote.time},
+  address:input.address,district:input.district,reference:input.reference,
+  name:input.name,phone:input.phone,email:input.email,
+ });
 }
 // A reservation already has its own payment window. It must never invoke
 // the immediate-order interaction/payment-wait endpoint.
@@ -141,30 +122,8 @@ export function reservationStage(status:unknown,paymentStatus:unknown):B3Stage|u
 export async function submitWebReservation(s:B3WebSession):Promise<B3WebSession>{
  enabled();
  if(s.kind!=='reservation'||!s.date||!s.time)throw Error('La solicitud no corresponde a una reserva.');
- const payload:Record<string,unknown>={
-  appId:s.appId,catalogRevision:s.revision,mode:s.mode,date:s.date,time:s.time,
-  storeId:s.storeId,
-  customerExternalId:s.customerExternalId,
-  customer:{...s.customer},
-  items:s.items.map(({productId,quantity})=>({productId,quantity})),
- };
- if(s.mode==='delivery'){
-  const coordinates=(s as B3WebSession & {coordinates?:{latitude:number;longitude:number}}).coordinates;
-  if(!coordinates)throw Error('La posición de entrega no está disponible.');
-  Object.assign(payload,{useGps:true,latitude:coordinates.latitude,longitude:coordinates.longitude,
-   address:s.address,district:s.district,reference:s.reference||'',
-   expectedDeliveryFeePen:Math.round(s.deliveryFeePen*100)});
- }
- s.stage='CREATING';saveWebSession(s);
- const result=await api('/reservations','POST',payload,s.accessKey,s.createKey);
- if(typeof result.id!=='string'||!UUID.test(result.id))
-  throw Error('El Integrador no devolvió el identificador de reserva.');
- s.reservationId=result.id;
- delete (s as B3WebSession & {coordinates?:{latitude:number;longitude:number}}).coordinates;
- s.stage=reservationStage(result.status,result.paymentStatus)??'WAITING_APPROVAL';
- if(typeof result.paymentExpiresAt==='string')s.paymentExpiresAt=result.paymentExpiresAt;
- // Retain the original quote and keys for idempotent recovery, not a fabricated order confirmation.
- return saveWebSession(s);
+ // Existing legacy requests must be recovered by their original key, not recreated.
+ return pollWebReservation(s);
 }
 export async function pollWebReservation(s:B3WebSession):Promise<B3WebSession>{
  if(s.kind!=='reservation')throw Error('La solicitud no es una reserva.');

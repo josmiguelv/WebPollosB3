@@ -192,7 +192,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={
     review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
-    payment:'Elegir y pagar',verification:'Validando el pago',success:session?.kind==='reservation'?'Reserva confirmada':'Pago validado',delivered:'Pedido entregado',
+    payment:'Elegir y pagar',verification:'Validando el pago',success:session?.date?'Reserva confirmada':session?.paymentMethod==='cash'?'Pedido confirmado':'Pago validado',delivered:'Pedido entregado',
     reservationRegistered:'Reserva registrada',stopped:'Estado del pedido',
   };
   const storeName=session?
@@ -324,7 +324,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         coords,name:person.name,phone:person.phone,email:person.email});
       displaySession(prepared);
       setSubmitPhase('Enviando reserva al local…');
-      displaySession(await submitWebReservation(prepared));
+      displaySession(await submitImmediateWebOrder(prepared));
     }
   });
   const beginPayment=()=>run(async()=>{
@@ -485,7 +485,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           {step==='payment'&&<>
             <section className="b3-ci-focus-stage" aria-label={paymentTitle[paymentScreen]} aria-live="polite">
               <div className="b3-ci-focus-stepper" aria-label="Etapas del pedido">
-                {['Solicitud','Local','Pago','Entrega'].map((label,i)=>{
+                {['Solicitud','Local',session?.paymentMethod==='cash'&&session.stage==='CONFIRMED'&&session.kind==='immediate'?'Método':'Pago','Entrega'].map((label,i)=>{
                   const current=paymentScreen==='review'?0:paymentScreen==='approval'?1:
                     paymentScreen==='opening'||paymentScreen==='payment'||paymentScreen==='verification'||paymentScreen==='reservationRegistered'?2:
                     paymentScreen==='delivered'?4:paymentScreen==='success'?3:1;
@@ -497,7 +497,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='review'&&<>
                 <h2 className="b3-ci-focus-title">Revisa tu pedido</h2>
                 <p className="b3-ci-focus-subtitle">Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.</p>
-                {schedule==='later'&&<p role="status" className="b3-ci-buyflow-error">QA: se puede probar el primer formulario de reserva. El segundo formulario todavía no está habilitado; no realices pagos y cancela la prueba después de revisar la aceptación.</p>}
+                {schedule==='later'&&<p role="status">Pedido programado para {date} · {time}. El local debe confirmar la solicitud y después el método de pago.</p>}
                 <div className="b3-ci-buyflow-summary b3-ci-focus-order">
                   {cart.map(x=><div key={x.key} className="b3-ci-buyflow-summary-product">
                     {data?.products.find(p=>p.id===x.productId)?.imageUrl?
@@ -618,9 +618,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <SiteLink className="b3-ci-focus-orders" to="/pedidos">Consultar seguimiento <ArrowRight size={18}/></SiteLink>
               </div>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
-                <B3StateIllustration state="payment_confirmed"/>
+                {session?.paymentMethod==='cash'?<div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>:<B3StateIllustration state="payment_confirmed"/>}
                 <h2>{session?.kind==='reservation'?'Reserva confirmada':'Pago validado'}</h2>
-                <p>{session?.kind==='reservation'?'El local confirmó tu reserva programada. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
+                <p>{session?.paymentMethod==='cash'?'El agente confirmó tu pedido. Pagarás en efectivo al recibir o recogerlo; todavía no se ha cobrado.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
                 <SiteLink className="b3-ci-focus-orders" to="/pedidos">
                   Consultar seguimiento <ArrowRight size={18}/>
                 </SiteLink>

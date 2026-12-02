@@ -66,10 +66,11 @@ export function WebOrdersLive(){
      <img src={s.items.find(x=>x.imageUrl)!.imageUrl} alt="" loading="lazy"
        style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:10}}/>:
      <ShieldCheck size={20}/>}</div>
-   <div><h3>{s.kind==='reservation'?'Reserva programada':'Pedido inmediato'}</h3>
+   <div><h3>{s.date||s.kind==='reservation'?'Reserva programada':'Pedido inmediato'}</h3>
     <p>{displayCode(s)}</p>
     <p><strong>{s.kind==='reservation'&&s.stage==='CONFIRMED'?'Reserva registrada · pago sin confirmación verificada':stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
     {s.kind==='reservation'&&s.stage==='CONFIRMED'&&<p>Segundo formulario no verificado. Consulta con el agente.</p>}
+    {s.kind==='immediate'&&s.stage==='CONFIRMED'&&s.paymentMethod==='cash'&&<p>Efectivo pendiente de cobro al recibir.</p>}
     {s.date&&s.time&&<p>{s.date} · {s.time}</p>}
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
     {s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
