@@ -4,6 +4,9 @@ import { validatePublishedCart, splitCustomerName } from './web-order-flow';
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
+import { canReserveAt, storeModeEnabled, reservationTime } from './store-reception';
+import { loadMobileConfig } from './mobile-config';
+import { checkStoreAgent } from './web-checkout-validation';
 import type { B3Mode, B3Method, B3WebSession } from './web-commerce-client';
 import { readWebSession, saveWebSession, hasActiveWebSession } from './web-commerce-client';
 
@@ -54,7 +57,10 @@ export async function quoteWebReservation(input:{
  address?:string;district?:string;reference?:string;
 }):Promise<ReservationQuote>{
  validatePublishedCart(input.data,input.cart);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time))
+ const live=await loadMobileConfig();
+ if(live.revision!==input.data.revision)throw Error('La carta cambió. Recarga y revisa tu carrito.');
+ const at=reservationTime(input.date,input.time);
+ if(!Number.isFinite(at)||at<=Date.now())
   throw Error('Indica una fecha y hora válidas.');
  const body:Record<string,unknown>={
   appId:POLLOS_B3_APP_ID,catalogRevision:input.data.revision,mode:input.mode,
@@ -62,6 +68,8 @@ export async function quoteWebReservation(input:{
  };
  if(input.mode==='pickup'){
   if(!input.storeId||!UUID.test(input.storeId))throw Error('Selecciona una sede para recojo.');
+  const store=live.stores.find(s=>s.id===input.storeId);
+  if(!store||!storeModeEnabled(store,'pickup')||!canReserveAt(store,input.date,input.time))throw Error('La sede no admite recojo para esa fecha y hora.');
   body.storeId=input.storeId;
  }else{
   const c=input.coords;
@@ -73,7 +81,15 @@ export async function quoteWebReservation(input:{
     ...(input.reference?.trim()?{reference:input.reference.trim()}:{})});
  }
  const response=await api('/reservations/quote','POST',body);
- return normalize(response,input.data,input.mode,input.date,input.time);
+ const quote=normalize(response,input.data,input.mode,input.date,input.time);
+ const store=live.stores.find(s=>s.id===quote.storeId);
+ if(!store||!storeModeEnabled(store,input.mode)||!canReserveAt(store,input.date,input.time)||
+    (input.mode==='pickup'&&quote.storeId!==input.storeId)||
+    (input.mode==='delivery'&&store.consultOrderAvailability!==true)||
+    !await checkStoreAgent(store.id)||!canReserveAt(store,input.date,input.time))
+   throw Error('La sede, el horario o el agente ya no están disponibles para la reserva.');
+ if(!quote.paymentMethods.some(m=>m!=='card'))throw Error('No hay medios de pago utilizables para la reserva.');
+ return quote;
 }
 export function prepareWebReservation(input:{
  data:B3Catalog;cart:CartItem[];quote:ReservationQuote;mode:B3Mode;

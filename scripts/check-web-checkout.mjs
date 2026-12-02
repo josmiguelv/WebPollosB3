@@ -44,6 +44,8 @@ assert.ok(homepage.includes('showDemoCatalog()'), 'QA excluye productos de demos
 assert.ok(fs.existsSync('scripts/qa-local.mjs') && fs.existsSync('.env.qa.example'), 'Configuración QA disponible');
 assert.ok(quote.includes('confirmImmediateAgentBeforeCreate'), 'Verificar agente conectado antes de crear pedido');
 assert.ok(view.includes('confirmImmediateAgentBeforeCreate(currentQuote)'), 'Web debe validar agente en el primer FORM');
+assert.ok(view.includes('checkStoreAgent(s.id,controller.signal)'),'La selección consulta agentes antes de habilitar sedes');
+assert.ok(!quote.includes('quote.agentCheckedAt < 30_000'),'No reutilizar disponibilidad antes de CREATE');
 assert.ok(view.includes('beginImmediatePayment(result)'), 'Web debe iniciar el pago tras aceptación como Android');
 assert.ok(view.includes('retryUncertainPaymentForm'), 'Reintentar FORM con la misma clave idempotente');
 assert.ok(view.includes('x.imageUrl'), 'Resumen con imágenes oficiales de productos');

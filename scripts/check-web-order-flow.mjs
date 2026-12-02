@@ -17,7 +17,7 @@ for(const part of [
   assert.ok(flow.includes(part),'Falta regla '+part);
 }
 assert.ok(!flow.includes("type:'TEXT'"), 'El formulario no se degrada a TEXT');
-assert.ok(flow.includes("if(store.consultOrderAvailability!==true)"), 'Sólo consultar agente si está activado');
+assert.ok(flow.includes("if(store.consultOrderAvailability!==true)"), 'No permitir delivery sin validación comercial');
 assert.ok(adapter.includes("consultOrderAvailability"), 'Leer la configuración de aprobación por sede');
 assert.ok(adapter.includes("paymentMethods"), 'Leer medios publicados');
 assert.ok(types.includes("revision?: number"), 'Guardar versión publicada');

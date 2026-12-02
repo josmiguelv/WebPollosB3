@@ -28,6 +28,7 @@ export type B3Story = { id: string; title: string; subtitle: string; imageUrl?: 
 export type B3Store = {
   id: string; name: string; address: string;
   hoursLabel?: string; open?: boolean; available?: boolean;
+  hoursConfigured?: boolean; reservationEnabled?: boolean;
   latitude?: number; longitude?: number; radiusKm?: number;
   weeklyHours?: Record<string, { open: string; close: string }>;
   pickupEnabled?: boolean; deliveryEnabled?: boolean; dineInEnabled?: boolean;

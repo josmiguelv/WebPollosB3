@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
-import { validateWebCheckout, confirmImmediateAgentBeforeCreate, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
+import { validateWebCheckout, confirmImmediateAgentBeforeCreate, checkStoreAgent, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
+import { loadMobileConfig } from '@/lib/storefront/mobile-config';
+import { storeReceptionPhase, storeCanReceive, storeModeEnabled, reservationTime, canReserveAt } from '@/lib/storefront/store-reception';
+import type { B3Store } from '@/lib/storefront/catalog';
 import {
   readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
@@ -55,6 +58,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [message,setMessage]=useState('');
   const [clock,setClock]=useState(Date.now());
   const [locating,setLocating]=useState(false);
+  const locationGeneration=useRef(0);
+  const [storeCheck,setStoreCheck]=useState<{loading:boolean;stores:B3Store[];agents:Record<string,boolean>;message:string}>({loading:true,stores:[],agents:{},message:''});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
@@ -72,8 +77,42 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const index=steps.indexOf(step);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
   const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
-  const stores=(data?.stores||[]).filter(s=>s.available!==false&&s.pickupEnabled!==false&&(schedule==='later'||s.open!==false));
-  const store=stores.find(s=>s.id===storeId);
+  useEffect(()=>{
+    if(step!=='delivery')return;
+    let active=true,checking=false;
+    const controller=new AbortController();
+    const refresh=async()=>{
+      if(checking)return;checking=true;
+      setStoreCheck(old=>({...old,loading:true,message:''}));
+      try{
+        const live=await loadMobileConfig(controller.signal);
+        if(live.revision!==data?.revision)throw Error('La carta cambió. Recarga la página para revisar tu pedido.');
+        const candidates=live.stores.filter(s=>storeModeEnabled(s,mode)&&storeCanReceive(s)&&
+          (mode!=='delivery'||s.consultOrderAvailability===true)&&(schedule!=='later'||s.reservationEnabled===true));
+        const entries=await Promise.all(candidates.map(async s=>{
+          try{return [s.id,await checkStoreAgent(s.id,controller.signal)] as const;}
+          catch{return [s.id,false] as const;}
+        }));
+        if(active)setStoreCheck({loading:false,stores:live.stores,agents:Object.fromEntries(entries),message:''});
+      }catch(e){if(active)setStoreCheck({loading:false,stores:[],agents:{},message:e instanceof Error?e.message:'No pudimos consultar las sedes.'});}
+      finally{checking=false;}
+    };
+    void refresh();
+    const timer=window.setInterval(()=>void refresh(),30000);
+    return ()=>{active=false;controller.abort();window.clearInterval(timer);};
+  },[step,mode,schedule,data?.revision]);
+  const eligible=(s:B3Store)=>storeModeEnabled(s,mode)&&storeCanReceive(s)&&
+    (mode!=='delivery'||s.consultOrderAvailability===true)&&storeCheck.agents[s.id]===true&&
+    (schedule!=='later'||s.reservationEnabled===true&&(!date||!time||canReserveAt(s,date,time)));
+  const stores=storeCheck.stores.filter(s=>storeModeEnabled(s,'pickup'));
+  const store=stores.find(s=>s.id===storeId&&eligible(s));
+  const availableDelivery=storeCheck.stores.some(eligible);
+  const validSchedule=schedule==='now'||(Number.isFinite(reservationTime(date,time))&&reservationTime(date,time)>Date.now());
+  const storeStatus=(s:B3Store)=>!storeCanReceive(s)?'Fuera del horario de recepción':
+    schedule==='later'&&s.reservationEnabled!==true?'Sin pedidos programados':
+    storeCheck.loading?'Consultando agente…':!storeCheck.agents[s.id]?'Sin agente disponible':
+    schedule==='later'&&date&&time&&!canReserveAt(s,date,time)?'Horario no disponible':
+    storeReceptionPhase(s)==='EARLY'?'Atención anticipada':'Disponible';
   const fingerprint=JSON.stringify({
     cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),
     revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,
@@ -90,8 +129,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     ]?.find(x=>x.method===choice)?.imageUrl||data.paymentImages?.[choice]||null
   ):null;
   const paymentImage=method?paymentArtworkFor(method):null;
-  const validDestination=mode==='pickup'?!!store:
-    address.trim().length>=6&&district.trim().length>=2&&!!coords;
+  const validDestination=!storeCheck.loading&&validSchedule&&(mode==='pickup'?!!store:
+    availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
   const validContact=contactParts.length>=2&&contactParts[0].length>=2&&contactParts.slice(1).join(' ').length>=2&&
     contactParts[0].length<=60&&contactParts.slice(1).join(' ').length<=60&&
@@ -102,7 +141,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   if(!data?.revision)validationIssues.push('No se ha cargado una carta oficial con revisión válida.');
   if(!cart.length)validationIssues.push('Agrega un producto al carrito.');
   if(demoInCart)validationIssues.push('Retira los productos de demostración del carrito.');
-  if(mode==='pickup'&&!store)validationIssues.push('Selecciona una sede habilitada para recojo.');
+  if(mode==='pickup'&&!store)validationIssues.push('Selecciona una sede con recepción y agente confirmados.');
+  if(mode==='delivery'&&!availableDelivery)validationIssues.push('No hay una sede con recepción y agente confirmados para delivery.');
   if(mode==='delivery'){
     if(address.trim().length<6)validationIssues.push('Completa la dirección de entrega.');
     if(district.trim().length<2)validationIssues.push('Completa el distrito.');
@@ -219,10 +259,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   };
   const locate=()=>{
     if(!navigator.geolocation){setError('Tu navegador no admite ubicación.');return;}
+    const generation=++locationGeneration.current;
     setLocating(true);setError('');
     navigator.geolocation.getCurrentPosition(pos=>{
+      if(generation!==locationGeneration.current)return;
       setCoords({latitude:pos.coords.latitude,longitude:pos.coords.longitude});setLocating(false);
-    },()=>{setLocating(false);setError('Debes permitir la ubicación en el punto de entrega para validar el reparto.');},
+    },()=>{if(generation!==locationGeneration.current)return;setLocating(false);setError('Debes permitir la ubicación en el punto de entrega para validar el reparto.');},
     {enableHighAccuracy:true,timeout:12000,maximumAge:0});
   };
   const validate=()=>run(async()=>{
@@ -246,6 +288,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     let prepared:B3WebSession;
     if(schedule==='later'){
       if(!currentReservationQuote)throw Error('Vuelve a validar el horario de reserva.');
+      const fresh=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
+      if(fresh.storeId!==currentReservationQuote.storeId||fresh.deliveryFeePen!==currentReservationQuote.deliveryFeePen||JSON.stringify(fresh.paymentMethods)!==JSON.stringify(currentReservationQuote.paymentMethods))throw Error('La disponibilidad o tarifa cambió. Vuelve a validar tu reserva.');
       prepared=prepareWebReservation({data,cart,quote:currentReservationQuote,mode,address,district,reference,
         coords,name:person.name,phone:person.phone,email:person.email});
       displaySession(prepared);
@@ -379,11 +423,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <label>Hora<input type="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
               </>}
             </div>
+            {storeCheck.loading?<p role="status">Consultando disponibilidad de las sedes…</p>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:mode==='delivery'&&!availableDelivery?<p role="status">No hay una sede con agente disponible para delivery en este momento.</p>:null}
             {mode==='delivery'?<div className="b3-ci-buyflow-fields">
               <label>Dirección<input autoComplete="street-address" value={address}
-                onChange={e=>{setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/></label>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/></label>
               <label>Distrito<input autoComplete="address-level2" value={district}
-                onChange={e=>setDistrict(e.target.value)} placeholder="Distrito"/></label>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/></label>
               <button type="button" className="b3-ci-buyflow-clear" onClick={locate} disabled={locating}>
                 {locating?'Consultando ubicación…':coords?'✓ Ubicación confirmada · Cambiar':'Usar GPS en el punto de entrega'}
               </button>
@@ -392,9 +437,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             </div>:<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
-                {stores.map(s=><option key={s.id} value={s.id}>{s.name} — {s.address}</option>)}
+                {stores.map(s=><option key={s.id} value={s.id} disabled={storeCheck.loading||!eligible(s)}>{s.name} — {storeStatus(s)}</option>)}
               </select></label>
-              {!stores.length&&<p>No hay sedes disponibles para recojo.</p>}
+              {!storeCheck.loading&&!stores.some(eligible)&&<p>No hay sedes con recepción y agente confirmados para recojo.</p>}
             </div>}
           </>}
           {step==='contact'&&<>

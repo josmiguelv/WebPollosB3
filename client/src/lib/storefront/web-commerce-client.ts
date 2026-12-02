@@ -5,6 +5,7 @@ import { validatePublishedCart, splitCustomerName, buildOrderApprovalForm } from
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
+import { storeCanReceive, storeModeEnabled } from './store-reception';
 
 export type B3Mode = 'delivery'|'pickup';
 export type B3Method = 'yape'|'plin'|'cash'|'card';
@@ -124,8 +125,8 @@ function fieldsForPickup(s:B3WebSession,storeName:string){
 function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mode){
  const checked=validatePublishedCart(data,cart);
  if(quote.revision!==checked.revision||quote.mode!==mode)throw Error('La cotización ya no corresponde al carrito.');
- const store=data.stores.find(x=>x.id===quote.storeId&&x.available!==false&&x.open!==false);
- if(!store||mode==='pickup'&&store.pickupEnabled===false||mode==='delivery'&&store.deliveryEnabled===false)
+ const store=data.stores.find(x=>x.id===quote.storeId&&storeModeEnabled(x,mode)&&storeCanReceive(x));
+ if(!store)
   throw Error('La sede elegida no está habilitada.');
  if(!Number.isFinite(quote.deliveryFeePen)||quote.deliveryFeePen<0)throw Error('La tarifa no está validada.');
  return checked;

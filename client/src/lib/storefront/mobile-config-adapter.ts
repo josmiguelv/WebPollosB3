@@ -55,11 +55,11 @@ function readWeeklyHours(value: unknown): Record<string, { open: string; close: 
   const result: Record<string, {open:string;close:string}> = {};
   for (const [day, entry] of Object.entries(weekly)) {
     const hours = object(entry);
-    if (hours && /^\d{2}:\d{2}$/.test(cleanText(hours.open)) && /^\d{2}:\d{2}$/.test(cleanText(hours.close))) {
+    if (hours && hours.closed!==true && hours.isClosed!==true && /^([01]\d|2[0-3]):[0-5]\d$/.test(cleanText(hours.open)) && /^([01]\d|2[0-3]):[0-5]\d$/.test(cleanText(hours.close))) {
       result[day] = { open: cleanText(hours.open), close: cleanText(hours.close) };
     }
   }
-  return Object.keys(result).length ? result : undefined;
+  return result;
 }
 export function normalizeMobileConfig(
   payload: unknown,
@@ -100,7 +100,9 @@ export function normalizeMobileConfig(
     const pricing = cleanText(raw.deliveryPricingMode ?? raw.delivery_pricing_mode);
     stores.push({
       id, name, address,
-      available: raw.active !== false,
+      available: raw.active === true,
+      hoursConfigured: raw.hoursConfigured === true,
+      reservationEnabled: object(raw.reservationSettings)?.enabled === true,
       ...(open === undefined ? {} : { open }),
       ...(closing && /^\d{2}:\d{2}$/.test(closing) ? { hoursLabel: 'Cierre: ' + closing } : {}),
       ...(latitude === undefined ? {} : { latitude }),
@@ -110,7 +112,7 @@ export function normalizeMobileConfig(
       ...(typeof raw.pickup_enabled === 'boolean' ? { pickupEnabled: raw.pickup_enabled } : {}),
       ...(typeof raw.delivery_enabled === 'boolean' ? { deliveryEnabled: raw.delivery_enabled } : {}),
       ...(typeof raw.dine_in_enabled === 'boolean' ? { dineInEnabled: raw.dine_in_enabled } : {}),
-      ...(typeof raw.consultOrderAvailability === 'boolean' ? { consultOrderAvailability: raw.consultOrderAvailability } : {}),
+      ...(typeof (raw.consultOrderAvailability ?? raw.consult_order_availability) === 'boolean' ? { consultOrderAvailability: (raw.consultOrderAvailability ?? raw.consult_order_availability) as boolean } : {}),
       ...(raw.paymentMethods && typeof raw.paymentMethods === 'object' && !Array.isArray(raw.paymentMethods)
         ? { paymentMethods: Object.fromEntries(Object.entries(raw.paymentMethods as Record<string,unknown>)
             .filter(([,v]) => Array.isArray(v))

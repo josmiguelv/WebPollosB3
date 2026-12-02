@@ -1,6 +1,7 @@
 import type {B3Catalog} from './catalog';
 import type {CartItem} from '@/pages/Home';
 import {POLLOS_B3_APP_ID} from './mobile-config-adapter';
+import {storeCanReceive,storeModeEnabled} from './store-reception';
 import {getWebOrderClient, quotePickup, type DeliveryQuoteResponse, type InteractionEntry} from './web-order-transport';
 
 /** Business rules from Android's latest validated order-availability client.
@@ -65,10 +66,12 @@ export async function requestPublishedOrder(input:WebOrderInput):Promise<WebOrde
   if(!/^9\d{8}$/.test(phone))throw Error('El celular debe tener 9 dígitos y empezar con 9.');
   if(input.mode==='pickup'){
     if(!UUID.test(input.storeId))throw Error('Selecciona un local publicado.');
-    const store=input.data.stores.find(s=>s.id===input.storeId&&s.available!==false&&s.pickupEnabled!==false&&s.open!==false);
+    const store=input.data.stores.find(s=>s.id===input.storeId&&storeModeEnabled(s,'pickup')&&storeCanReceive(s));
     if(!store)throw Error('La sede elegida no está disponible para recojo.');
     const quote=await quotePickup({appId:POLLOS_B3_APP_ID,storeId:store.id});
     if(quote.revision!==revision)throw Error('La revisión del catálogo cambió. Actualiza tu pedido.');
+    const api=await getWebOrderClient();
+    if(!(await api.checkAgentAvailability({appId:POLLOS_B3_APP_ID,storeId:store.id})).available||!storeCanReceive(store))throw Error('No hay agente disponible para recojo.');
     return {state:'READY_FOR_REVIEW',quote};
   }
   const address=input.address.trim(),district=input.district.trim(),reference=input.reference.trim();
@@ -77,11 +80,11 @@ export async function requestPublishedOrder(input:WebOrderInput):Promise<WebOrde
   const api=await getWebOrderClient();
   const quote=await api.quoteDelivery({appId:POLLOS_B3_APP_ID,address,district,useGps:false});
   if(quote.revision!==revision)throw Error('El Administrador publicó una carta nueva. Actualiza tu carrito.');
-  const store=input.data.stores.find(s=>s.id===quote.storeId&&s.available!==false&&s.deliveryEnabled!==false&&s.open!==false);
+  const store=input.data.stores.find(s=>s.id===quote.storeId&&storeModeEnabled(s,'delivery')&&storeCanReceive(s));
   if(!store)throw Error('No hay una sede publicada y abierta que cubra la dirección indicada.');
-  if(store.consultOrderAvailability!==true)return {state:'READY_FOR_REVIEW',quote};
+  if(store.consultOrderAvailability!==true)throw Error('La sede no tiene habilitada la validación comercial de delivery.');
   const availability=await api.checkAgentAvailability({appId:POLLOS_B3_APP_ID,storeId:store.id});
-  if(!availability.available)throw Error('No hay un asesor disponible para confirmar el pedido por Delivery.');
+  if(!availability.available||!storeCanReceive(store))throw Error('No hay un asesor disponible para confirmar el pedido por Delivery.');
   const form=buildOrderApprovalForm(items,subtotal,address,district,reference);
   const entry=api.prepareInteraction({
     appId:POLLOS_B3_APP_ID,storeId:store.id,catalogRevision:revision,
