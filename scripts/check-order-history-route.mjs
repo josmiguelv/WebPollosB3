@@ -34,3 +34,7 @@ assert.ok(checkout.includes('if(!trackingOverlay)window.scrollTo')&&checkout.inc
 assert.ok(orders.includes('Último estado guardado')&&orders.includes('deadlineFor(s)'),'No inventar estados o plazos del historial');
 assert.ok(orders.includes('listWebOrders().filter(isTrackableOrder)')&&orders.includes('onResume(s.createKey,true)'),'Seguimiento y chat individual de múltiples pedidos');
 assert.ok(popup.includes('orderKey={selected}')&&checkout.includes('readWebOrder(session.createKey)'),'Nunca sustituir la nueva compra al consultar un pedido anterior');
+
+const purchaseCss=fs.readFileSync('client/src/pages/carta-compra.css','utf8');
+const trackingStyle=purchaseCss.match(/\.b3-website--menu \.b3-ci-focus-orders\{([^}]+)\}/)?.[1]||'';
+assert.ok(trackingStyle.includes('background:#143b2c;color:#e6fff0')&&trackingStyle.includes('appearance:none'),'El botón de seguimiento debe tener fondo y texto de alto contraste explícitos');

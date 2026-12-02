@@ -327,9 +327,13 @@
 }
 .b3-website--menu .b3-ci-focus-chat-open span{font-size:10px;color:var(--ci-muted)}
 .b3-website--menu .b3-ci-focus-notice{padding:10px;border-radius:10px;background:#3a241b;font-size:12px}
-.b3-website--menu .b3-ci-focus-orders{display:flex;align-items:center;gap:8px;
-  border:1px solid #416b51;padding:12px 16px;border-radius:11px;color:#d2f3dc;
-  text-decoration:none;font-weight:800;font-size:13px}
+.b3-website--menu .b3-ci-focus-orders{display:flex;align-items:center;justify-content:center;gap:8px;
+  appearance:none;min-height:48px;max-width:100%;background:#143b2c;color:#e6fff0;
+  border:1px solid #54866c;padding:12px 16px;border-radius:11px;
+  font-family:inherit;text-decoration:none;font-weight:800;font-size:13px;cursor:pointer}
+.b3-website--menu .b3-ci-focus-orders:not(:disabled):hover{background:#204e3a;color:#fff}
+.b3-website--menu .b3-ci-focus-orders:focus-visible{outline:2px solid #80d6a4;outline-offset:3px}
+.b3-website--menu .b3-ci-focus-orders:disabled{opacity:.6;cursor:not-allowed}
 .b3-ci-chat-modal{
   position:fixed;inset:0;z-index:150;display:flex;align-items:flex-end;justify-content:center;
 }
