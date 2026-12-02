@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check": "tsc --noEmit",
-    "check:static": "node scripts/check-static.mjs && node scripts/check-carta-inmersiva.mjs && node scripts/check-carta-compra.mjs && node scripts/check-mobile-config.mjs && node scripts/check-store-reception.mjs && node scripts/check-scheduled-order-forms.mjs && node scripts/check-cart-ceremony.mjs && node scripts/check-web-order-transport.mjs && node scripts/check-web-order-flow.mjs && node scripts/check-api-env.mjs && node scripts/check-web-checkout.mjs && node scripts/check-pwa.mjs && node scripts/check-railway-deployment.mjs && node scripts/check-b3-state-art.mjs && node scripts/check-order-history-route.mjs && node scripts/check-product-dialog.mjs && node scripts/check-carta-layout.mjs && node scripts/check-recommended-combo-popup.mjs",
+    "check:static": "node scripts/check-static.mjs && node scripts/check-carta-inmersiva.mjs && node scripts/check-carta-compra.mjs && node scripts/check-mobile-config.mjs && node scripts/check-store-reception.mjs && node scripts/check-scheduled-order-forms.mjs && node scripts/check-cart-ceremony.mjs && node scripts/check-web-order-transport.mjs && node scripts/check-web-order-flow.mjs && node scripts/check-api-env.mjs && node scripts/check-web-checkout.mjs && node scripts/check-pwa.mjs && node scripts/check-railway-deployment.mjs && node scripts/check-b3-state-art.mjs && node scripts/check-order-history-route.mjs && node scripts/check-cart-settlement.mjs && node scripts/check-product-dialog.mjs && node scripts/check-carta-layout.mjs && node scripts/check-recommended-combo-popup.mjs",
     "qa:enable": "node scripts/qa-local.mjs enable",
     "qa:disable": "node scripts/qa-local.mjs disable"
   },

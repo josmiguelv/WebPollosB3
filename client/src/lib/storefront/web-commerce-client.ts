@@ -30,6 +30,8 @@ export type B3WebSession = {
  form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
  paymentForm?:{title:string;subtitle:string;imageUrl?:string;fields:Array<{variable:string;value:string}>};
  fingerprint:string;
+ cartSnapshot?:Array<{key:string;productId:string;qty:number;unit:number}>;
+ cartSettlementPending?:boolean;
 };
 const SESSION_KEY='b3-web-commerce-session-v1';
 const CUSTOMER_KEY='b3-web-anon-identifier-v1';
@@ -53,32 +55,66 @@ export function readWebSession():B3WebSession|null{
    x.appId===POLLOS_B3_APP_ID&&['immediate','reservation'].includes(x.kind)?x:null;
  }catch{return null;}
 }
-export function saveWebSession(value:B3WebSession):B3WebSession{
- sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));
- if(['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(value.stage)){
-  const history=readWebOrderHistory().filter(x=>x.createKey!==value.createKey);
-  // Session-only archive: keep scoped access keys private to this browser tab.
-  sessionStorage.setItem(HISTORY_KEY,JSON.stringify([value,...history].slice(0,15)));
- }
- return value;
+const finished=new Set<B3Stage>(['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED']);
+const terminal=new Set<B3Stage>(['DELIVERED','REJECTED','EXPIRED','CANCELLED']);
+export const WEB_ORDERS_CHANGED='b3-web-orders-changed';
+export function isTrackableWebOrder(s:B3WebSession|null){
+ return !!s&&!terminal.has(s.stage)&&!s.communicationClosed&&!(s.kind==='reservation'&&s.stage==='CONFIRMED');
 }
 export function readWebOrderHistory():B3WebSession[]{
  try{
   const rows:unknown=JSON.parse(sessionStorage.getItem(HISTORY_KEY)||'[]');
   return Array.isArray(rows)?rows.filter((x):x is B3WebSession=>
    !!x&&typeof x==='object'&&typeof x.accessKey==='string'&&UUID.test(x.accessKey)&&
-   x.appId===POLLOS_B3_APP_ID).slice(0,15):[];
+   UUID.test(x.createKey)&&x.appId===POLLOS_B3_APP_ID):[];
  }catch{return [];}
+}
+export function readWebOrder(key:string):B3WebSession|null{
+ const active=readWebSession();
+ return active?.createKey===key?active:readWebOrderHistory().find(s=>s.createKey===key)||null;
+}
+export function listWebOrders():B3WebSession[]{
+ const active=readWebSession();
+ return [...(active?[active]:[]),...readWebOrderHistory().filter(s=>s.createKey!==active?.createKey)];
+}
+export function readCheckoutSession():B3WebSession|null{
+ const active=readWebSession();
+ return active&&!finished.has(active.stage)?active:null;
+}
+function writeHistory(value:B3WebSession){
+ const rows=[value,...readWebOrderHistory().filter(x=>x.createKey!==value.createKey)];
+ // Never evict a live interaction or a basket settlement awaiting persistence.
+ const keep=rows.filter(s=>isTrackableWebOrder(s)||s.cartSettlementPending);
+ const closed=rows.filter(s=>!isTrackableWebOrder(s)&&!s.cartSettlementPending).slice(0,15);
+ sessionStorage.setItem(HISTORY_KEY,JSON.stringify([...keep,...closed].sort((a,b)=>b.createdAt-a.createdAt)));
+}
+function notifyOrders(){window.dispatchEvent(new Event(WEB_ORDERS_CHANGED));}
+export function saveWebSession(value:B3WebSession):B3WebSession{
+ const active=readWebSession(),old=readWebOrderHistory().find(x=>x.createKey===value.createKey);
+ const ownsCheckout=active?.createKey===value.createKey;
+ // A late response for an archived order cannot replace the new checkout.
+ if(old&&terminal.has(old.stage)&&!terminal.has(value.stage))return Object.assign(value,old);
+ if(finished.has(value.stage)||old){
+  if(ownsCheckout&&value.kind==='immediate'&&['CONFIRMED','DELIVERED'].includes(value.stage)&&value.paymentFormSent===true)
+   value.cartSettlementPending=true;
+  else if(old)value.cartSettlementPending=old.cartSettlementPending===true;
+  writeHistory(value);
+  if(ownsCheckout)sessionStorage.removeItem(SESSION_KEY);
+ }else if(ownsCheckout||(!active&&value.stage==='PREPARED')){
+  sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));
+ }else throw Error('La solicitud ya no corresponde a la compra activa.');
+ notifyOrders();
+ return value;
+}
+export function acknowledgeCartSettlement(key:string){
+ const order=readWebOrderHistory().find(s=>s.createKey===key);
+ if(order?.cartSettlementPending)writeHistory({...order,cartSettlementPending:false});
 }
 export function clearFinishedWebSession(){
  const s=readWebSession();
- if(s&&['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage))
-  sessionStorage.removeItem(SESSION_KEY);
+ if(s&&finished.has(s.stage))saveWebSession(s);
 }
-export function hasActiveWebSession(){
- const s=readWebSession();
- return !!s&&!['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage);
-}
+export function hasActiveWebSession(){return !!readCheckoutSession();}
 async function request(path:string,opts:{
  method?:'GET'|'POST';body?:unknown;accessKey?:string;idempotencyKey?:string;
  signal?:AbortSignal;raw?:Blob;contentType?:string;
@@ -138,6 +174,7 @@ export function prepareImmediateWebOrder(input:{
  scheduled?:{date:string;time:string};
 }):B3WebSession{
  ensureEnabled();
+ clearFinishedWebSession();
  if(hasActiveWebSession())throw Error('Existe una solicitud en curso. Primero consulta o cancela el pedido anterior.');
  const checked=checkQuote(input.data,input.cart,input.quote,input.mode,input.scheduled);
  const customer=customerOf(input.name,input.phone,input.email,!!input.scheduled);
@@ -160,6 +197,7 @@ export function prepareImmediateWebOrder(input:{
   ...(input.mode==='delivery'?{address,district,reference}:{}),
   ...(note?{note}:{}),
   customer, fingerprint:snapshot,
+  cartSnapshot:input.cart.map(({key,productId,qty,unit})=>({key,productId,qty,unit})),
   ...(input.scheduled?{date:input.scheduled.date,time:input.scheduled.time}:{}),
  };
  prepared.createKey=prepared.accessKey; // CREATE idempotency key is also the scoped read access key.

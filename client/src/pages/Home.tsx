@@ -13,6 +13,8 @@ import './premium.css';
 import './menu-express.css';
 import './quantity-popup.css';
 import { CartaInmersiva } from './CartaInmersiva';
+import { WEB_ORDERS_CHANGED, readWebOrderHistory, clearFinishedWebSession, acknowledgeCartSettlement } from '@/lib/storefront/web-commerce-client';
+import { reconcilePurchasedCart } from '@/lib/storefront/cart-settlement';
 import { RecommendedComboModal } from './RecommendedComboModal';
 import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
 
@@ -72,28 +74,53 @@ function usePublicStore() {
 }
 
 function usePersistentCart(publishedIds: Set<string> | null) {
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('b3-storefront-draft-v1');
-      const array = saved ? JSON.parse(saved) as unknown : [];
-      if (!Array.isArray(array)) return [];
-      return array.filter((item): item is CartItem => !!item && typeof item === 'object' && typeof item.key === 'string' && Number.isFinite(item.unit) && Number.isInteger(item.qty) && item.qty > 0);
-    } catch { return []; }
+  const [draft,setDraft]=useState<{items:CartItem[];settled:string[]}>(()=>{
+    try{
+      const v2=JSON.parse(localStorage.getItem('b3-storefront-draft-v2')||'null');
+      const source=Array.isArray(v2?.items)?v2.items:JSON.parse(localStorage.getItem('b3-storefront-draft-v1')||'[]');
+      const items=Array.isArray(source)?source.filter((item):item is CartItem=>!!item&&typeof item==='object'&&typeof item.key==='string'&&Number.isFinite(item.unit)&&Number.isInteger(item.qty)&&item.qty>0):[];
+      return {items,settled:Array.isArray(v2?.settled)?v2.settled.filter((id:unknown)=>typeof id==='string'):[]};
+    }catch{return {items:[],settled:[]};}
   });
-  useEffect(() => { try { localStorage.setItem('b3-storefront-draft-v1', JSON.stringify(cart)); } catch {} }, [cart]);
-  useEffect(() => {
-    if (!publishedIds) return; // Do not discard a pending basket during an API outage.
-    setCart(old => {
-      const current = old.filter(item => publishedIds.has(item.productId));
-      return current.length === old.length ? old : current;
-    });
-  }, [publishedIds]);
-  const add = (item: CartItem) => setCart(old => {
-    const found = old.find(entry => entry.key === item.key);
-    return found ? old.map(entry => entry.key === item.key ? { ...entry, qty: Math.min(99, entry.qty + item.qty) } : entry) : [...old, item];
+  const draftRef=useRef(draft);
+  const commit=(next:{items:CartItem[];settled:string[]})=>{
+    // Persist purchased quantities and their public interaction IDs together.
+    // No access key is stored in localStorage. Keep the legacy basket mirror.
+    try{localStorage.setItem('b3-storefront-draft-v2',JSON.stringify(next));}
+    catch{return false;}
+    draftRef.current=next;setDraft(next);
+    try{localStorage.setItem('b3-storefront-draft-v1',JSON.stringify(next.items));}catch{}
+    return true;
+  };
+  const change=(fn:(old:CartItem[])=>CartItem[])=>{
+    const next={...draftRef.current,items:fn(draftRef.current.items)};
+    if(!commit(next)){draftRef.current=next;setDraft(next);}
+  };
+  useEffect(()=>{
+    const settle=()=>{
+      for(const order of readWebOrderHistory().filter(s=>s.cartSettlementPending)){
+        const result=reconcilePurchasedCart(draftRef.current,order);
+        if(result===draftRef.current||commit(result))acknowledgeCartSettlement(order.createKey);
+      }
+    };
+    const recover=()=>{clearFinishedWebSession();settle();};
+    window.addEventListener(WEB_ORDERS_CHANGED,settle);
+    recover();
+    window.addEventListener('focus',recover);
+    return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,settle);window.removeEventListener('focus',recover);};
+  },[]);
+  useEffect(()=>{
+    if(!publishedIds)return;
+    const old=draftRef.current.items,current=old.filter(item=>publishedIds.has(item.productId));
+    if(current.length!==old.length)change(()=>current);
+  },[publishedIds]);
+  const add=(item:CartItem)=>change(old=>{
+    const found=old.find(entry=>entry.key===item.key);
+    return found?old.map(entry=>entry.key===item.key?{...entry,qty:Math.min(99,entry.qty+item.qty)}:entry):[...old,item];
   });
-  const setQty = (key: string, count: number) => setCart(old => old.map(item => item.key === key ? { ...item, qty: Math.min(99, count) } : item).filter(item => item.qty > 0));
-  return { cart, add, setQty, total: cart.reduce((sum, i) => sum + i.qty * i.unit, 0), count: cart.reduce((sum, i) => sum + i.qty, 0) };
+  const setQty=(key:string,count:number)=>change(old=>old.map(item=>item.key===key?{...item,qty:Math.min(99,count)}:item).filter(item=>item.qty>0));
+  const cart=draft.items;
+  return {cart,add,setQty,total:cart.reduce((sum,i)=>sum+i.qty*i.unit,0),count:cart.reduce((sum,i)=>sum+i.qty,0)};
 }
 
 function useBodyLock(enabled: boolean) {

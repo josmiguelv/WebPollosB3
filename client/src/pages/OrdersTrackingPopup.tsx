@@ -3,15 +3,16 @@ import {ClipboardList,X} from 'lucide-react';
 import type {ComponentProps} from 'react';
 import {CartaCompra} from './CartaCompra';
 import {WebOrdersLive,isTrackableOrder} from './WebOrdersLive';
-import {readWebSession} from '@/lib/storefront/web-commerce-client';
+import {readWebOrder} from '@/lib/storefront/web-commerce-client';
 import './orders-tracking-popup.css';
 
-type Props=Omit<ComponentProps<typeof CartaCompra>,'onClose'|'trackingOverlay'|'initialChat'>&{
+type Props=Omit<ComponentProps<typeof CartaCompra>,'onClose'|'onTracking'|'trackingOverlay'|'initialChat'|'orderKey'>&{
  onClose:()=>void;onCountChange:(count:number)=>void;
 };
 export function OrdersTrackingPopup({onClose,onCountChange,...checkout}:Props){
  const dialog=useRef<HTMLDialogElement>(null);
  const [view,setView]=useState<'list'|'order'|'chat'>('list');
+ const [selected,setSelected]=useState('');
  const [busy,setBusy]=useState(false);
  const busyRef=useRef(false);
  const onBusyChange=(value:boolean)=>{busyRef.current=value;setBusy(value);};
@@ -27,9 +28,9 @@ export function OrdersTrackingPopup({onClose,onCountChange,...checkout}:Props){
   };
  },[]);
  const close=()=>{if(!busyRef.current&&view==='list')onClose();};
- const resume=(chat:boolean)=>{
-  if(busyRef.current||!isTrackableOrder(readWebSession()))return;
-  setView(chat?'chat':'order');
+ const resume=(key:string,chat:boolean)=>{
+  if(busyRef.current||!isTrackableOrder(readWebOrder(key)))return;
+  setSelected(key);setView(chat?'chat':'order');
  };
  return <dialog ref={dialog} className={'b3-orders-tracking-dialog'+(view!=='list'?' is-order':'')}
   aria-label="Mis pedidos" onCancel={e=>{e.preventDefault();close();}}>
@@ -38,6 +39,6 @@ export function OrdersTrackingPopup({onClose,onCountChange,...checkout}:Props){
     <button type="button" aria-label="Cerrar seguimiento" disabled={busy} onClick={close}><X size={23}/></button></header>
    <div className="b3-tracking-body"><WebOrdersLive compact onResume={resume} onCountChange={onCountChange}
     onBusyChange={onBusyChange} storeName={id=>checkout.data?.stores.find(s=>s.id===id)?.name||'Local seleccionado'}/></div>
-  </>:<CartaCompra {...checkout} trackingOverlay initialChat={view==='chat'} onClose={()=>setView('list')}/>}
+  </>:<CartaCompra key={selected} {...checkout} orderKey={selected} trackingOverlay initialChat={view==='chat'} onTracking={()=>setView('list')} onClose={()=>setView('list')}/>}
  </dialog>;
 }

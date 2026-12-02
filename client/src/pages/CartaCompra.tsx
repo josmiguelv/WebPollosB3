@@ -8,7 +8,7 @@ import { loadMobileConfig } from '@/lib/storefront/mobile-config';
 import { storeReceptionPhase, storeCanReceive, storeModeEnabled, reservationTime, canReserveAt } from '@/lib/storefront/store-reception';
 import type { B3Store } from '@/lib/storefront/catalog';
 import {
-  readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
+  readCheckoutSession, readWebOrder, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
   readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, closeDeliveredWebOrder,
   retryUncertainPaymentForm,
@@ -20,7 +20,6 @@ import {
 } from '@/lib/storefront/web-reservations-client';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
-import { SiteLink } from '@/lib/navigation';
 import { B3CustomerActions } from './B3CustomerActions';
 import { B3StateIllustration } from './B3StateIllustration';
 import { PaymentArtwork } from './PaymentArtwork';
@@ -35,9 +34,9 @@ const labels:Record<Step,string> = {
 };
 const methodLabel:Record<B3Method,string>={yape:'Yape',plin:'Plin',cash:'Efectivo',card:'Tarjeta'};
 type Props={cart:CartItem[];total:number;data:B3Catalog|null;delivery:Delivery;demo:boolean;
-  setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void;trackingOverlay?:boolean;initialChat?:boolean};
-export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose,trackingOverlay=false,initialChat=false}:Props){
-  const [step,setStep]=useState<Step>(()=>trackingOverlay&&readWebSession()?'payment':'cart');
+  setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void;onTracking?:()=>void;trackingOverlay?:boolean;initialChat?:boolean;orderKey?:string};
+export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose,onTracking,trackingOverlay=false,initialChat=false,orderKey}:Props){
+  const [step,setStep]=useState<Step>(()=>(orderKey?readWebOrder(orderKey):readCheckoutSession())?'payment':'cart');
   const [mode,setMode]=useState<'delivery'|'pickup'>(delivery.mode);
   const [schedule,setSchedule]=useState<'now'|'later'>('now');
   const [date,setDate]=useState('');
@@ -51,7 +50,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [quote,setQuote]=useState<CheckoutQuote|null>(null);
   const [reservationQuote,setReservationQuote]=useState<ReservationQuote|null>(null);
   const [validatedKey,setValidatedKey]=useState('');
-  const [session,setSession]=useState<B3WebSession|null>(()=>readWebSession());
+  const [session,setSession]=useState<B3WebSession|null>(()=>orderKey?readWebOrder(orderKey):readCheckoutSession());
   const [method,setMethod]=useState<B3Method|null>(null);
   const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
   const [chatOpen,setChatOpen]=useState(initialChat);
@@ -224,7 +223,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     const check=async()=>{
       if(checking||inFlight.current)return;checking=true;
       try{
-        const latest=readWebSession();
+        const latest=readWebOrder(session.createKey);
         if(!latest||latest.createKey!==session.createKey)return;
         const result=latest.kind==='reservation'?await pollWebReservation(latest):
           await pollImmediateWebOrder(latest,data?.orderAcceptance?.enabled===false);
@@ -264,7 +263,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       const message=e instanceof Error?e.message:'No se pudo completar la solicitud.';
       setError(message);
       console.warn('[B3 web checkout] Acción detenida antes de confirmar el pedido:',message);
-      const saved=readWebSession();if(saved)displaySession(saved);
+      const saved=session?readWebOrder(session.createKey):readCheckoutSession();if(saved)displaySession(saved);
     }finally{inFlight.current=false;setBusy(false);}
   };
   const locate=()=>{
@@ -295,7 +294,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   };
   const submit=()=>run(async()=>{
     if(!enabled||demoInCart||!data||!readyToValidate)throw Error(validationIssues[0]||'No se puede enviar el pedido.');
-    if(session||readWebSession())throw Error('Primero finaliza o cancela tu solicitud anterior.');
+    if(session||readCheckoutSession())throw Error('Primero finaliza o cancela tu solicitud anterior.');
     const displayed=activeQuote;
     const fresh=await getReviewQuote();
     const changed=displayed
@@ -352,7 +351,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   });
   const newOrder=()=>{
     if(trackingOverlay){onClose();return;}
-    if(session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
+    if(session&&!['CONFIRMED','DELIVERED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
     clearFinishedWebSession();setSession(null);setQuote(null);setReservationQuote(null);
     setValidatedKey('');setMethod(null);setPaymentPanel('methods');setChatOpen(false);setReceipt(null);setError('');setNotice('');setStep('cart');
   };
@@ -386,7 +385,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(step==='payment'&&session?.stage==='PAYMENT_PENDING'&&paymentPanel==='details'){
       setPaymentPanel('methods');return;
     }
-    if(step==='payment'&&(pending||trackingOverlay)){setChatOpen(false);onClose();return;}
+    if(step==='payment'&&(session||trackingOverlay)){setChatOpen(false);onClose();return;}
     if(index===0)onClose();else setStep(steps[index-1]);
   };
   const allMessages=[
@@ -617,19 +616,19 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>Reserva registrada</h2>
                 <p>El Integrador informa que la reserva está confirmada, pero no se ha verificado el envío del segundo formulario ni la confirmación del pago. No se acredita dinero recibido.</p>
                 <p>Consulta con el agente antes de pagar o preparar otra solicitud.</p>
-                {trackingOverlay?<button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onClose}>Mis pedidos <ArrowRight size={18}/></button>:<SiteLink className="b3-ci-focus-orders" to="/pedidos">Consultar seguimiento <ArrowRight size={18}/></SiteLink>}
+                <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
                 {session?.paymentMethod==='cash'?<div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>:<B3StateIllustration state="payment_confirmed"/>}
-                <h2>{session?.kind==='reservation'?'Reserva confirmada':'Pago validado'}</h2>
-                <p>{session?.paymentMethod==='cash'?'El agente confirmó tu pedido. Pagarás en efectivo al recibir o recogerlo; todavía no se ha cobrado.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
-                {trackingOverlay?<button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onClose}>Mis pedidos <ArrowRight size={18}/></button>:<SiteLink className="b3-ci-focus-orders" to="/pedidos">Consultar seguimiento <ArrowRight size={18}/></SiteLink>}
+                <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
+                <p>{session?.paymentMethod==='cash'?'El agente confirmó el segundo formulario. Tu pedido está confirmado. Pagarás en efectivo al recibir o recogerlo; todavía no se ha cobrado.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
+                <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="request_cancelled"/>
                 <h2>¡Pedido entregado!</h2>
                 <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
-                {trackingOverlay?<button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onClose}>Mis pedidos <ArrowRight size={18}/></button>:<SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>}
+                <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='delivered'&&<B3CustomerActions/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
@@ -696,7 +695,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         paymentScreen==='reservationRegistered'?
           <button type="button" disabled><Clock3 size={18}/> Pago sin confirmación verificada</button>:
         paymentScreen==='success'?
-          <button type="button" disabled><Clock3 size={18}/> Esperando entrega del pedido</button>:
+          <button type="button" onClick={onClose}><ShoppingBag size={18}/> Volver a la carta</button>:
           <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
         <button type="button" disabled={busy||!valid||!!pending} onClick={next}>
           {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar pedido'}

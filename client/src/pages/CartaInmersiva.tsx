@@ -6,8 +6,8 @@ import type { CartItem, Delivery } from './Home';
 import { B3_CARTA_PILOT } from '@/lib/navigation';
 import { CartaCompra } from './CartaCompra';
 import { OrdersTrackingPopup } from './OrdersTrackingPopup';
-import { readWebSession } from '@/lib/storefront/web-commerce-client';
-import { isTrackableOrder } from './WebOrdersLive';
+import { readCheckoutSession, listWebOrders, isTrackableWebOrder, WEB_ORDERS_CHANGED, pollImmediateWebOrder } from '@/lib/storefront/web-commerce-client';
+import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
 import './carta-inmersiva.css';
@@ -207,14 +207,29 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const openPurchase=()=>{setPurchaseOpen(true);window.scrollTo({top:0,behavior:'instant'});};
   const [searchOpen, setSearchOpen] = useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false);
-  const [activeOrders,setActiveOrders]=useState(()=>isTrackableOrder(readWebSession())?1:0);
-  const updateOrderCount=()=>setActiveOrders(isTrackableOrder(readWebSession())?1:0);
+  const [activeOrders,setActiveOrders]=useState(()=>listWebOrders().filter(isTrackableWebOrder).length);
+  const updateOrderCount=()=>setActiveOrders(listWebOrders().filter(isTrackableWebOrder).length);
   useEffect(()=>{
     updateOrderCount();
+    window.addEventListener(WEB_ORDERS_CHANGED,updateOrderCount);
     window.addEventListener('focus',updateOrderCount);
     document.addEventListener('visibilitychange',updateOrderCount);
-    return ()=>{window.removeEventListener('focus',updateOrderCount);document.removeEventListener('visibilitychange',updateOrderCount);};
+    return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,updateOrderCount);window.removeEventListener('focus',updateOrderCount);document.removeEventListener('visibilitychange',updateOrderCount);};
   },[purchaseOpen,trackingOpen]);
+  useEffect(()=>{
+    if(purchaseOpen||trackingOpen)return;
+    let active=true,checking=false;
+    const check=async()=>{
+      if(!active||checking||document.visibilityState!=='visible')return;
+      const pending=readCheckoutSession();
+      if(!pending?.interactionId&&!pending?.reservationId)return;
+      checking=true;
+      try{if(pending.kind==='reservation')await pollWebReservation(pending);else await pollImmediateWebOrder(pending,data?.orderAcceptance?.enabled===false);}
+      catch{}finally{checking=false;}
+    };
+    const timer=window.setInterval(()=>void check(),15000);
+    return ()=>{active=false;window.clearInterval(timer);};
+  },[purchaseOpen,trackingOpen,data?.orderAcceptance?.enabled]);
   const [lightTheme, setLightTheme] = useState(false);
   const [categorySheet, setCategorySheet] = useState(false);
   const [activeCategory, setActiveCategory] = useState('');
@@ -330,7 +345,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   };
 
   return <div className={`b3-ci-shell ${lightTheme ? 'b3-ci-light' : ''}`}>
-    {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
+    {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onTracking={()=>{setPurchaseOpen(false);setTrackingOpen(true);}} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
     <header className="b3-ci-header">
       <SiteLink className="b3-ci-brand" to={B3_CARTA_PILOT ? '/carta' : '/'} aria-label={B3_CARTA_PILOT ? 'Pollos B3, carta' : 'Ir al inicio de Pollos B3'}><img src="/brand/pollos-b3-logo.png" alt="Pollos B3"/></SiteLink>
       <div className="b3-ci-tools">

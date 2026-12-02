@@ -10,8 +10,8 @@ assert.ok(router.includes("cleaned === '/pedidos' ? '/pedidos' : '/carta'"),
   'En modo Carta, la ruta Mis pedidos no puede regresar a /carta');
 assert.ok(router.includes("path !== '/pedidos'"),
   'La navegación SPA no debe transformar /pedidos en /carta');
-assert.ok(checkout.includes('to="/pedidos"'),
-  'El botón confirmado debe navegar al historial por SPA');
+assert.ok(!checkout.includes('to="/pedidos"')&&checkout.includes('onClick={onTracking||onClose}'),
+  'El botón confirmado debe abrir el popup sin salir de Carta');
 assert.ok(!checkout.includes('href="/pedidos"'),
   'La navegación con enlace tradicional recarga el splash');
 assert.ok(home.includes("route!=='/pedidos'"),
@@ -32,3 +32,5 @@ assert.ok(popup.includes('showModal()')&&popup.includes('trackingOverlay')&&popu
 assert.ok(orders.includes('15000')&&orders.includes('refreshing.current')&&orders.includes('window.clearInterval(poll)'),'Seguimiento automático acotado y sin duplicar consultas');
 assert.ok(checkout.includes('if(!trackingOverlay)window.scrollTo')&&checkout.includes('initialChat'),'Mantener posición de carta y abrir chat existente');
 assert.ok(orders.includes('Último estado guardado')&&orders.includes('deadlineFor(s)'),'No inventar estados o plazos del historial');
+assert.ok(orders.includes('listWebOrders().filter(isTrackableOrder)')&&orders.includes('onResume(s.createKey,true)'),'Seguimiento y chat individual de múltiples pedidos');
+assert.ok(popup.includes('orderKey={selected}')&&checkout.includes('readWebOrder(session.createKey)'),'Nunca sustituir la nueva compra al consultar un pedido anterior');
