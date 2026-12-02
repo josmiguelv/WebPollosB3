@@ -5,6 +5,7 @@ import { SiteLink } from '@/lib/navigation';
 import { readWebSession, readWebOrderHistory, pollImmediateWebOrder, closeDeliveredWebOrder,
   type B3WebSession } from '@/lib/storefront/web-commerce-client';
 import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
+import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 
 const stateText:Record<string,string>={
  PREPARED:'Preparando solicitud',CREATING:'Registro en curso',
@@ -15,8 +16,8 @@ const stateText:Record<string,string>={
  REJECTED:'Rechazado',CANCELLED:'Cancelado',EXPIRED:'Vencido',
 };
 function displayCode(s:B3WebSession){
- const id=s.reservationId||s.interactionId;
- return id?'Solicitud '+id:'Solicitud en proceso';
+ const code=publicOrderCode(s);
+ return code?'Pedido '+code:'Solicitud en proceso';
 }
 export function WebOrdersLive(){
  const [current,setCurrent]=useState<B3WebSession|null>(()=>readWebSession());

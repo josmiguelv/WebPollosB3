@@ -1,5 +1,12 @@
 import type { B3WebSession, B3Method } from './web-commerce-client';
 
+/** Display reference only. Always use the original UUID for authorized API calls. */
+export function publicOrderCode(s:Pick<B3WebSession,'interactionId'|'reservationId'>):string|null{
+ const id=s.interactionId||s.reservationId;
+ if(!id||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id))return null;
+ return 'B3-'+id.replace(/-/g,'').slice(0,12).toUpperCase();
+}
+
 const money=(n:number)=>'S/ '+(Math.round(n*100)/100).toFixed(2);
 type Field={variable:string;value:string};
 function safe(fields:Field[]){
@@ -47,7 +54,7 @@ export function scheduledPayment(s:B3WebSession,input:{method:B3Method;cashAmoun
  if(!when||when!==scheduledDate(s.date,s.time))throw Error('La fecha original de la reserva no coincide.');
  const original=(name:string)=>s.form?.fields.find(f=>f.variable===name)?.value||'';
  const rows:Field[]=[
-  {variable:'N.º de pedido',value:'B3-'+s.interactionId.replace(/-/g,'').slice(0,12).toUpperCase()},
+  {variable:'N.º de pedido',value:publicOrderCode(s)||''},
   {variable:'Pedido',value:s.items.map(i=>i.name+' x'+i.quantity).join(', ')},
   {variable:'Subtotal',value:money(s.subtotal)},
  ];

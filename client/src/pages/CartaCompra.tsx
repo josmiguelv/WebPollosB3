@@ -25,6 +25,7 @@ import { B3CustomerActions } from './B3CustomerActions';
 import { B3StateIllustration } from './B3StateIllustration';
 import { PaymentArtwork } from './PaymentArtwork';
 import { cashBreakdown } from '@/lib/storefront/payment-ui';
+import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 import './carta-compra.css';
 
 type Step = 'cart' | 'delivery' | 'contact' | 'payment';
@@ -638,7 +639,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>{stableStatus[session.stage]}</h2>
                 <p>Esta solicitud ha terminado. Puedes preparar otro pedido.</p>
               </div>}
-              {session&&<small className="b3-ci-focus-order-id">{storeName} · Solicitud {(session.interactionId||session.reservationId||session.createKey).slice(0,8)}</small>}
+              {session&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
               {canChat&&<button type="button" className="b3-ci-focus-chat-open" onClick={()=>setChatOpen(true)}>
                 <MessageCircle size={19}/> Conversar con el agente
                 {session?.messages?.length?<span>{session.messages.length} mensajes</span>:null}
