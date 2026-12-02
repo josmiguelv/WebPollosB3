@@ -3,7 +3,7 @@ import type { B3Store } from './catalog';
 // Same reception phases as Android, in Lima time, independent of browser timezone.
 export type ReceptionPhase = 'EARLY'|'OPEN'|'CLOSED'|'UNKNOWN';
 const days=['mon','tue','wed','thu','fri','sat','sun'];
-const timeOk=(v:unknown):v is string=>typeof v==='string'&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v);
+const timeOk=(v:unknown):v is string=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const mins=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3));
 export function storeReceptionPhase(store:B3Store, now=Date.now()):ReceptionPhase {
   if(store.hoursConfigured!==true||!Number.isFinite(now))return 'UNKNOWN';
@@ -31,7 +31,7 @@ export function storeModeEnabled(store:B3Store,mode:'pickup'|'delivery'){
   return store.available===true&&(mode==='pickup'?store.pickupEnabled===true:store.deliveryEnabled===true);
 }
 export function reservationTime(date:string,time:string):number{
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!timeOk(time))return NaN;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!timeOk(time))return NaN;
   const at=Date.parse(date+'T'+time+':00-05:00');
   if(!Number.isFinite(at)||new Date(at-5*3600000).toISOString().slice(0,16)!==date+'T'+time)return NaN;
   return at;
