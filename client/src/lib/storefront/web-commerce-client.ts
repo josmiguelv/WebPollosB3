@@ -20,6 +20,7 @@ export type B3WebSession = {
  createdAt:number;acceptedAt?:number;approvalDeadlineAt?:string|null;paymentExpiresAt?:string|null;
  firstFormSent?:boolean;paymentFormSent?:boolean;paymentMethod?:B3Method;
  communicationClosed?:boolean;
+ rejectionClosePending?:boolean;rejectionCloseNextAt?:number;rejectionCloseAttempts?:number;
  approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
  customerExternalId:string;revision:number;
  items:Array<{productId:string;quantity:number;name:string;line:number;imageUrl?:string}>;
@@ -84,8 +85,8 @@ export function readCheckoutSession():B3WebSession|null{
 function writeHistory(value:B3WebSession){
  const rows=[value,...readWebOrderHistory().filter(x=>x.createKey!==value.createKey)];
  // Never evict a live interaction or a basket settlement awaiting persistence.
- const keep=rows.filter(s=>isTrackableWebOrder(s)||s.cartSettlementPending);
- const closed=rows.filter(s=>!isTrackableWebOrder(s)&&!s.cartSettlementPending).slice(0,15);
+ const keep=rows.filter(s=>isTrackableWebOrder(s)||s.cartSettlementPending||s.rejectionClosePending);
+ const closed=rows.filter(s=>!isTrackableWebOrder(s)&&!s.cartSettlementPending&&!s.rejectionClosePending).slice(0,15);
  sessionStorage.setItem(HISTORY_KEY,JSON.stringify([...keep,...closed].sort((a,b)=>b.createdAt-a.createdAt)));
 }
 function notifyOrders(){window.dispatchEvent(new Event(WEB_ORDERS_CHANGED));}
@@ -251,8 +252,48 @@ export async function submitImmediateWebOrder(s:B3WebSession):Promise<B3WebSessi
  s.stage='WAITING_APPROVAL';saveWebSession(s);
  return s;
 }
+// Same authorized transport close as Android; never change the displayed rejection to cancellation.
+const rejectionClosesInFlight=new Set<string>();
+async function closeRejectedWebOrder(s:B3WebSession):Promise<void>{
+ const key=s.createKey;
+ if(!s.rejectionClosePending||s.communicationClosed||s.stage!=='REJECTED'||s.kind!=='immediate'||
+    !s.interactionId||!UUID.test(s.interactionId)||!UUID.test(s.accessKey)||!UUID.test(s.storeId)||
+    rejectionClosesInFlight.has(key)||Date.now()<(s.rejectionCloseNextAt||0))return;
+ rejectionClosesInFlight.add(key);
+ try{
+  const result=await request('/interactions/'+s.interactionId+'/communication-close',{
+   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'CLIENT_CANCELLED'},accessKey:s.accessKey,
+   signal:AbortSignal.timeout(12000)});
+  if(result.interactionId!==s.interactionId||result.communicationStatus!=='CLOSED'||result.status!=='CANCELLED')
+   throw Error('Cierre no confirmado');
+  const latest=readWebOrder(key);
+  if(latest?.stage==='REJECTED'&&latest.interactionId===s.interactionId){
+   Object.assign(s,latest,{communicationClosed:true,rejectionClosePending:false});
+   saveWebSession(s);
+  }
+ }catch{
+  const latest=readWebOrder(key);
+  if(latest?.rejectionClosePending&&latest.interactionId===s.interactionId){
+   const attempts=Math.min(20,(latest.rejectionCloseAttempts||0)+1);
+   saveWebSession({...latest,rejectionCloseAttempts:attempts,rejectionCloseNextAt:Date.now()+Math.min(300000,15000*2**Math.min(5,attempts-1))});
+  }
+ }finally{rejectionClosesInFlight.delete(key)}
+}
+export async function flushRejectedWebOrderCloses(){
+ if(!isWebOrderingEnabled())return;
+ for(const s of listWebOrders().filter(x=>x.rejectionClosePending))await closeRejectedWebOrder(s);
+}
+function savePolledWebOrder(s:B3WebSession){
+ if(s.stage==='REJECTED'&&s.kind==='immediate'&&s.interactionId&&!s.communicationClosed){
+  s.rejectionClosePending=true;
+  saveWebSession(s);
+  void closeRejectedWebOrder(s);
+  return s;
+ }
+ return saveWebSession(s);
+}
 export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false):Promise<B3WebSession>{
- if(s.stage==='DELIVERED')return s;
+ if(terminal.has(s.stage))return s;
  const original=JSON.stringify(s);
  if(!s.interactionId)throw Error('No se recibió la interacción del pedido.');
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
@@ -273,7 +314,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
  }
  if(status==='EXPIRED'||status==='CANCELLED'||status==='REJECTED'){
   s.stage=status==='CANCELLED'?'CANCELLED':status==='EXPIRED'?'EXPIRED':'REJECTED';
-  return saveWebSession(s);
+  return savePolledWebOrder(s);
  }
  if(!['PENDING','ACCEPTED'].includes(status))
   throw Error('Estado de atención desconocido.');
@@ -311,7 +352,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
   if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
  }
- return saveWebSession(s);
+ return savePolledWebOrder(s);
 }
 export async function beginImmediatePayment(s:B3WebSession):Promise<B3WebSession>{
  ensureEnabled();

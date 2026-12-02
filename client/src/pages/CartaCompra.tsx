@@ -635,8 +635,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
                 {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
                   <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>}
-                <h2>{stableStatus[session.stage]}</h2>
-                <p>Esta solicitud ha terminado. Puedes preparar otro pedido.</p>
+                <h2>{productsUnconfirmed?'No pudimos confirmar tu pedido':stableStatus[session.stage]}</h2>
+                <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
               </div>}
               {session&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
               {canChat&&<button type="button" className="b3-ci-focus-chat-open" onClick={()=>setChatOpen(true)}>

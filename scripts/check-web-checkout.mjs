@@ -84,3 +84,7 @@ assert.ok(view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esp
 assert.ok(waitingCss.includes('@keyframes b3-ci-wait-spin')&&waitingCss.includes('@media(prefers-reduced-motion:reduce)'),'Animación circular con respeto a movimiento reducido');
 
 assert.ok(checkout.includes("{variable:'Solicitud',value:publicOrderCode(s)||''}")&&!checkout.includes("{variable:'Solicitud',value:s.interactionId||''}"),'El segundo FORM inmediato utiliza referencia comercial corta');
+
+assert.ok(checkout.includes("reason:'CLIENT_CANCELLED'")&&checkout.includes("result.communicationStatus!=='CLOSED'")&&checkout.includes("result.interactionId!==s.interactionId")&&checkout.includes("rejectionClosePending"),'Cierre autenticado de rechazo con confirmación real y reintentos');
+assert.ok(checkout.includes('return savePolledWebOrder(s);'),'El rechazo detectado por polling registra el cierre');
+assert.ok(view.includes('No pudimos confirmar tu pedido'),'Mensaje amigable del rechazo');

@@ -6,7 +6,7 @@ import type { CartItem, Delivery } from './Home';
 import { B3_CARTA_PILOT } from '@/lib/navigation';
 import { CartaCompra } from './CartaCompra';
 import { OrdersTrackingPopup } from './OrdersTrackingPopup';
-import { readCheckoutSession, listWebOrders, isTrackableWebOrder, WEB_ORDERS_CHANGED, pollImmediateWebOrder } from '@/lib/storefront/web-commerce-client';
+import { readCheckoutSession, listWebOrders, isTrackableWebOrder, WEB_ORDERS_CHANGED, pollImmediateWebOrder, flushRejectedWebOrderCloses } from '@/lib/storefront/web-commerce-client';
 import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
@@ -216,6 +216,14 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
     document.addEventListener('visibilitychange',updateOrderCount);
     return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,updateOrderCount);window.removeEventListener('focus',updateOrderCount);document.removeEventListener('visibilitychange',updateOrderCount);};
   },[purchaseOpen,trackingOpen]);
+  useEffect(()=>{
+    const flush=()=>{if(document.visibilityState==='visible')void flushRejectedWebOrderCloses();};
+    flush();
+    const timer=window.setInterval(flush,30000);
+    window.addEventListener('online',flush);
+    document.addEventListener('visibilitychange',flush);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('online',flush);document.removeEventListener('visibilitychange',flush);};
+  },[]);
   useEffect(()=>{
     if(purchaseOpen||trackingOpen)return;
     let active=true,checking=false;
