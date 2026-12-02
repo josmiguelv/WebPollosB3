@@ -9,3 +9,6 @@ Revisar server/mobile-reservations.mjs, mobile-reservation-domain.mjs, receipt-a
 
 ## Pendientes
 Integración completa de reserva, pruebas de navegador en móvil y validación real con agente. Ningún pago real generado en la implementación.
+
+## Incidencia QA 02/12 — segundo FORM de efectivo
+El Integrador continúa en 704d2567. El endpoint legado confirma efectivo sin segundo FORM. QA web bloquea también efectivo exacto hasta contar con el contrato, permite probar primer FORM con aviso y cancelación, y no presenta CONFIRMED de reserva como pago verificado. No se alteran reservas existentes ni el flujo inmediato. No ejecutar pagos de reserva contra este contrato. El equipo autorizado del Integrador debe implementar y certificar el segundo FORM de efectivo y anticipado antes de reactivar los pagos. No reutilizar endpoints de interacción inmediata ni marcar CONFIRMED por selección del método.

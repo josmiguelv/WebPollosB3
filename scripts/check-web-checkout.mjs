@@ -61,7 +61,7 @@ assert.ok(checkout.includes('paymentFormKey'), 'Segundo FORM independiente con i
 assert.ok(reservations.includes("status==='AWAITING_PAYMENT'")&&reservations.includes("'AWAITING_VERIFICATION':'PAYMENT_PENDING'"),'Reserva aprobada abre selección de pago, no payment-wait inmediato');
 assert.ok(view.includes("session.kind==='reservation'?'payment':'opening'"),'Recuperar reservas previamente guardadas como APPROVED');
 assert.ok(reservations.includes("['APPROVED','PAYMENT_PENDING'].includes(s.stage)"),'Aceptar estado de pago propio de reserva');
-assert.ok(view.includes('selectWebReservationPayment(latest,method)'),'Revalidar reserva y usar endpoint propio');
+assert.ok(!view.includes('selectWebReservationPayment(latest,method)'),'No ejecutar pago legado de reserva sin segundo FORM');
 console.log('PASS: catálogo visual, agente conectado, validación comercial y pago con imágenes oficiales');
 
 const paymentUI=fs.readFileSync('client/src/lib/storefront/payment-ui.ts','utf8');
@@ -70,5 +70,7 @@ assert.ok(view.includes('cashBreakdown(paymentTotal,cashExact,cashAmount)')&&vie
 assert.ok(view.includes('cash.amountCents/100'),'Monto enviado al FORM inmediato');
 assert.ok(artwork.includes('showModal()')&&artwork.includes('Descargar QR'),'QR oficial ampliable y descargable');
 assert.ok(paymentUI.includes('image/jpeg')&&paymentUI.includes('credentials:'),'Descarga controlada de imagen oficial');
-assert.ok(view.includes('reservationPaymentBlocked')&&reservations.includes("if(method!=='cash')"),'No aceptar transferencias de reserva sin contrato de comprobante');
+assert.ok(view.includes("const reservationPaymentBlocked=session?.kind==='reservation';")&&reservations.includes('Segundo formulario de reserva no habilitado'),'Bloquear todos los pagos de reserva sin segundo FORM');
+assert.ok(view.includes("session.kind==='reservation'?'reservationRegistered':'success'")&&view.includes("paymentScreen==='reservationRegistered'?2:"),'No marcar pago confirmado para reserva registrada');
+assert.ok(!reservations.includes("s.reservationId+'/payment','POST'"),'No llamar al endpoint de pago legado');
 assert.ok(view.includes('validReceipt')&&view.includes('4*1024*1024'),'Comprobante inmediato validado antes del envío');

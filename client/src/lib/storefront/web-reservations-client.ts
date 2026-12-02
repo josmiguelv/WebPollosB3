@@ -187,12 +187,7 @@ export async function selectWebReservationPayment(s:B3WebSession,method:B3Method
  if(s.kind!=='reservation'||!['APPROVED','PAYMENT_PENDING'].includes(s.stage)||!s.reservationId)
   throw Error('La reserva todavía no está aprobada para pagar.');
  if(!s.paymentMethods.includes(method))throw Error('El método no está publicado para esta sede.');
- if(method!=='cash')throw Error('El contrato de reservas todavía no permite enviar y validar comprobantes. No realices pagos anticipados.');
- const result=await api('/reservations/'+s.reservationId+'/payment','POST',
-  {appId:s.appId,method},s.accessKey);
- s.paymentMethod=method;
- if(result.status==='CONFIRMED'&&method==='cash')s.stage='CONFIRMED';
- else if(['AWAITING_PAYMENT','AWAITING_VERIFICATION'].includes(String(result.status)))s.stage='AWAITING_VERIFICATION';
- else throw Error('El Integrador no confirmó el estado del pago de la reserva.');
- return saveWebSession(s);
+ // Legacy POST /reservations/{id}/payment confirms cash without sending a second FORM.
+ // Do not invoke it until the authorized Integrador contract supports that FORM.
+ throw Error('Segundo formulario de reserva no habilitado. No se ha enviado ni confirmado el pago.');
 }

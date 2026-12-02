@@ -68,7 +68,8 @@ export function WebOrdersLive(){
      <ShieldCheck size={20}/>}</div>
    <div><h3>{s.kind==='reservation'?'Reserva programada':'Pedido inmediato'}</h3>
     <p>{displayCode(s)}</p>
-    <p><strong>{stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
+    <p><strong>{s.kind==='reservation'&&s.stage==='CONFIRMED'?'Reserva registrada · pago sin confirmación verificada':stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
+    {s.kind==='reservation'&&s.stage==='CONFIRMED'&&<p>Segundo formulario no verificado. Consulta con el agente.</p>}
     {s.date&&s.time&&<p>{s.date} · {s.time}</p>}
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
     {s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
