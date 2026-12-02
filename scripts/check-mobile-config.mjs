@@ -64,7 +64,7 @@ assert.equal(merged.stores[0].id, payload.stores[0].id);
 assert.equal(merged.products.length, 1, 'Solo producto publicado');
 assert.equal(merged.categories.length, 1, 'Solo categorías publicadas');
 merged = applyMobileConfig(merged, change);
-assert.equal(merged.products.length, 15, 'Ningún duplicado con varias consultas');
+assert.equal(merged.products.length, 1, 'Ningún duplicado con varias consultas');
 merged = applyMobileConfig(merged, normalizeMobileConfig({...payload, stores:[], products:[]},endpoint));
 assert.equal(merged.stores.length, 0, 'La lista vacía de locales es autoritativa');
 assert.equal(merged.products.length, 0, 'Una lista oficial vacía retira todos los productos antiguos');
