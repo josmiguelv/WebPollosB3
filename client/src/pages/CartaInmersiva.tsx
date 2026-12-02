@@ -5,14 +5,12 @@ import type { B3Catalog, B3Product } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import { B3_CARTA_PILOT } from '@/lib/navigation';
 import { CartaCompra } from './CartaCompra';
-import { VideoGiroDemo } from './VideoGiroDemo';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
 import './carta-inmersiva.css';
 
 type Props = {
   data: B3Catalog | null;
-  demo: boolean;
   error: string;
   onOpen: (product: B3Product) => void;
   onRecommendedOpen: (product: B3Product) => void;
@@ -36,7 +34,6 @@ function minPrice(product: B3Product): number | null {
  * El MP4 distribuido NO tiene pista de audio. Pausar al salir de la vista,
  * al girar la tarjeta y cuando se oculta la pestaña.
  */
-const STEAM_COMBO_ID = 'demo-combo-entero-medio';
 export function SilentSteamProductVideo({ poster, active, url }: { poster?: string; active: boolean; url: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
@@ -101,7 +98,6 @@ function DishPhoto({ product, priority = false, videoActive = false }: {
 function FlipDishPhoto({ product, kind = 'dish', priority = false, onView }: { product: B3Product; kind?: 'dish'|'lead'|'reel'; priority?: boolean; onView?: (product:B3Product)=>void }) {
   const [flipped, setFlipped] = useState(false);
   const included = product.name.split(/\s+\+\s+/).filter(Boolean);
-  const isReference = product.id.startsWith('demo-');
   const summary = product.kind === 'combo'
     ? 'Una combinación de pollo a la brasa, acompañamientos y bebida, ideal para compartir.'
     : product.kind === 'bebida'
@@ -134,7 +130,7 @@ function FlipDishPhoto({ product, kind = 'dish', priority = false, onView }: { p
           </div>
         </div>
         <div className="b3-ci-flip-bottom">
-          <span>{price === null ? 'Precio por confirmar' : (isReference ? 'PRECIO REFERENCIAL · ' : '') + soles(price)}</span>
+          <span>{price === null ? 'Precio por confirmar' : soles(price)}</span>
           <small>↶ TOCA PARA VOLVER</small>
         </div>
       </div>
@@ -169,7 +165,7 @@ function AnimatedOrderSubtotal({ total }: { total: number }) {
   return <span className="b3-ci-amount-number" aria-hidden="true">{soles(shown)}</span>;
 }
 
-export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, onQuickAdd, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
+export function CartaInmersiva({ data, error, onOpen, onRecommendedOpen, onQuickAdd, cart, total, cartArrival, setQty, delivery, setDelivery, query, setQuery }: Props) {
   const [purchaseOpen,setPurchaseOpen]=useState(false);
   const [fastPath,setFastPath]=useState(false);
   const [reorder,setReorder]=useState<Array<{productId:string;quantity:number;name:string}>>(()=>{
@@ -217,10 +213,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const products = data?.products ?? [];
   const categories = data?.categories ?? [];
   const matching = useMemo(() => products.filter(product => `${product.name} ${product.description}`.toLocaleLowerCase('es-PE').includes(query.trim().toLocaleLowerCase('es-PE'))), [products, query]);
-  // La Carta piloto abre con el último video facilitado por el cliente.
-  // Solo la demo usa esta preferencia: los productos oficiales conservan su orden.
-  const lead = products.find(p => p.id === STEAM_COMBO_ID && p.available && minPrice(p) !== null)
-    ?? products.find(p => p.featured && p.available && minPrice(p) !== null)
+  const lead = products.find(p => p.featured && p.available && minPrice(p) !== null)
     ?? products.find(p => p.available && minPrice(p) !== null);
   // Recomendados muestra exclusivamente los combos publicados. Se conserva
   // el nombre exacto del catálogo administrado, sin renombrar ni crear productos.
@@ -320,7 +313,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   };
 
   return <div className={`b3-ci-shell ${largeText ? 'b3-ci-large-text' : ''} ${lightTheme ? 'b3-ci-light' : ''}`}>
-    {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
+    {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} setQty={setQty} setDelivery={setDelivery} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
     <header className="b3-ci-header">
       <SiteLink className="b3-ci-brand" to={B3_CARTA_PILOT ? '/carta' : '/'} aria-label={B3_CARTA_PILOT ? 'Pollos B3, carta' : 'Ir al inicio de Pollos B3'}><img src="/brand/pollos-b3-logo.png" alt="Pollos B3"/></SiteLink>
       <div className="b3-ci-tools">
@@ -365,7 +358,6 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
         })}
       </section>}
       {fastPath&&<p className="b3-ci-fast-hint" role="status">Elige tu plato. Los productos con una sola presentación se agregan en un toque.</p>}
-      {demo && <p className="b3-ci-design-notice">VISTA DE DISEÑO · CATÁLOGO DE DEMOSTRACIÓN. SIN PEDIDOS REALES.</p>}
       {!query && <>
         <div className="b3-ci-introduction"><span>CARTA DE HOY</span><strong>· Pollos B3</strong><small>Santa Anita, Lima</small></div>
         {lead && <section className="b3-ci-lead" aria-labelledby="b3-ci-lead-title">
@@ -376,7 +368,6 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
             <p className="b3-ci-lead-description">{lead.description}</p>}
           <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button><button className="b3-ci-secondary" onClick={() => onOpen(lead)}>Ver detalles</button></div>
         </section>}
-        {B3_CARTA_PILOT && products.every(p => p.id.startsWith('demo-')) && <VideoGiroDemo fallbackImage={lead?.imageUrl}/>}
         {recommendedCombos.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Recomendados</h2><span>Desliza para ver combos <ChevronDown size={14}/></span></div>
           <div className="b3-ci-reel">{recommendedCombos.map(p => <article className="b3-ci-reel-card" key={p.id}>

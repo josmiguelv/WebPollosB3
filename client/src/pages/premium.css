@@ -43,7 +43,6 @@
 .header-menu {display:none;background:none;}
 .header-mobile-popover {position:fixed;z-index:34;top:calc(82px + 31px);left:0;right:0;background:#fff;padding:18px 24px 28px;box-shadow:0 20px 42px #0002;display:flex;flex-direction:column;}
 .header-mobile-popover button {background:transparent;border-bottom:1px solid #eee;padding:16px 0;display:flex;justify-content:space-between;font-weight:700;font-size:15px;}
-.design-preview-banner {padding:8px 18px;text-align:center;background:#fff3bd;color:#4d3e20;display:flex;justify-content:center;align-items:center;gap:9px;letter-spacing:.065em;font-size:11px;font-weight:700;position:relative;z-index:2;}
 /* Branded intro – original artwork only */
 .intro-overlay {position:fixed;inset:0;background:#101010;z-index:150;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;overflow:hidden;}
 .intro-overlay:before {content:'';position:absolute;width:65vw;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#f62514 0,#b5170e 20%,transparent 66%);filter:blur(55px);opacity:.35;animation:intro-glow 1.9s ease both;}
@@ -138,7 +137,6 @@
 .category-chips button.selected {background:#171717;color:#fff;border-color:#171717;}
 .menu-search {flex:none;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e3dfdb;padding:0 16px;height:46px;border-radius:28px;max-width:265px;}
 .menu-search input {min-width:0;outline:0;border:0;background:transparent;width:195px;font-size:13px;}
-.demo-disclosure {display:flex;gap:10px;align-items:center;margin:0 0 26px;padding:11px 15px;background:#fff4d5;color:#6c4812;font-size:12px;line-height:1.6;border-radius:7px;}
 .menu-error {padding:14px;background:#fff3ef;color:#a11b0c;font-size:13px;border-left:3px solid var(--red);}
 .product-grid-modern {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
 .product-card-modern {min-width:0;padding:0;background:#fff;text-align:left;display:flex;flex-direction:column;overflow:hidden;border-radius:10px;border:1px solid #e9e5df;transition:box-shadow .3s,transform .3s;}
@@ -391,7 +389,6 @@
  .header-address>span {font-size:10px;max-width:100px;}.header-address small {font-size:8px;}.header-address>svg:last-child {display:none;}
  .header-utilities {gap:10px;}.header-cart {width:38px;height:38px;}.header-menu {width:25px;}
  .header-mobile-popover {top:95px;}
- .design-preview-banner {font-size:9px;padding:7px 10px;line-height:1.4;}
  .b3-hero {min-height:0;}
  .hero-inner {padding:50px 22px 82px;min-height:730px;display:flex;flex-direction:column;gap:4px;align-items:stretch;}
  .hero-editorial {position:relative;z-index:2;}.hero-overline {font-size:9px;letter-spacing:.11em;margin-bottom:19px;}
@@ -485,19 +482,7 @@
 .product-photo-wrap{position:relative;width:100%;height:100%;min-height:inherit;overflow:hidden;background:#22130f}
 .product-photo-wrap>.product-art{position:absolute;inset:0}
 .product-photo-wrap>.product-photo{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover}
-.photo-reference-pill{position:absolute;z-index:2;left:10px;bottom:10px;max-width:calc(100% - 20px);color:#fff;background:#15100bcc;border:1px solid #ffffff40;border-radius:5px;padding:5px 7px;font-size:9px;line-height:1.35;font-weight:700;letter-spacing:.035em;pointer-events:none}
-.hero-brand-stage--reference .hero-preview-shot{position:absolute;inset:7% 3% 9%;overflow:hidden;border-radius:24px;box-shadow:0 20px 55px #000a;z-index:1;background:#35170f;transform-origin:center center}
-.hero-preview-shot img{width:100%;height:100%;object-fit:cover;display:block}
-.hero-preview-shot:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#0008);pointer-events:none}
-.hero-preview-shot span{position:absolute;z-index:2;left:14px;right:14px;bottom:15px;color:#fff;text-align:center;letter-spacing:.07em;font-size:9px;font-weight:800;text-shadow:0 1px 3px #000}
-.hero-brand-stage--reference>.hero-brand-image{position:absolute;z-index:3;width:30%;height:30%;left:-2%;bottom:0%;object-fit:contain;mask-image:none;filter:drop-shadow(0 10px 16px #000b)}
-.hero-brand-stage--reference>.stage-halo,.hero-brand-stage--reference>.stage-red-ring{opacity:.18;pointer-events:none}
-.hero-brand-stage--reference>.stage-index{z-index:3}
 @media(max-width:700px){
-  .hero-brand-stage--reference .hero-preview-shot{inset:0 1% 3%;border-radius:14px}
-  .hero-brand-stage--reference>.hero-brand-image{width:30%;height:30%;left:-3%;bottom:-9%}
-  .photo-reference-pill{font-size:7px;line-height:1.3;padding:4px 5px;left:7px;bottom:7px}
-  .hero-preview-shot span{font-size:7px;bottom:9px}
 }
 
 /* B3 producto: modal bloqueante en portal, con foco dentro, fondo inerte,

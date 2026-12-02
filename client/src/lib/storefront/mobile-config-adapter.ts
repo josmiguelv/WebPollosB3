@@ -175,7 +175,7 @@ export function normalizeMobileConfig(
     paymentWaitMinutes: Number.isSafeInteger(data.paymentWaitMinutes) && Number(data.paymentWaitMinutes)>0 ? Number(data.paymentWaitMinutes) : null,
   };
 }
-/** Used for voluntary preview fixtures and separate public catalog composition. */
+/** Compose a separate authorized public catalog. */
 export function mergeProductsAdditively(
   base: B3Catalog, products: B3Product[], categories: B3Category[],
 ): B3Catalog {
@@ -187,16 +187,10 @@ export function mergeProductsAdditively(
   }
   return { ...base, products: [...mergedProducts.values()], categories: [...mergedCategories.values()] };
 }
-/** The Integrador is the only authority for published products and stores.
- * Keep just locally named demo dishes in development; drop retired UUIDs and
- * obsolete categories even if an earlier config or browser cache had them.
- */
+/** The Integrador is authoritative for published stores and products, including empty lists. */
 export function applyMobileConfig(base: B3Catalog, update: B3MobileUpdate): B3Catalog {
-  const demoProducts = base.products.filter(product => product.id.startsWith('demo-'));
-  const demoCategoryIds = new Set(demoProducts.map(product => product.categoryId));
-  const demoCategories = base.categories.filter(category => demoCategoryIds.has(category.id));
   const current = mergeProductsAdditively(
-    { ...base, products: demoProducts, categories: demoCategories },
+    { ...base, products: [], categories: [] },
     update.products, update.categories,
   );
   return { ...current, stores: update.stores, revision: update.revision, orderAcceptance: update.orderAcceptance, paymentTimeEnabled: update.paymentTimeEnabled, paymentWaitMinutes: update.paymentWaitMinutes, paymentImages: update.paymentImages };

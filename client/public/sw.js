@@ -2,8 +2,8 @@
  * La API de pedidos, autenticación, pago, comprobantes y configuración siempre
  * viaja a red; no se guarda información comercial o privada en Cache Storage.
  */
-const SHELL_CACHE='b3-public-shell-v1';
-const ASSET_CACHE='b3-public-assets-v1';
+const SHELL_CACHE='b3-public-shell-v2';
+const ASSET_CACHE='b3-public-assets-v2';
 const SHELL=['/carta','/brand/pollos-b3-logo.webp','/brand/pwa-icon-192.png','/brand/pwa-icon-512.png'];
 const API_PREFIXES=['/b3-mobile-api','/b3-mobile-config','/b3-mobile-images','/api/'];
 self.addEventListener('install',event=>{
@@ -47,7 +47,7 @@ self.addEventListener('fetch',event=>{
  }
  // Assets are immutable when hashed by Vite; standard static branding is updated online.
  const isAsset=url.pathname.startsWith('/assets/')||
-  url.pathname.startsWith('/brand/')||url.pathname.startsWith('/menu/');
+  url.pathname.startsWith('/brand/');
  if(!isAsset)return;
  event.respondWith((async()=>{
   const cached=await caches.match(request);

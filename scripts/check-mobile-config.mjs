@@ -50,7 +50,7 @@ assert.equal(publicChange.products[0].imageUrl, 'https://integrador.integra-b2g.
 
 const base = {
   products: Array.from({length: 14}, (_, i) => ({
-    id: 'demo-' + i, name: 'Ejemplo ' + i,
+    id: 'retired-' + i, name: 'Ejemplo ' + i,
     kind: i < 6 ? 'pollo' : i < 11 ? 'combo' : 'bebida',
     categoryId: i < 6 ? 'pollo' : i < 11 ? 'combo' : 'bebida',
     description: '', available: true, variants: [{id:'v',label:'V',price:20}],
@@ -61,13 +61,13 @@ const base = {
 let merged = applyMobileConfig(base,change);
 assert.equal(merged.stores.length, 1, 'Locales antiguos eliminados del estado');
 assert.equal(merged.stores[0].id, payload.stores[0].id);
-assert.equal(merged.products.length, 15, '14 existentes + 1 remoto');
-assert.equal(merged.categories.length, 3, 'Pollo utiliza categoría Menú existente');
+assert.equal(merged.products.length, 1, 'Solo producto publicado');
+assert.equal(merged.categories.length, 1, 'Solo categorías publicadas');
 merged = applyMobileConfig(merged, change);
 assert.equal(merged.products.length, 15, 'Ningún duplicado con varias consultas');
 merged = applyMobileConfig(merged, normalizeMobileConfig({...payload, stores:[], products:[]},endpoint));
 assert.equal(merged.stores.length, 0, 'La lista vacía de locales es autoritativa');
-assert.equal(merged.products.length, 14, 'Una lista oficial vacía retira todos los productos antiguos y conserva la demo');
+assert.equal(merged.products.length, 0, 'Una lista oficial vacía retira todos los productos antiguos');
 // The current Integrador revision contains exactly seven published products.
 const revision17Products = [
   {id:'fb971353-abc9-4d4c-989b-288593eafade',name:'1/2 pollo + papas',category:'Pollos',pricePen:20,
@@ -94,9 +94,9 @@ const revision17 = normalizeMobileConfig({
 const refreshed = applyMobileConfig(applyMobileConfig(base,change),revision17);
 assert.equal(refreshed.revision,17,'Revisión real del catálogo');
 assert.equal(refreshed.stores[0].id,'351f799f-2f7b-4a68-85aa-1811fb47d787');
-assert.equal(refreshed.products.length,21,'14 platos demo + exactamente los siete publicados');
+assert.equal(refreshed.products.length,7,'Exactamente los siete publicados');
 assert.deepEqual(
-  refreshed.products.filter(p=>!p.id.startsWith('demo-')).map(p=>p.id),
+  refreshed.products.map(p=>p.id),
   revision17Products.map(p=>p.id),
   'No revivir productos eliminados del catálogo anterior');
 assert.equal(refreshed.products.some(p=>p.name.toLocaleLowerCase('es-PE')==='prueba'),false,

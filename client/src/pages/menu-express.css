@@ -14,7 +14,6 @@
 .b3-website--menu .menu-search { flex:0 0 auto; }
 .b3-website--menu .category-chips { min-width:0; }
 .b3-website--menu .category-chips button { padding:10px 16px; }
-.b3-website--menu .demo-disclosure { margin-bottom:12px;padding:8px 12px;font-size:11px; }
 .b3-website--menu .product-grid-modern {gap:12px;}
 .b3-website--menu .product-card-modern {border-color:#eae9e7;border-radius:12px;}
 .b3-website--menu .product-card-modern:focus-visible {outline:3px solid var(--red);outline-offset:3px;}
@@ -51,8 +50,6 @@
   .b3-website--menu .product-card-numeral {font-size:9px;margin-bottom:5px;letter-spacing:.07em;}
   .b3-website--menu .product-card-info h3 {font-size:14px;line-height:1.2;}
   .b3-website--menu .product-card-info p {font-size:11px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;}
-  .b3-website--menu .demo-disclosure {font-size:10px;line-height:1.4;margin-bottom:8px;padding:7px 10px;}
-  .b3-website--menu .design-preview-banner {padding:5px 9px;}
 }
 @media(max-width:360px) {
   .b3-website--menu .header-address {max-width:123px;}

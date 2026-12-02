@@ -41,7 +41,6 @@ PORT=8080
 VITE_B3_API_BASE_URL=https://integrador.integra-b2g.com
 VITE_B3_USE_SAME_ORIGIN_PROXY=true
 VITE_B3_CARTA_PILOT=true
-VITE_B3_ENABLE_DESIGN_PREVIEW=false
 VITE_B3_QA_COMMERCE=false
 VITE_B3_WEB_ORDER_ENABLED=false
 ```
@@ -82,7 +81,7 @@ Resultados esperados:
 - Healthcheck 200 `ok`.
 - `/carta` y `/pedidos` sirven la SPA.
 - Splash, iconos y fotos visibles, PWA instalable con HTTPS.
-- Configuración del catálogo obtenida del Integrador (sin catálogo demo).
+- Configuración del catálogo obtenida del Integrador (catálogo oficial).
 - **No** debe existir ningún botón capaz de crear pedidos reales en esta
   primera publicación (`VITE_B3_WEB_ORDER_ENABLED=false`).
 - Revisar en móvil Android/iPhone pantalla táctil, márgenes safe-area,

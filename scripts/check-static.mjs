@@ -64,7 +64,7 @@ console.log('Carta inmersiva Pollos B3 / v1.2.0: PASS.');
 
 
 // Regression: JSX syntax must be parsed before deployment; text-pattern tests alone are insufficient.
-for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx','VideoGiroDemo.tsx']) {
+for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx']) {
   const path = new URL('../client/src/pages/' + name, import.meta.url);
   const source = ts.createSourceFile(name, fs.readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   assert.equal(source.parseDiagnostics.length, 0,
@@ -72,11 +72,8 @@ for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx','VideoGiro
   console.log('PASS sintaxis TSX:',name);
 }
 
-// Regression: the demo flag must be passed explicitly into Stories.
-assert.ok(home.includes('function Stories({ stories, onProduct, demo }'), 'Historias reciben demo');
-assert.ok(home.includes('onProduct={openById} demo={demo}/>'), 'Home pasa la señal de demostración');
 
-// Configuración móvil sin modificar la estructura de Carta ni los productos de demostración.
+// Configuración móvil autoritativa.
 assert.ok(home.includes('loadMobileConfig(abort.signal)'), 'La web consulta la API móvil');
 assert.ok(home.includes('applyMobileConfig(next, mobile.value)'), 'Los locales se reemplazan y los productos se fusionan');
 

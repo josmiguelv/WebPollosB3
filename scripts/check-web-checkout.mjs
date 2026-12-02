@@ -40,7 +40,7 @@ assert.ok(!checkout.includes('/api/admin/')&&!reservations.includes('/api/admin/
 const qa=fs.readFileSync('client/src/lib/storefront/web-qa-config.ts','utf8');
 const homepage=fs.readFileSync('client/src/pages/Home.tsx','utf8');
 assert.ok(qa.includes("import.meta.env.DEV && import.meta.env.VITE_B3_QA_COMMERCE === 'true'"), 'QA debe requerir modo desarrollo');
-assert.ok(homepage.includes('showDemoCatalog()'), 'QA excluye productos de demostración');
+assert.ok(!homepage.includes('designFixtures') && homepage.includes('applyMobileConfig(next, mobile.value)'), 'QA y producción usan catálogo oficial');
 assert.ok(fs.existsSync('scripts/qa-local.mjs') && fs.existsSync('.env.qa.example'), 'Configuración QA disponible');
 assert.ok(quote.includes('confirmImmediateAgentBeforeCreate'), 'Verificar agente conectado antes de crear pedido');
 assert.ok(view.includes('confirmImmediateAgentBeforeCreate(currentQuote)'), 'Web debe validar agente en el primer FORM');
