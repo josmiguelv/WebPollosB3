@@ -93,7 +93,7 @@ export function saveWebSession(value:B3WebSession):B3WebSession{
  const active=readWebSession(),old=readWebOrderHistory().find(x=>x.createKey===value.createKey);
  const ownsCheckout=active?.createKey===value.createKey;
  // A late response for an archived order cannot replace the new checkout.
- if(old&&terminal.has(old.stage)&&!terminal.has(value.stage))return Object.assign(value,old);
+ if(old&&(terminal.has(old.stage)&&old.stage!==value.stage||old.stage==='CONFIRMED'&&!finished.has(value.stage)))return Object.assign(value,old);
  if(finished.has(value.stage)||old){
   if(ownsCheckout&&value.kind==='immediate'&&['CONFIRMED','DELIVERED'].includes(value.stage)&&value.paymentFormSent===true)
    value.cartSettlementPending=true;
@@ -253,12 +253,17 @@ export async function submitImmediateWebOrder(s:B3WebSession):Promise<B3WebSessi
 }
 export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false):Promise<B3WebSession>{
  if(s.stage==='DELIVERED')return s;
+ const original=JSON.stringify(s);
  if(!s.interactionId)throw Error('No se recibió la interacción del pedido.');
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const response=await request('/interactions/'+s.interactionId+'/status?'+params,{
   accessKey:s.accessKey});
  if(response.interactionId!==s.interactionId||response.storeId!==s.storeId)
   throw Error('El seguimiento corresponde a otra solicitud.');
+ // Discard responses started before another action advanced the same order.
+ const latest=readWebOrder(s.createKey);
+ if(!latest)throw Error('La solicitud ya no se encuentra en esta sesión.');
+ if(JSON.stringify(latest)!==original)return Object.assign(s,latest);
  const status=String(response.status||'');
  const acceptance=response.acceptance;
  if(acceptance&&typeof acceptance==='object'&&!Array.isArray(acceptance)){
@@ -415,8 +420,12 @@ export async function retryUncertainPaymentForm(s:B3WebSession):Promise<B3WebSes
 }
 export async function readWebPaymentWindow(s:B3WebSession):Promise<B3WebSession>{
  if(!s.interactionId)return s;
+ const original=JSON.stringify(s);
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const response=await request('/interactions/'+s.interactionId+'/payment?'+params,{accessKey:s.accessKey});
+ const latest=readWebOrder(s.createKey);
+ if(!latest)throw Error('La solicitud ya no se encuentra en esta sesión.');
+ if(JSON.stringify(latest)!==original)return Object.assign(s,latest);
  if(response.status==='EXPIRED')s.stage='EXPIRED';
  if(typeof response.expiresAt==='string')s.paymentExpiresAt=response.expiresAt;
  return saveWebSession(s);

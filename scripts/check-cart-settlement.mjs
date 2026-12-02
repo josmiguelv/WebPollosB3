@@ -29,9 +29,11 @@ const make=id=>({kind:'immediate',stage:'PREPARED',appId:'app',createKey:id,acce
 save(make(id1));assert.equal(checkout().createKey,id1);
 save({...make(id1),stage:'CONFIRMED',paymentFormSent:true});assert.equal(read(),null);assert.equal(find(id1).cartSettlementPending,true);
 ack(id1);assert.equal(find(id1).cartSettlementPending,false);
-save(make(id2));save({...find(id1),stage:'CONFIRMED',outgoing:[{text:'QA'}]});
+save(make(id2));save({...find(id1),stage:'AWAITING_VERIFICATION'});assert.equal(find(id1).stage,'CONFIRMED');
+save({...find(id1),stage:'CONFIRMED',outgoing:[{text:'QA'}]});
 assert.equal(read().createKey,id2);assert.equal(find(id1).outgoing[0].text,'QA');assert.equal(find(id1).cartSettlementPending,false);
 save({...find(id1),stage:'DELIVERED',communicationClosed:true});assert.equal(read().createKey,id2);assert.equal(find(id1).stage,'DELIVERED');
 save({...make(id1),stage:'CONFIRMED'});assert.equal(find(id1).stage,'DELIVERED');
+save({...make(id1),stage:'REJECTED'});assert.equal(find(id1).stage,'DELIVERED');
 save({...make(id2),stage:'REJECTED'});assert.equal(checkout(),null);assert.equal(list().length,2);
 console.log('PASS: cart settlement, legacy recovery, rejected payments, duplicate reconciliation and isolated order sessions');
