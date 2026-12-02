@@ -26,18 +26,21 @@ for(const name of expected){
 for(const key of [
   'state="wait_first_form"','state="wait_payment"',
   'state="payment_confirmed"','state="request_cancelled"',
-  'state="products_unconfirmed"','state="delivery_unavailable"',
+  'state="products_unconfirmed"','state="delivery_unavailable"','state="order_confirmed"',
 ]){
  assert.ok(view.includes(key),'Estado visual incompleto: '+key);
 }
 assert.ok(view.includes("session?.stage==='REJECTED'&&")&&view.includes('!session.approvalMessageId&&!session.paymentFormSent&&!session.paymentMethod'),'Arte de productos no confirmados solo para rechazo previo al pago');
 assert.ok(!view.includes('sin stock|agotad'),'El rechazo del primer FORM no requiere texto específico sobre stock');
-assert.ok(view.includes("paymentScreen==='delivered'"),'Mostrar Te esperamos pronto solo cuando el pedido está entregado');
+assert.ok(view.includes("paymentScreen==='delivered'"),'Mostrar Te esperamos pronto al entregar');
 assert.ok(view.includes('state="request_cancelled"'),'Conservar ilustración oficial de despedida para entrega');
-assert.ok(!view.includes("session.stage==='CANCELLED'?<B3StateIllustration state=\"request_cancelled\""),
- 'No mostrar arte de entrega en simple cancelación');
+assert.ok(view.includes("session.stage==='CANCELLED'?<B3StateIllustration state=\"request_cancelled\""),'Despedida oficial al cancelar, sin cambiar estado a entregado');
 assert.ok(view.includes("paymentScreen==='verification'"),'Pago pendiente de verificación no equivale a confirmado');
 assert.ok(view.includes("paymentScreen==='success'"),'El arte verde solo aparece cuando el servidor confirma');
 assert.ok(css.includes('b3-ci-state-art'),'Falta presentación móvil de imágenes');
 assert.ok(!component.includes('data:image/'),'Las imágenes deben ser recursos cacheables');
 console.log('PASS: 6 imágenes oficiales y estados comerciales seguros.');
+
+assert.ok(view.includes("session.paymentMethod==='cash'?<B3StateIllustration state=\"wait_first_form\"/>:<B3StateIllustration state=\"wait_payment\"/>"),'Espera diferenciada para efectivo y digital');
+assert.ok(view.includes("session?.paymentMethod==='cash'?<B3StateIllustration state=\"order_confirmed\"/>:<B3StateIllustration state=\"payment_confirmed\"/>"),'Confirmación diferenciada para las cuatro modalidades');
+assert.ok(component.includes('<strong>Pedido</strong><b>Confirmado</b>')&&css.includes('clip-path:inset(0 0 36% 0)'),'Variante gráfica de pedido sin texto de pago recibido');

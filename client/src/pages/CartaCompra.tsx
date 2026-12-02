@@ -600,17 +600,17 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
               {paymentScreen==='verification'&&session&&<div className="b3-ci-focus-hero">
-                <B3StateIllustration state="wait_payment"/>
+                {session.paymentMethod==='cash'?<B3StateIllustration state="wait_first_form"/>:<B3StateIllustration state="wait_payment"/>}
                 <h2>{session.stage==='PAYMENT_UNCERTAIN'?'Verificando el envío':
                   session.kind==='reservation'?'Estado de pago sin verificar':
                   session.paymentMethod==='yape'||session.paymentMethod==='plin'?
-                  'Comprobante enviado':'Pago enviado a validación'}</h2>
+                  'Comprobante enviado':session.paymentMethod==='cash'?'Esperando confirmación del pedido':'Pago enviado a validación'}</h2>
                 <p>{session.stage==='PAYMENT_UNCERTAIN'?
                   'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
                   session.kind==='reservation'?
                   'El servidor registró un estado pendiente. No hay evidencia de un segundo formulario entregado al agente. Consulta con la sede antes de pagar.':
-                  'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
-                <p>No necesitas adjuntar otro comprobante mientras se verifica.</p>
+                  session.paymentMethod==='cash'?'El local está confirmando tu pedido. Pagarás en efectivo al recibirlo o recogerlo.':'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
+                {session.paymentMethod!=='cash'&&<p>No necesitas adjuntar otro comprobante mientras se verifica.</p>}
               </div>}
               {paymentScreen==='reservationRegistered'&&session&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol"><Clock3 size={40}/></div>
@@ -620,9 +620,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
-                {session?.paymentMethod==='cash'?<div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>:<B3StateIllustration state="payment_confirmed"/>}
+                {session?.paymentMethod==='cash'?<B3StateIllustration state="order_confirmed"/>:<B3StateIllustration state="payment_confirmed"/>}
                 <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
-                <p>{session?.paymentMethod==='cash'?'El agente confirmó el segundo formulario. Tu pedido está confirmado. Pagarás en efectivo al recibir o recogerlo; todavía no se ha cobrado.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
+                <p>{session?.paymentMethod==='cash'?'Tu pedido ha sido confirmado por el local. Pagarás en efectivo al recibirlo o recogerlo.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
@@ -634,6 +634,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='delivered'&&<B3CustomerActions/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
                 {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
+                  session.stage==='CANCELLED'?<B3StateIllustration state="request_cancelled"/>:
                   <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>}
                 <h2>{productsUnconfirmed?'No pudimos confirmar tu pedido':stableStatus[session.stage]}</h2>
                 <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
@@ -689,7 +690,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             <button type="button" disabled={busy} onClick={()=>run(async()=>
               displaySession(await retryUncertainPaymentForm(session)))}>
               Reintentar sin duplicar el pago <ArrowRight size={18}/></button>:
-            <button type="button" disabled><span className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando validación del pago</button>
+            <button type="button" disabled><span className="b3-ci-wait-spinner" aria-hidden="true"/> {session.paymentMethod==='cash'?'Esperando confirmación del pedido':'Esperando validación del pago'}</button>
         ):
         paymentScreen==='delivered'?
           <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:

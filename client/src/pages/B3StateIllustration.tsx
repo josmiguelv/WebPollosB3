@@ -4,7 +4,7 @@
  */
 export type B3StateArtKey =
   'delivery_unavailable'|'payment_confirmed'|'products_unconfirmed'|
-  'request_cancelled'|'wait_first_form'|'wait_payment';
+  'request_cancelled'|'wait_first_form'|'wait_payment'|'order_confirmed';
 
 const art:Record<B3StateArtKey,{src:string;alt:string}>={
   delivery_unavailable:{
@@ -14,6 +14,10 @@ const art:Record<B3StateArtKey,{src:string;alt:string}>={
   payment_confirmed:{
     src:'/brand/b3-order-states/b3_payment_confirmed_v2.png',
     alt:'Pollos B3: confirmación de pago',
+  },
+  order_confirmed:{
+    src:'/brand/b3-order-states/b3_payment_confirmed_v2.png',
+    alt:'Pollos B3: pedido confirmado, pago en efectivo al recibir',
   },
   products_unconfirmed:{
     src:'/brand/b3-order-states/b3_products_unconfirmed.avif',
@@ -35,6 +39,11 @@ const art:Record<B3StateArtKey,{src:string;alt:string}>={
 
 export function B3StateIllustration({state}: {state:B3StateArtKey}){
   const item=art[state];
+  // Reuse the supplied brand art, replacing the payment wording only for cash.
+  if(state==='order_confirmed')return <div className="b3-ci-state-art b3-ci-cash-confirmed-art" role="img" aria-label={item.alt}>
+    <img src={item.src} alt="" width={420} height={420} decoding="async" loading="eager"/>
+    <span className="b3-ci-cash-confirmed-ribbon" aria-hidden="true"><strong>Pedido</strong><b>Confirmado</b></span>
+  </div>;
   return <img className="b3-ci-state-art" src={item.src} alt={item.alt}
     width={420} height={420} decoding="async" loading="eager"/>;
 }
