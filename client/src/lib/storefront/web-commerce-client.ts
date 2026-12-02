@@ -6,7 +6,7 @@ import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
 import { storeCanReceive, storeModeEnabled, canReserveAt } from './store-reception';
-import { scheduledApproval, scheduledPayment } from './scheduled-order-forms';
+import { scheduledApproval, scheduledPayment, publicOrderCode } from './scheduled-order-forms';
 
 export type B3Mode = 'delivery'|'pickup';
 export type B3Method = 'yape'|'plin'|'cash'|'card';
@@ -330,7 +330,7 @@ function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
  const destination=s.mode==='delivery'?[s.address,s.district].filter(Boolean).join(', '):
   'Recojo en tienda';
  const rows=[
-  {variable:'Solicitud',value:s.interactionId||''},
+  {variable:'Solicitud',value:publicOrderCode(s)||''},
   {variable:'Pedido',value:s.items.map(i=>i.quantity+' × '+i.name).join(' · ')},
   {variable:'Subtotal',value:'S/ '+s.subtotal.toFixed(2)},
   {variable:'Delivery',value:'S/ '+s.deliveryFeePen.toFixed(2)},
