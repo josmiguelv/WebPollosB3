@@ -1,3 +1,5 @@
+> **Rama de depuración (fase 1):** se retira el video editorial de demostración y sus recursos estáticos. Las secciones históricas sobre esos archivos describen versiones anteriores, no instrucciones vigentes. Producción permanece intacta. Ver `docs/QA_DEPURACION_PROGRESIVA.md`.
+
 ## Despliegue Railway — listo para configurar
 
 La web/PWA de Pollos B3 está preparada para Railway mediante Docker multi-etapa
@@ -97,7 +99,7 @@ Abrir http://localhost:4321. Compilación: `npm run check && npm run build`; ser
 
 **Nota de validación en esta entrega:** el entorno donde se preparó la modificación no tenía acceso de red a npm. Se verificó la sintaxis TypeScript/JSX y el parseo CSS de forma independiente; no pudo completarse una instalación ni probarse la app React compilada. No declarar la release probada en runtime hasta ejecutar el flujo anterior en un equipo con npm accesible.
 
-Para visualizar la dirección gráfica *sin instalar paquetes*, abrir `client/design-static-preview.html`. Es una **maqueta estática**, no reproduce las interacciones del código React.
+La antigua maqueta estática se retiró en la rama de depuración; usar la aplicación React para las pruebas.
 
 ## Identidad y recursos
 

@@ -64,7 +64,7 @@ console.log('Carta inmersiva Pollos B3 / v1.2.0: PASS.');
 
 
 // Regression: JSX syntax must be parsed before deployment; text-pattern tests alone are insufficient.
-for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx','VideoGiroDemo.tsx']) {
+for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx']) {
   const path = new URL('../client/src/pages/' + name, import.meta.url);
   const source = ts.createSourceFile(name, fs.readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   assert.equal(source.parseDiagnostics.length, 0,
