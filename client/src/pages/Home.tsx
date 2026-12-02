@@ -365,7 +365,7 @@ function ProductDetail({ product, close, add }: { product: B3Product; close: () 
       <header className="b3-quantity-head"><span>TU PEDIDO · POLLOS B3</span><button ref={closeButtonRef} type="button" onClick={close} aria-label="Cerrar cantidad"><X size={23}/></button></header>
       <div className="b3-quantity-body">
         <div className="b3-quantity-product">
-          <div className="b3-quantity-photo">{product.videoUrl?<VisibleProductVideo url={product.videoUrl} poster={product.imageUrl} label={product.name}/>:product.imageUrl?<img src={product.imageUrl} alt="" decoding="async"/>:<span>B3</span>}</div>
+          <motion.div layoutId={`b3-image-${product.id}`} className="b3-quantity-photo">{product.videoUrl?<VisibleProductVideo url={product.videoUrl} poster={product.imageUrl} label={product.name}/>:product.imageUrl?<img src={product.imageUrl} alt="" decoding="async"/>:<span>B3</span>}</motion.div>
           <div className="b3-quantity-info">
             <h2 id="detail-name">{product.kind==='combo'||/combo|promo/i.test(product.categoryId)?product.name:(product.description?.trim()||product.name)}</h2>
             {(product.kind==='combo'||/combo|promo/i.test(product.categoryId))&&product.description?.trim()&&<p>{product.description}</p>}
