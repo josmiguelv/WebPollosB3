@@ -63,3 +63,12 @@ assert.ok(view.includes("session.kind==='reservation'?'payment':'opening'"),'Rec
 assert.ok(reservations.includes("['APPROVED','PAYMENT_PENDING'].includes(s.stage)"),'Aceptar estado de pago propio de reserva');
 assert.ok(view.includes('selectWebReservationPayment(latest,method)'),'Revalidar reserva y usar endpoint propio');
 console.log('PASS: catálogo visual, agente conectado, validación comercial y pago con imágenes oficiales');
+
+const paymentUI=fs.readFileSync('client/src/lib/storefront/payment-ui.ts','utf8');
+const artwork=fs.readFileSync('client/src/pages/PaymentArtwork.tsx','utf8');
+assert.ok(view.includes('cashBreakdown(paymentTotal,cashExact,cashAmount)')&&view.includes('Necesito vuelto'),'Cálculo exacto del efectivo y vuelto');
+assert.ok(view.includes('cash.amountCents/100'),'Monto enviado al FORM inmediato');
+assert.ok(artwork.includes('showModal()')&&artwork.includes('Descargar QR'),'QR oficial ampliable y descargable');
+assert.ok(paymentUI.includes('image/jpeg')&&paymentUI.includes('credentials:'),'Descarga controlada de imagen oficial');
+assert.ok(view.includes('reservationPaymentBlocked')&&reservations.includes("if(method!=='cash')"),'No aceptar transferencias de reserva sin contrato de comprobante');
+assert.ok(view.includes('validReceipt')&&view.includes('4*1024*1024'),'Comprobante inmediato validado antes del envío');

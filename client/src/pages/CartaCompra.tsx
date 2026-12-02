@@ -23,6 +23,8 @@ import type { CartItem, Delivery } from './Home';
 import { SiteLink } from '@/lib/navigation';
 import { B3CustomerActions } from './B3CustomerActions';
 import { B3StateIllustration } from './B3StateIllustration';
+import { PaymentArtwork } from './PaymentArtwork';
+import { cashBreakdown } from '@/lib/storefront/payment-ui';
 import './carta-compra.css';
 
 type Step = 'cart' | 'delivery' | 'contact' | 'payment';
@@ -53,6 +55,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
   const [chatOpen,setChatOpen]=useState(false);
   const [cashAmount,setCashAmount]=useState('');
+  const [cashExact,setCashExact]=useState(true);
   const [receipt,setReceipt]=useState<File|null>(null);
   const [receiptPreview,setReceiptPreview]=useState<string|null>(null);
   const [message,setMessage]=useState('');
@@ -131,6 +134,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     ]?.find(x=>x.method===choice)?.imageUrl||data.paymentImages?.[choice]||null
   ):null;
   const paymentImage=method?paymentArtworkFor(method):null;
+  const paymentTotal=session?session.subtotal+session.deliveryFeePen:total;
+  const cash=cashBreakdown(paymentTotal,cashExact,cashAmount);
+  const reservationPaymentBlocked=session?.kind==='reservation'&&method!==null&&(method!=='cash'||!cashExact);
+  const validReceipt=!!receipt&&['image/jpeg','image/png','image/webp'].includes(receipt.type)&&receipt.size>0&&receipt.size<=4*1024*1024;
   const validDestination=!storeCheck.loading&&validSchedule&&(mode==='pickup'?!!store:
     availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
@@ -329,21 +336,21 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   });
   const pay=()=>run(async()=>{
     if(!session||!method||!session.paymentMethods.includes(method))throw Error('Elige un método de pago habilitado.');
+    if(paymentRemaining===0)throw Error('El plazo de pago terminó. Revisa el estado de tu solicitud.');
+    if(reservationPaymentBlocked)throw Error('Este pago de reserva requiere una integración que aún no está disponible. No realices transferencias.');
+    if(method==='cash'&&!cash.valid)throw Error('Ingresa un monto válido que cubra el total del pedido.');
     if(session.kind==='reservation'){
-      if(['yape','plin'].includes(method)&&!paymentImage)throw Error('La sede no publicó los datos oficiales de este método.');
+      if(method!=='cash'||!cashExact)throw Error('Por ahora la reserva solo admite efectivo exacto al recibir.');
       const latest=await pollWebReservation(session);
       if(latest.stage!=='PAYMENT_PENDING'||!latest.paymentMethods.includes(method)){displaySession(latest);throw Error('La reserva cambió de estado. Revisa su disponibilidad de pago.');}
       displaySession(await selectWebReservationPayment(latest,method));return;
     }
     if(method==='card')throw Error('Tarjeta requiere una pasarela web validada.');
     if(method==='cash'){
-      const amount=Number(cashAmount.replace(',','.'));
-      if(!Number.isFinite(amount)||amount<session.subtotal+session.deliveryFeePen)
-        throw Error('Ingresa el monto de efectivo con el que pagarás.');
-      displaySession(await sendImmediatePayment(session,{method,cashAmount:amount}));return;
+      displaySession(await sendImmediatePayment(session,{method,cashAmount:cash.amountCents/100}));return;
     }
     if(!paymentImage)throw Error('La sede no publicó una imagen oficial de pago. No realices una transferencia sin datos verificados.');
-    if(!receipt)throw Error('Adjunta el comprobante de Yape o Plin antes de continuar.');
+    if(!receipt||!validReceipt)throw Error('Adjunta una imagen JPG, PNG o WebP de hasta 4 MB.');
     const imageUrl=await uploadWebReceipt(session,receipt);
     displaySession(await sendImmediatePayment(session,{method,imageUrl}));
     setReceipt(null);
@@ -540,10 +547,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <div className="b3-ci-buyflow-methods b3-ci-focus-methods">
                   {methods.map(m=><button key={m} type="button" disabled={m==='card'||busy}
                     className={method===m?'selected':''} aria-pressed={method===m}
-                    onClick={()=>{setMethod(m);setReceipt(null);setPaymentPanel('details');}}>
+                    onClick={()=>{setMethod(m);setReceipt(null);setCashExact(true);setCashAmount('');setError('');setPaymentPanel('details');}}>
                     {paymentArtworkFor(m)?<img className="b3-ci-payment-method-image"
                       src={paymentArtworkFor(m)!} alt="" loading="lazy"/>:<CreditCard size={22}/>}
-                    <span>{methodLabel[m]}</span><ArrowRight size={17}/>
+                    <span>{methodLabel[m]}{session.kind==='reservation'&&['yape','plin'].includes(m)&&<small className="b3-ci-method-pending">Comprobante aún no disponible</small>}</span><ArrowRight size={17}/>
                   </button>)}
                 </div>
                 {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
@@ -552,37 +559,45 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='payment'&&session&&paymentPanel==='details'&&<>
                 <div className="b3-ci-focus-inline-title">
                   <h2 className="b3-ci-focus-title">{method==='cash'?'Pago en efectivo':method?'Pagar con '+methodLabel[method]:'Elige un método'}</h2>
-                  <button type="button" className="b3-ci-focus-change" onClick={()=>{setReceipt(null);setPaymentPanel('methods');}}>
+                  <button type="button" className="b3-ci-focus-change" disabled={busy} onClick={()=>{setReceipt(null);setError('');setPaymentPanel('methods');}}>
                     Cambiar</button>
                 </div>
                 {method==='cash'&&<div className="b3-ci-buyflow-fields b3-ci-focus-cash">
-                  <p>Tu pedido debe ser confirmado por el agente. Indica cuánto efectivo entregarás.</p>
-                  {session.kind==='immediate'&&<label>Monto en efectivo
-                    <input inputMode="decimal" value={cashAmount} onChange={e=>setCashAmount(e.target.value)}
-                      placeholder="Ej. 100.00"/></label>}
+                  <p>El efectivo se entrega al recibir o recoger el pedido.</p>
+                  <div className="b3-ci-cash-choice" role="group" aria-label="Forma de pago en efectivo">
+                    <button type="button" disabled={busy} aria-pressed={cashExact} onClick={()=>{setCashExact(true);setCashAmount('');}}>Monto exacto</button>
+                    <button type="button" disabled={busy} aria-pressed={!cashExact} onClick={()=>setCashExact(false)}>Necesito vuelto</button>
+                  </div>
+                  {!cashExact&&<label>¿Con cuánto efectivo pagarás? (S/)
+                    <input inputMode="decimal" disabled={busy} value={cashAmount} onChange={e=>setCashAmount(e.target.value)} placeholder="Ej. 50.00"/>
+                  </label>}
+                  <div className="b3-ci-cash-summary" aria-live="polite">
+                    <div><span>Total del pedido</span><b>{soles(paymentTotal)}</b></div>
+                    <div><span>Efectivo a entregar</span><b>{cash.valid?soles(cash.amountCents/100):'Por indicar'}</b></div>
+                    <div><span>Tu vuelto</span><b>{cash.valid?soles(cash.changeCents/100):'—'}</b></div>
+                  </div>
+                  {!cash.valid&&!cashExact&&<p role="status">Ingresa un importe igual o superior al total, con hasta dos decimales.</p>}
+                  {session.kind==='reservation'&&<p role="status">{cashExact?'La reserva solo registra efectivo al recibir; no registra un monto entregado ni confirma dinero recibido.':'El Integrador aún no permite enviar el monto y vuelto de una reserva al agente. Elige monto exacto o cancela la solicitud.'}</p>}
                 </div>}
-                {method&&['yape','plin'].includes(method)&&<>
-                  {paymentImage?<div className="b3-ci-focus-pay-art">
-                    <a href={paymentImage} target="_blank" rel="noopener noreferrer"
-                      aria-label={'Ampliar los datos oficiales de '+methodLabel[method]}>
-                      <img src={paymentImage} alt={'Datos oficiales de '+methodLabel[method]}/>
-                    </a><p>Comprueba que el destinatario sea Pollos B3 antes de pagar.</p>
-                  </div>:<p role="alert" className="b3-ci-buyflow-error">
-                    No hay datos oficiales de este método. No efectúes pagos.</p>}
-                  {session.kind==='immediate'&&<div className="b3-ci-focus-receipt">
-                    <label className={'b3-ci-focus-upload'+(receipt?' has-file':'')}>
+                {method&&['yape','plin'].includes(method)&&(session.kind==='reservation'?
+                  <div className="b3-ci-buyflow-error" role="alert"><strong>Pago anticipado de reserva aún no disponible</strong><p>No realices transferencias. Falta habilitar el envío y validación del comprobante para reservas. Cambia a efectivo exacto si está publicado o cancela la solicitud.</p></div>:<>
+                  <div className="b3-ci-pay-total"><span>Importe a pagar</span><strong>{soles(paymentTotal)}</strong></div>
+                  {paymentImage?<PaymentArtwork url={paymentImage} label={methodLabel[method]}/>:<p role="alert" className="b3-ci-buyflow-error">No hay datos oficiales de este método. No efectúes pagos.</p>}
+                  {paymentImage&&<div className="b3-ci-focus-receipt">
+                    <label className={'b3-ci-focus-upload'+(receipt&&validReceipt?' has-file':'')}>
                       <UploadCloud size={22}/>
                       <span>{receipt?'Imagen adjunta: '+receipt.name:'Adjuntar comprobante'}</span>
-                      <small>{receipt?'Lista para enviar al agente':'Imagen JPG, PNG o WebP'}</small>
-                      <input type="file" accept="image/jpeg,image/png,image/webp"
-                        onChange={e=>setReceipt(e.target.files?.[0]||null)}/>
+                      <small>{validReceipt?'Lista para enviar al agente':'Imagen JPG, PNG o WebP · hasta 4 MB'}</small>
+                      <input type="file" disabled={busy||paymentRemaining===0} accept="image/jpeg,image/png,image/webp"
+                        onChange={e=>{const file=e.target.files?.[0]||null;if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<=0||file.size>4*1024*1024)){setReceipt(null);setError('Elige una imagen JPG, PNG o WebP de hasta 4 MB.');e.target.value='';return;}setError('');setReceipt(file);}}/>
                     </label>
-                    {receiptPreview&&<div className="b3-ci-focus-preview" role="status">
+                    {receiptPreview&&validReceipt&&<div className="b3-ci-focus-preview" role="status">
                       <img src={receiptPreview} alt="Vista previa del comprobante"/>
                       <span><CheckCircle2 size={16}/> Archivo listo. Pulsa «Enviar comprobante» abajo.</span>
                     </div>}
                   </div>}
-                </>}
+                </>)}
+                {session.kind==='reservation'&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button>}
                 {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
                   Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
@@ -658,12 +673,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         paymentScreen==='payment'?(
           paymentPanel==='methods'?
             <button type="button" disabled><CreditCard size={18}/> Elige un método arriba</button>:
-            <button type="button" disabled={busy||!method||method==='card'||
-              (['yape','plin'].includes(method)&&(!paymentImage||(session.kind==='immediate'&&!receipt)))}
+            <button type="button" disabled={busy||!method||method==='card'||paymentRemaining===0||reservationPaymentBlocked||
+              (method==='cash'&&!cash.valid)||(['yape','plin'].includes(method)&&(!paymentImage||!validReceipt))}
               onClick={pay}>
-              {busy?'Enviando comprobante…':
-                method==='cash'?'Enviar método al agente':
-                session.kind==='reservation'?'Registrar método de pago':'Enviar comprobante a validar'}
+              {busy?'Procesando…':reservationPaymentBlocked?'Pago no disponible':
+                method==='cash'?(session.kind==='reservation'?'Confirmar efectivo al recibir':'Confirmar efectivo y vuelto'):'Enviar comprobante a validar'}
               <ArrowRight size={18}/>
             </button>
         ):

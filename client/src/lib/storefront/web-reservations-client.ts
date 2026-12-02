@@ -187,7 +187,7 @@ export async function selectWebReservationPayment(s:B3WebSession,method:B3Method
  if(s.kind!=='reservation'||!['APPROVED','PAYMENT_PENDING'].includes(s.stage)||!s.reservationId)
   throw Error('La reserva todavía no está aprobada para pagar.');
  if(!s.paymentMethods.includes(method))throw Error('El método no está publicado para esta sede.');
- if(method==='card')throw Error('La web no tiene una pasarela de tarjeta verificada.');
+ if(method!=='cash')throw Error('El contrato de reservas todavía no permite enviar y validar comprobantes. No realices pagos anticipados.');
  const result=await api('/reservations/'+s.reservationId+'/payment','POST',
   {appId:s.appId,method},s.accessKey);
  s.paymentMethod=method;
