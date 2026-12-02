@@ -11,6 +11,7 @@ import { SiteLink, navigate, useRoute, pageTitles, B3_CARTA_PILOT } from '@/lib/
 import { AboutPage, AccountPage, CartPage, CheckoutPage, CommercialHero, FeaturedIntro, HelpPage, HomePathways, NotFoundPage, OrdersPage, PromotionsPage } from './CommercialViews';
 import './premium.css';
 import './menu-express.css';
+import './quantity-popup.css';
 import { CartaInmersiva } from './CartaInmersiva';
 import { RecommendedComboModal } from './RecommendedComboModal';
 import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
@@ -286,7 +287,9 @@ function Stories({ stories, onProduct, demo }: { stories: B3Story[]; onProduct: 
 }
 
 function ProductDetail({ product, close, add }: { product: B3Product; close: () => void; add: (item: CartItem, id: string) => void }) {
-  const [variant, setVariant] = useState(product.variants.find(v => v.available !== false)?.id || product.variants[0].id);
+  const availableVariants=product.variants.filter(v=>v.available!==false&&Number.isFinite(v.price)&&v.price>=0);
+  const [variant, setVariant] = useState(availableVariants[0]?.id || '');
+  const addedRef=useRef(false);
   const [creams, setCreams] = useState<string[]>([]);
   const [extras, setExtras] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
@@ -341,30 +344,38 @@ function ProductDetail({ product, close, add }: { product: B3Product; close: () 
       if(focused?.isConnected)focused.focus({preventScroll:true});
     };
   },[close]);
-  const pick = product.variants.find(v => v.id === variant) || product.variants[0];
-  const extraItems = (product.extras || []).filter(x => extras.includes(x.id));
-  const sauceItems = (product.sauces || []).filter(x => creams.includes(x.id));
-  const unit = pick.price + [...extraItems, ...sauceItems].reduce((sum, x) => sum + x.price, 0);
+  const pick = availableVariants.find(v => v.id === variant) || availableVariants[0];
+  const extraItems = (product.extras || []).filter(x => x.available !== false && extras.includes(x.id));
+  const sauceItems = (product.sauces || []).filter(x => x.available !== false && creams.includes(x.id));
+  const unit = (pick?.price??0) + [...extraItems, ...sauceItems].reduce((sum, x) => sum + x.price, 0);
   const onCream = (id: string) => { setWarn(''); setCreams(old => old.includes(id) ? old.filter(x => x !== id) : old.length >= (product.sauceLimit ?? 3) ? (setWarn(`Puedes elegir hasta ${product.sauceLimit ?? 3} cremas.`), old) : [...old, id]); };
   const addCurrent = () => {
+    if(addedRef.current||!product.available||!pick||!Number.isFinite(unit)||unit<0)return;
+    addedRef.current=true;
     const options = [...sauceItems.map(x => x.label), ...extraItems.map(x => x.label)];
-    add({ key: [product.id, variant, ...[...creams, ...extras].sort()].join('::'), productId: product.id, name: product.name, variant: pick.label, extras: options, unit, qty }, product.id);
+    add({ key: [product.id, pick.id, ...[...sauceItems,...extraItems].map(x=>x.id).sort()].join('::'), productId: product.id, name: product.name, variant: pick.label, extras: options, unit, qty }, product.id);
     if ('vibrate' in navigator) navigator.vibrate?.(15);
     close();
   };
-  return createPortal(<motion.div className="detail-backdrop b3-product-modal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="presentation">
-    <motion.section ref={sheetRef} className="detail-sheet" role="dialog" aria-modal="true"
+  return createPortal(<motion.div className="b3-quantity-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="presentation">
+    <motion.section ref={sheetRef} className="b3-quantity-sheet" role="dialog" aria-modal="true"
       aria-labelledby="detail-name" tabIndex={-1}
-      initial={{ y: 45, opacity: .8 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
-      transition={{ duration: .48, ease: [.2, .75, .2, 1] }}>
-      <button ref={closeButtonRef} type="button" className="floating-close" onClick={close} aria-label="Cerrar ficha"><X size={21}/></button>
-      <button type="button" className="detail-share-button" onClick={()=>void shareProduct()}
-        aria-label={`Compartir ${product.name}`}><Share2 size={19}/><span>Compartir</span></button>
-      <motion.div layoutId={`b3-image-${product.id}`} transition={{ type: 'tween', duration: .48 }} className="detail-media"><ProductArt product={product} isDetail/>{product.id.startsWith('demo-') ? <span className="detail-photo-note">FOTOGRAFÍA REFERENCIAL · NO ES PRODUCTO OFICIAL</span> : !product.imageUrl && <span className="detail-photo-note">ILUSTRACIÓN CONCEPTUAL · FOTO OFICIAL POR CONECTAR</span>}</motion.div>
-      <div className="detail-body"><p className="section-index">¿QUÉ LLEVA? · POLLOS B3</p><h2 id="detail-name">{product.name}</h2><p className="detail-description">{product.description}</p>
-        {shareOptions&&<div className="detail-share-options" role="group" aria-label="Opciones para compartir el producto">
+      initial={{ y: 16, opacity: .8 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
+      transition={{ duration: .2, ease: [.2, .75, .2, 1] }}>
+      <header className="b3-quantity-head"><span>TU PEDIDO · POLLOS B3</span><button ref={closeButtonRef} type="button" onClick={close} aria-label="Cerrar cantidad"><X size={23}/></button></header>
+      <div className="b3-quantity-body">
+        <div className="b3-quantity-product">
+          <div className="b3-quantity-photo">{product.videoUrl?<VisibleProductVideo url={product.videoUrl} poster={product.imageUrl} label={product.name}/>:product.imageUrl?<img src={product.imageUrl} alt="" decoding="async"/>:<span>B3</span>}</div>
+          <div className="b3-quantity-info">
+            <h2 id="detail-name">{product.kind==='combo'||/combo|promo/i.test(product.categoryId)?product.name:(product.description?.trim()||product.name)}</h2>
+            {(product.kind==='combo'||/combo|promo/i.test(product.categoryId))&&product.description?.trim()&&<p>{product.description}</p>}
+            <strong>{pick?soles(unit):'No disponible'}</strong>
+          </div>
+        </div>
+        <button type="button" className="b3-quantity-share" onClick={()=>void shareProduct()} aria-label={`Compartir ${product.name}`}><Share2 size={16}/> Compartir</button>
+        {shareOptions&&<div className="b3-quantity-share-options" role="group" aria-label="Opciones para compartir el producto">
           <p>Comparte este plato por la aplicación que prefieras.</p>
-          <div className="detail-share-links">
+          <div className="b3-quantity-share-links">
             <a href={`https://wa.me/?text=${encodeURIComponent(shareText+' '+productLink)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
             <a href={`https://t.me/share/url?url=${encodeURIComponent(productLink)}&text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">Telegram</a>
             <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(productLink)}`} target="_blank" rel="noopener noreferrer">Facebook</a>
@@ -373,13 +384,16 @@ function ProductDetail({ product, close, add }: { product: B3Product; close: () 
           </div>
           <small>Para Instagram u otras redes, utiliza Compartir en tu celular o copia el enlace.</small>
           {shareFeedback&&<p role="status">{shareFeedback}</p>}
-          <input className="detail-share-url" aria-label="Enlace del producto" readOnly value={productLink} onFocus={e=>e.currentTarget.select()}/>
+          <input className="b3-quantity-share-url" aria-label="Enlace del producto" readOnly value={productLink} onFocus={e=>e.currentTarget.select()}/>
         </div>}
-        <fieldset className="option-set"><legend>Selecciona tu presentación <span>01</span></legend><div className="option-choices">{product.variants.map(x => <button type="button" disabled={x.available === false} className={`option-pill ${variant === x.id ? 'is-picked' : ''}`} key={x.id} onClick={() => { setVariant(x.id); navigator.vibrate?.(8); }}><b>{x.label}</b><span>{soles(x.price)}</span></button>)}</div></fieldset>
-        {!!product.sauces?.length && <fieldset className="option-set"><legend>Elige tus cremas <span>HASTA {product.sauceLimit ?? 3}</span></legend><div className="chip-choices">{product.sauces.filter(x => x.available !== false).map(x => <button type="button" className={`chip ${creams.includes(x.id) ? 'is-picked' : ''}`} key={x.id} onClick={() => onCream(x.id)}>{creams.includes(x.id) ? <Check size={15}/> : <Plus size={15}/>} {x.label}{x.price > 0 && ` +${soles(x.price)}`}</button>)}</div>{warn && <p className="option-warning" role="alert">{warn}</p>}</fieldset>}
-        {!!product.extras?.length && <fieldset className="option-set"><legend>¿Algo adicional? <span>OPCIONAL</span></legend><div className="chip-choices">{product.extras.filter(x => x.available !== false).map(x => <button type="button" className={`chip ${extras.includes(x.id) ? 'is-picked' : ''}`} key={x.id} onClick={() => setExtras(old => old.includes(x.id) ? old.filter(v => v !== x.id) : [...old, x.id])}>{extras.includes(x.id) ? <Check size={15}/> : <Plus size={15}/>} {x.label} +{soles(x.price)}</button>)}</div></fieldset>}
+        {availableVariants.length>1&&<fieldset className="b3-quantity-options"><legend>Presentación</legend><div className="b3-quantity-choices">{availableVariants.map(x => <button type="button" disabled={x.available === false} className={`b3-quantity-choice ${variant === x.id ? 'is-picked' : ''}`} aria-pressed={variant===x.id} key={x.id} onClick={() => { setVariant(x.id); navigator.vibrate?.(8); }}><b>{x.label}</b><span>{soles(x.price)}</span></button>)}</div></fieldset>}
+        {!!product.sauces?.length && <fieldset className="b3-quantity-options"><legend>Elige tus cremas <span>HASTA {product.sauceLimit ?? 3}</span></legend><div className="b3-quantity-choices">{product.sauces.filter(x => x.available !== false).map(x => <button type="button" className={`b3-quantity-choice ${creams.includes(x.id) ? 'is-picked' : ''}`} key={x.id} onClick={() => onCream(x.id)}>{creams.includes(x.id) ? <Check size={15}/> : <Plus size={15}/>} {x.label}{x.price > 0 && ` +${soles(x.price)}`}</button>)}</div>{warn && <p className="option-warning" role="alert">{warn}</p>}</fieldset>}
+        {!!product.extras?.length && <fieldset className="b3-quantity-options"><legend>¿Algo adicional? <span>OPCIONAL</span></legend><div className="b3-quantity-choices">{product.extras.filter(x => x.available !== false).map(x => <button type="button" className={`b3-quantity-choice ${extras.includes(x.id) ? 'is-picked' : ''}`} key={x.id} onClick={() => setExtras(old => old.includes(x.id) ? old.filter(v => v !== x.id) : [...old, x.id])}>{extras.includes(x.id) ? <Check size={15}/> : <Plus size={15}/>} {x.label} +{soles(x.price)}</button>)}</div></fieldset>}
       </div>
-      <div className="detail-order"><div className="quantity-picker"><button onClick={() => setQty(q => Math.max(1, q - 1))} aria-label="Disminuir cantidad"><Minus size={17}/></button><b>{qty}</b><button onClick={() => setQty(q => Math.min(99, q + 1))} aria-label="Aumentar cantidad"><Plus size={17}/></button></div><button className="b3-pill b3-pill--red detail-add" disabled={!product.available || pick.available === false} onClick={addCurrent}>AGREGAR <AnimatePresence mode="wait"><motion.span key={unit * qty} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -8, opacity: 0 }}>{soles(unit * qty)}</motion.span></AnimatePresence><ArrowRight size={17}/></button></div>
+      <footer className="b3-quantity-footer">
+        <div className="b3-quantity-row"><span>Cantidad</span><div className="b3-quantity-stepper"><button type="button" disabled={qty<=1} onClick={()=>setQty(q=>Math.max(1,q-1))} aria-label="Disminuir cantidad"><Minus size={20}/></button><output aria-live="polite">{qty}</output><button type="button" disabled={qty>=99} onClick={()=>setQty(q=>Math.min(99,q+1))} aria-label="Aumentar cantidad"><Plus size={20}/></button></div></div>
+        <button type="button" className="b3-quantity-confirm detail-add" disabled={!product.available||!pick} onClick={addCurrent}><span>Agregar al pedido</span><strong aria-live="polite">{soles(unit*qty)}</strong></button>
+      </footer>
     </motion.section>
   </motion.div>,document.body);
 }
@@ -497,7 +511,7 @@ export default function Home() {
     if (route === '/carta') {
       if (reduceMotion()) { setCartArrival(sequence => sequence + 1); return; }
       const source = document.querySelector<HTMLElement>('.detail-add')
-        || document.querySelector<HTMLElement>('.detail-media');
+        || document.querySelector<HTMLElement>('.b3-quantity-photo');
       const panel = document.querySelector<HTMLElement>('.b3-ci-shell');
       const footer = document.querySelector<HTMLElement>('.b3-ci-buybar');
       const start = source?.getBoundingClientRect();
@@ -542,7 +556,7 @@ export default function Home() {
       return;
     }
     if (reduceMotion()) return;
-    const source = document.querySelector(`[data-product-id="${productId}"]`) || document.querySelector('.detail-media');
+    const source = document.querySelector(`[data-product-id="${productId}"]`) || document.querySelector('.b3-quantity-photo');
     const target = (B3_CARTA_PILOT ? document.querySelector('.b3-ci-cart') : null) || document.querySelector('.header-cart') || document.querySelector('.cart-floating-modern');
     if (!target) return;
     const a = source?.getBoundingClientRect() || {left:innerWidth/2,top:innerHeight/2,width:0,height:0};
@@ -558,7 +572,8 @@ export default function Home() {
   };
   const quickAdd = (product:B3Product,quantity=1) => {
     const variants=product.variants.filter(v=>v.available!==false);
-    if(!product.available||variants.length!==1){setOpenProduct(product);return;}
+    if(!product.available)return;
+    if(variants.length!==1||product.sauces?.some(x=>x.available!==false)||product.extras?.some(x=>x.available!==false)){setOpenProduct(product);return;}
     const variant=variants[0];
     addToCart({key:[product.id,variant.id].join('::'),productId:product.id,
       name:product.name,variant:variant.label,unit:variant.price,extras:[],qty:Math.min(99,Math.max(1,quantity))},product.id);

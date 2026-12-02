@@ -307,7 +307,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   };
   const mainButton = (product: B3Product, extraClass = '') => {
     const variants=product.variants.filter(v=>v.available!==false);
-    const oneTap=available(product)&&variants.length===1;
+    const oneTap=available(product)&&variants.length===1&&!product.sauces?.some(x=>x.available!==false)&&!product.extras?.some(x=>x.available!==false);
     return <div className="b3-ci-add-actions">
       <button type="button" className={`b3-ci-add ${extraClass}`}
         disabled={!available(product)} onClick={() => oneTap?onQuickAdd(product):onOpen(product)}>
@@ -373,7 +373,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
           <h1 id="b3-ci-lead-title">{isComboOrPromotion(lead,categories.find(c=>c.id===lead.categoryId)?.name)?lead.name:(lead.description?.trim()||lead.name)}</h1>
           {isComboOrPromotion(lead,categories.find(c=>c.id===lead.categoryId)?.name)&&lead.description?.trim()&&
             <p className="b3-ci-lead-description">{lead.description}</p>}
-          <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button><button className="b3-ci-secondary" onClick={() => onOpen(lead)}>Ver detalles</button></div>
+          <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button></div>
         </section>}
         {recommendedCombos.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Recomendados</h2><span>Desliza para ver combos <ChevronDown size={14}/></span></div>

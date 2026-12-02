@@ -17,7 +17,7 @@ for(const [name,source,token] of [
  ['Ancho móvil centrado',styles,'.b3-ci-shell{max-width:480px}'],
  ['Datos oficiales desde adaptador',catalog,'loadPublicCatalog'],
  ['FLIP',carta,"layoutId: 'b3-image-' + product.id"],
- ['Modal de personalización',home,'<ProductDetail'],
+ ['Popup compacto de cantidad',home,'<ProductDetail'],
  ['Giro Canvas',home,'<SpinCanvas'],
  ['Historias',home,'4500'],
  ['Carrito animado',home,'flyToCart'],
