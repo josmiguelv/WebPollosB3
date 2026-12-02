@@ -35,9 +35,9 @@ const labels:Record<Step,string> = {
 };
 const methodLabel:Record<B3Method,string>={yape:'Yape',plin:'Plin',cash:'Efectivo',card:'Tarjeta'};
 type Props={cart:CartItem[];total:number;data:B3Catalog|null;delivery:Delivery;demo:boolean;
-  setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void};
-export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose}:Props){
-  const [step,setStep]=useState<Step>('cart');
+  setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void;trackingOverlay?:boolean;initialChat?:boolean};
+export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose,trackingOverlay=false,initialChat=false}:Props){
+  const [step,setStep]=useState<Step>(()=>trackingOverlay&&readWebSession()?'payment':'cart');
   const [mode,setMode]=useState<'delivery'|'pickup'>(delivery.mode);
   const [schedule,setSchedule]=useState<'now'|'later'>('now');
   const [date,setDate]=useState('');
@@ -54,7 +54,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [session,setSession]=useState<B3WebSession|null>(()=>readWebSession());
   const [method,setMethod]=useState<B3Method|null>(null);
   const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
-  const [chatOpen,setChatOpen]=useState(false);
+  const [chatOpen,setChatOpen]=useState(initialChat);
   const [cashAmount,setCashAmount]=useState('');
   const [cashExact,setCashExact]=useState(true);
   const [receipt,setReceipt]=useState<File|null>(null);
@@ -351,6 +351,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     setReceipt(null);
   });
   const newOrder=()=>{
+    if(trackingOverlay){onClose();return;}
     if(session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
     clearFinishedWebSession();setSession(null);setQuote(null);setReservationQuote(null);
     setValidatedKey('');setMethod(null);setPaymentPanel('methods');setChatOpen(false);setReceipt(null);setError('');setNotice('');setStep('cart');
@@ -385,7 +386,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(step==='payment'&&session?.stage==='PAYMENT_PENDING'&&paymentPanel==='details'){
       setPaymentPanel('methods');return;
     }
-    if(step==='payment'&&pending){setChatOpen(false);onClose();return;}
+    if(step==='payment'&&(pending||trackingOverlay)){setChatOpen(false);onClose();return;}
     if(index===0)onClose();else setStep(steps[index-1]);
   };
   const allMessages=[
@@ -393,7 +394,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:undefined as string|undefined})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   useEffect(()=>{
-    window.scrollTo({top:0,behavior:'instant'});
+    if(!trackingOverlay)window.scrollTo({top:0,behavior:'instant'});
     mainRef.current?.scrollTo({top:0,behavior:'instant'});
   },[step,paymentScreen,paymentPanel]);
   useEffect(()=>{if(paymentScreen!=='payment')setPaymentPanel('methods');},[paymentScreen]);
@@ -616,21 +617,19 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>Reserva registrada</h2>
                 <p>El Integrador informa que la reserva está confirmada, pero no se ha verificado el envío del segundo formulario ni la confirmación del pago. No se acredita dinero recibido.</p>
                 <p>Consulta con el agente antes de pagar o preparar otra solicitud.</p>
-                <SiteLink className="b3-ci-focus-orders" to="/pedidos">Consultar seguimiento <ArrowRight size={18}/></SiteLink>
+                {trackingOverlay?<button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onClose}>Mis pedidos <ArrowRight size={18}/></button>:<SiteLink className="b3-ci-focus-orders" to="/pedidos">Consultar seguimiento <ArrowRight size={18}/></SiteLink>}
               </div>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
                 {session?.paymentMethod==='cash'?<div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>:<B3StateIllustration state="payment_confirmed"/>}
                 <h2>{session?.kind==='reservation'?'Reserva confirmada':'Pago validado'}</h2>
                 <p>{session?.paymentMethod==='cash'?'El agente confirmó tu pedido. Pagarás en efectivo al recibir o recogerlo; todavía no se ha cobrado.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
-                <SiteLink className="b3-ci-focus-orders" to="/pedidos">
-                  Consultar seguimiento <ArrowRight size={18}/>
-                </SiteLink>
+                {trackingOverlay?<button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onClose}>Mis pedidos <ArrowRight size={18}/></button>:<SiteLink className="b3-ci-focus-orders" to="/pedidos">Consultar seguimiento <ArrowRight size={18}/></SiteLink>}
               </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="request_cancelled"/>
                 <h2>¡Pedido entregado!</h2>
                 <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
-                <SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>
+                {trackingOverlay?<button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onClose}>Mis pedidos <ArrowRight size={18}/></button>:<SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>}
               </div>}
               {paymentScreen==='delivered'&&<B3CustomerActions/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">

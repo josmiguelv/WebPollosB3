@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowUp, Check, ChevronDown, Clapperboard, List, Plus, Search, Settings2, ShoppingBag, Type, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, ChevronDown, Clapperboard, List, Plus, Search, Settings2, ShoppingBag, ClipboardList, X } from 'lucide-react';
 import type { B3Catalog, B3Product } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import { B3_CARTA_PILOT } from '@/lib/navigation';
 import { CartaCompra } from './CartaCompra';
+import { OrdersTrackingPopup } from './OrdersTrackingPopup';
+import { readWebSession } from '@/lib/storefront/web-commerce-client';
+import { isTrackableOrder } from './WebOrdersLive';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
 import './carta-inmersiva.css';
@@ -203,7 +206,15 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const cartCount=cart.reduce((sum,item)=>sum+item.qty,0);
   const openPurchase=()=>{setPurchaseOpen(true);window.scrollTo({top:0,behavior:'instant'});};
   const [searchOpen, setSearchOpen] = useState(false);
-  const [largeText, setLargeText] = useState(false);
+  const [trackingOpen,setTrackingOpen]=useState(false);
+  const [activeOrders,setActiveOrders]=useState(()=>isTrackableOrder(readWebSession())?1:0);
+  const updateOrderCount=()=>setActiveOrders(isTrackableOrder(readWebSession())?1:0);
+  useEffect(()=>{
+    updateOrderCount();
+    window.addEventListener('focus',updateOrderCount);
+    document.addEventListener('visibilitychange',updateOrderCount);
+    return ()=>{window.removeEventListener('focus',updateOrderCount);document.removeEventListener('visibilitychange',updateOrderCount);};
+  },[purchaseOpen,trackingOpen]);
   const [lightTheme, setLightTheme] = useState(false);
   const [categorySheet, setCategorySheet] = useState(false);
   const [activeCategory, setActiveCategory] = useState('');
@@ -318,13 +329,13 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
     </div>;
   };
 
-  return <div className={`b3-ci-shell ${largeText ? 'b3-ci-large-text' : ''} ${lightTheme ? 'b3-ci-light' : ''}`}>
+  return <div className={`b3-ci-shell ${lightTheme ? 'b3-ci-light' : ''}`}>
     {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
     <header className="b3-ci-header">
       <SiteLink className="b3-ci-brand" to={B3_CARTA_PILOT ? '/carta' : '/'} aria-label={B3_CARTA_PILOT ? 'Pollos B3, carta' : 'Ir al inicio de Pollos B3'}><img src="/brand/pollos-b3-logo.png" alt="Pollos B3"/></SiteLink>
       <div className="b3-ci-tools">
         <button aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar plato'} aria-expanded={searchOpen} title="Buscar" onClick={() => setSearchOpen(open => !open)}><Search size={21}/></button>
-        <button aria-label={largeText ? 'Usar texto normal' : 'Aumentar texto'} aria-pressed={largeText} title="Tamaño de letra" onClick={() => setLargeText(old => !old)}><Type size={23}/></button>
+        <button type="button" className="b3-ci-tracking-trigger" aria-label={`Mis pedidos, ${activeOrders} en seguimiento`} aria-haspopup="dialog" aria-expanded={trackingOpen} title="Seguimiento de pedidos" onClick={()=>setTrackingOpen(true)}><ClipboardList size={22}/>{activeOrders>0&&<span aria-hidden="true">{activeOrders}</span>}</button>
         <button aria-label={lightTheme ? 'Activar fondo oscuro' : 'Activar fondo claro'} aria-pressed={lightTheme} title="Alternar apariencia" onClick={() => setLightTheme(old => !old)}><Settings2 size={22}/></button>
         <button className="b3-ci-cart" aria-label={`Abrir carrito, ${cartCount} productos`} onClick={openPurchase}><ShoppingBag size={21}/>{cartCount > 0 && <span>{cartCount}</span>}</button>
       </div>
@@ -422,5 +433,6 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
       </motion.section>
     </motion.div>}</AnimatePresence>
     </>}
+    {trackingOpen&&!purchaseOpen&&<OrdersTrackingPopup cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onCountChange={setActiveOrders} onClose={()=>setTrackingOpen(false)}/>}
   </div>;
 }
