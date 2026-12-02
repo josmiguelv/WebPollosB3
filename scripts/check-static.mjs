@@ -55,7 +55,7 @@ assert.ok(home.includes("route==='/carta'&& <CartaInmersiva"),'Carta inmersiva i
 assert.ok(!home.includes('function MenuSection('),'Se eliminó la Carta anterior del render');
 assert.ok(ci.includes('b3-ci-shell')&&ci.includes('b3-ci-lead')&&ci.includes('b3-ci-dish'),'Carta vertical gastronómica');
 assert.ok(ci.includes('b3-ci-sheet') && ci.includes('b3-ci-chips'),'Selector inferior de categorías');
-assert.ok(ci.includes('setSearchOpen')&&ci.includes('setLargeText')&&ci.includes('setLightTheme'),'Controles funcionales');
+assert.ok(ci.includes('setSearchOpen')&&ci.includes('setTrackingOpen')&&!ci.includes('setLightTheme'),'Controles funcionales: buscador, seguimiento y tema oscuro fijo');
 assert.ok(ci.includes("layoutId: 'b3-image-' + product.id"),'FLIP preservado');
 assert.ok(ciCss.includes('max-width:656px')&&ciCss.includes('.b3-website--menu'),'Diseño central limitado a Carta');
 assert.ok(home.includes("route==='/locales'&& <><CommercialHero"),'Locales intacto');
@@ -64,7 +64,7 @@ console.log('Carta inmersiva Pollos B3 / v1.2.0: PASS.');
 
 
 // Regression: JSX syntax must be parsed before deployment; text-pattern tests alone are insufficient.
-for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx','VideoGiroDemo.tsx']) {
+for (const name of ['Home.tsx','CartaInmersiva.tsx','CartaCompra.tsx']) {
   const path = new URL('../client/src/pages/' + name, import.meta.url);
   const source = ts.createSourceFile(name, fs.readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   assert.equal(source.parseDiagnostics.length, 0,

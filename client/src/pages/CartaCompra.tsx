@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
-import { validateWebCheckout, confirmImmediateAgentBeforeCreate, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
+import { validateWebCheckout, confirmImmediateAgentBeforeCreate, checkStoreAgent, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
+import { loadMobileConfig } from '@/lib/storefront/mobile-config';
+import { storeReceptionPhase, storeCanReceive, storeModeEnabled, reservationTime, canReserveAt } from '@/lib/storefront/store-reception';
+import type { B3Store } from '@/lib/storefront/catalog';
 import {
-  readWebSession, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
+  readCheckoutSession, readWebOrder, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
   readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, closeDeliveredWebOrder,
   retryUncertainPaymentForm,
@@ -13,13 +16,15 @@ import {
 } from '@/lib/storefront/web-commerce-client';
 import {
   quoteWebReservation, prepareWebReservation, submitWebReservation,
-  pollWebReservation, selectWebReservationPayment, type ReservationQuote,
+  pollWebReservation, type ReservationQuote,
 } from '@/lib/storefront/web-reservations-client';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
-import { SiteLink } from '@/lib/navigation';
 import { B3CustomerActions } from './B3CustomerActions';
 import { B3StateIllustration } from './B3StateIllustration';
+import { PaymentArtwork } from './PaymentArtwork';
+import { cashBreakdown } from '@/lib/storefront/payment-ui';
+import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 import './carta-compra.css';
 
 type Step = 'cart' | 'delivery' | 'contact' | 'payment';
@@ -29,9 +34,9 @@ const labels:Record<Step,string> = {
 };
 const methodLabel:Record<B3Method,string>={yape:'Yape',plin:'Plin',cash:'Efectivo',card:'Tarjeta'};
 type Props={cart:CartItem[];total:number;data:B3Catalog|null;delivery:Delivery;demo:boolean;
-  setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void};
-export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose}:Props){
-  const [step,setStep]=useState<Step>('cart');
+  setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void;onTracking?:()=>void;trackingOverlay?:boolean;initialChat?:boolean;orderKey?:string};
+export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose,onTracking,trackingOverlay=false,initialChat=false,orderKey}:Props){
+  const [step,setStep]=useState<Step>(()=>(orderKey?readWebOrder(orderKey):readCheckoutSession())?'payment':'cart');
   const [mode,setMode]=useState<'delivery'|'pickup'>(delivery.mode);
   const [schedule,setSchedule]=useState<'now'|'later'>('now');
   const [date,setDate]=useState('');
@@ -45,16 +50,19 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [quote,setQuote]=useState<CheckoutQuote|null>(null);
   const [reservationQuote,setReservationQuote]=useState<ReservationQuote|null>(null);
   const [validatedKey,setValidatedKey]=useState('');
-  const [session,setSession]=useState<B3WebSession|null>(()=>readWebSession());
+  const [session,setSession]=useState<B3WebSession|null>(()=>orderKey?readWebOrder(orderKey):readCheckoutSession());
   const [method,setMethod]=useState<B3Method|null>(null);
   const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
-  const [chatOpen,setChatOpen]=useState(false);
+  const [chatOpen,setChatOpen]=useState(initialChat);
   const [cashAmount,setCashAmount]=useState('');
+  const [cashExact,setCashExact]=useState(true);
   const [receipt,setReceipt]=useState<File|null>(null);
   const [receiptPreview,setReceiptPreview]=useState<string|null>(null);
   const [message,setMessage]=useState('');
   const [clock,setClock]=useState(Date.now());
   const [locating,setLocating]=useState(false);
+  const locationGeneration=useRef(0);
+  const [storeCheck,setStoreCheck]=useState<{loading:boolean;stores:B3Store[];agents:Record<string,boolean>;message:string}>({loading:true,stores:[],agents:{},message:''});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
@@ -72,12 +80,48 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const index=steps.indexOf(step);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
   const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
-  const stores=(data?.stores||[]).filter(s=>s.available!==false&&s.pickupEnabled!==false&&(schedule==='later'||s.open!==false));
-  const store=stores.find(s=>s.id===storeId);
+  useEffect(()=>{
+    if(step!=='delivery')return;
+    let active=true,checking=false;
+    const controller=new AbortController();
+    const refresh=async()=>{
+      if(checking)return;checking=true;
+      setStoreCheck(old=>({...old,loading:true,message:''}));
+      try{
+        const live=await loadMobileConfig(controller.signal);
+        if(live.revision!==data?.revision)throw Error('La carta cambió. Recarga la página para revisar tu pedido.');
+        const candidates=live.stores.filter(s=>storeModeEnabled(s,mode)&&storeCanReceive(s)&&
+          (mode!=='delivery'||s.consultOrderAvailability===true)&&(schedule!=='later'||s.reservationEnabled===true));
+        const entries=await Promise.all(candidates.map(async s=>{
+          try{return [s.id,await checkStoreAgent(s.id,controller.signal)] as const;}
+          catch{return [s.id,false] as const;}
+        }));
+        if(active)setStoreCheck({loading:false,stores:live.stores,agents:Object.fromEntries(entries),message:''});
+      }catch(e){if(active)setStoreCheck({loading:false,stores:[],agents:{},message:e instanceof Error?e.message:'No pudimos consultar las sedes.'});}
+      finally{checking=false;}
+    };
+    void refresh();
+    const timer=window.setInterval(()=>void refresh(),30000);
+    return ()=>{active=false;controller.abort();window.clearInterval(timer);};
+  },[step,mode,schedule,data?.revision]);
+  const eligible=(s:B3Store)=>storeModeEnabled(s,mode)&&storeCanReceive(s)&&
+    (mode!=='delivery'||s.consultOrderAvailability===true)&&storeCheck.agents[s.id]===true&&
+    (schedule!=='later'||s.reservationEnabled===true&&(!date||!time||canReserveAt(s,date,time)));
+  const stores=storeCheck.stores.filter(s=>storeModeEnabled(s,'pickup'));
+  const store=stores.find(s=>s.id===storeId&&eligible(s));
+  const availableDelivery=storeCheck.stores.some(eligible);
+  const validSchedule=schedule==='now'||(Number.isFinite(reservationTime(date,time))&&reservationTime(date,time)>Date.now());
+  const storeStatus=(s:B3Store)=>!storeCanReceive(s)?'Fuera del horario de recepción':
+    schedule==='later'&&s.reservationEnabled!==true?'Sin pedidos programados':
+    storeCheck.loading?'Consultando agente…':!storeCheck.agents[s.id]?'Sin agente disponible':
+    schedule==='later'&&date&&time&&!canReserveAt(s,date,time)?'Horario no disponible':
+    storeReceptionPhase(s)==='EARLY'?'Atención anticipada':'Disponible';
   const fingerprint=JSON.stringify({
     cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),
-    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,
+    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,person,
   });
+  const latestFingerprint=useRef(fingerprint);
+  latestFingerprint.current=fingerprint;
   const currentQuote=fingerprint===validatedKey?quote:null;
   const currentReservationQuote=fingerprint===validatedKey?reservationQuote:null;
   const activeQuote=schedule==='later'?currentReservationQuote:currentQuote;
@@ -90,8 +134,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     ]?.find(x=>x.method===choice)?.imageUrl||data.paymentImages?.[choice]||null
   ):null;
   const paymentImage=method?paymentArtworkFor(method):null;
-  const validDestination=mode==='pickup'?!!store:
-    address.trim().length>=6&&district.trim().length>=2&&!!coords;
+  const paymentTotal=session?session.subtotal+session.deliveryFeePen:total;
+  const cash=cashBreakdown(paymentTotal,cashExact,cashAmount);
+  const reservationPaymentBlocked=session?.kind==='reservation';
+  const validReceipt=!!receipt&&['image/jpeg','image/png','image/webp'].includes(receipt.type)&&receipt.size>0&&receipt.size<=4*1024*1024;
+  const validDestination=!storeCheck.loading&&validSchedule&&(mode==='pickup'?!!store:
+    availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
   const validContact=contactParts.length>=2&&contactParts[0].length>=2&&contactParts.slice(1).join(' ').length>=2&&
     contactParts[0].length<=60&&contactParts.slice(1).join(' ').length<=60&&
@@ -102,7 +150,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   if(!data?.revision)validationIssues.push('No se ha cargado una carta oficial con revisión válida.');
   if(!cart.length)validationIssues.push('Agrega un producto al carrito.');
   if(demoInCart)validationIssues.push('Retira los productos de demostración del carrito.');
-  if(mode==='pickup'&&!store)validationIssues.push('Selecciona una sede habilitada para recojo.');
+  if(mode==='pickup'&&!store)validationIssues.push('Selecciona una sede con recepción y agente confirmados.');
+  if(mode==='delivery'&&!availableDelivery)validationIssues.push('No hay una sede con recepción y agente confirmados para delivery.');
   if(mode==='delivery'){
     if(address.trim().length<6)validationIssues.push('Completa la dirección de entrega.');
     if(district.trim().length<2)validationIssues.push('Completa el distrito.');
@@ -131,20 +180,20 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const canChat=session?.kind==='immediate'&&accepted&&!!session.interactionId&&!session.communicationClosed;
   const paymentScreen=!session?'review':
     ['PREPARED','CREATING','FORM_UNCERTAIN','WAITING_APPROVAL'].includes(session.stage)?'approval':
-    session.stage==='APPROVED'?'opening':
+    session.stage==='APPROVED'?(session.kind==='reservation'?'payment':'opening'):
     session.stage==='PAYMENT_PENDING'?'payment':
     ['PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?'verification':
-    session.stage==='CONFIRMED'?'success':session.stage==='DELIVERED'?'delivered':'stopped';
-  // Solo mostramos ilustraciones de error cuando hay evidencia del motivo
-  // en la respuesta comercial; un rechazo genérico no prueba falta de stock.
+    session.stage==='CONFIRMED'?(session.kind==='reservation'?'reservationRegistered':'success'):session.stage==='DELIVERED'?'delivered':'stopped';
+  // La ilustración indica falta de confirmación, no falta de stock.
+  // Solo corresponde al rechazo previo a la aprobación o al segundo FORM.
   const productsUnconfirmed=session?.stage==='REJECTED'&&
-    !!session.messages?.some(x=>/productos? no confirmad|productos? no disponibles?|sin stock|agotad|falta.*producto/i.test(x.text));
+    !session.approvalMessageId&&!session.paymentFormSent&&!session.paymentMethod;
   const deliveryUnavailable=mode==='delivery'&&
     /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={
     review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
-    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pago validado',delivered:'Pedido entregado',
-    stopped:'Estado del pedido',
+    payment:'Elegir y pagar',verification:'Validando el pago',success:session?.date?'Reserva confirmada':session?.paymentMethod==='cash'?'Pedido confirmado':'Pago validado',delivered:'Pedido entregado',
+    reservationRegistered:'Reserva registrada',stopped:'Estado del pedido',
   };
   const storeName=session?
     (data?.stores.find(x=>x.id===session.storeId)?.name||'Local seleccionado'):
@@ -172,9 +221,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(['REJECTED','EXPIRED','CANCELLED','DELIVERED'].includes(session.stage))return;
     let active=true,checking=false;
     const check=async()=>{
-      if(checking)return;checking=true;
+      if(checking||inFlight.current)return;checking=true;
       try{
-        const latest=readWebSession();
+        const latest=readWebOrder(session.createKey);
         if(!latest||latest.createKey!==session.createKey)return;
         const result=latest.kind==='reservation'?await pollWebReservation(latest):
           await pollImmediateWebOrder(latest,data?.orderAcceptance?.enabled===false);
@@ -214,78 +263,95 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       const message=e instanceof Error?e.message:'No se pudo completar la solicitud.';
       setError(message);
       console.warn('[B3 web checkout] Acción detenida antes de confirmar el pedido:',message);
-      const saved=readWebSession();if(saved)displaySession(saved);
+      const saved=session?readWebOrder(session.createKey):readCheckoutSession();if(saved)displaySession(saved);
     }finally{inFlight.current=false;setBusy(false);}
   };
   const locate=()=>{
     if(!navigator.geolocation){setError('Tu navegador no admite ubicación.');return;}
+    const generation=++locationGeneration.current;
     setLocating(true);setError('');
     navigator.geolocation.getCurrentPosition(pos=>{
+      if(generation!==locationGeneration.current)return;
       setCoords({latitude:pos.coords.latitude,longitude:pos.coords.longitude});setLocating(false);
-    },()=>{setLocating(false);setError('Debes permitir la ubicación en el punto de entrega para validar el reparto.');},
+    },()=>{if(generation!==locationGeneration.current)return;setLocating(false);setError('Debes permitir la ubicación en el punto de entrega para validar el reparto.');},
     {enableHighAccuracy:true,timeout:12000,maximumAge:0});
   };
-  const validate=()=>run(async()=>{
+  // Quotation has no commercial side effects. Calculate it automatically
+  // on the way to the review screen and repeat it before the first CREATE.
+  const getReviewQuote=async()=>{
     if(!data||!readyToValidate)throw Error(validationIssues[0]||'No se pudieron validar los datos del pedido.');
-    setQuote(null);setReservationQuote(null);setMethod(null);setPaymentPanel('methods');setValidatedKey('');
-    if(schedule==='later'){
-      const q=await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference});
-      setReservationQuote(q);
-    }else{
-      const q=await validateWebCheckout({data,cart,mode,storeId,latitude:coords?.latitude,longitude:coords?.longitude});
-      setQuote(q);
-    }
+    setSubmitPhase('Comprobando disponibilidad y total…');
+    const fresh=schedule==='later'
+      ?await quoteWebReservation({data,cart,mode,date,time,storeId,coords,address,district,reference})
+      :await validateWebCheckout({data,cart,mode,storeId,latitude:coords?.latitude,longitude:coords?.longitude});
+    if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa los datos antes de continuar.');
+    return fresh;
+  };
+  const rememberQuote=(fresh:CheckoutQuote|ReservationQuote)=>{
+    if('agentCheckedAt' in fresh){setQuote(fresh);setReservationQuote(null);}
+    else{setReservationQuote(fresh);setQuote(null);}
     setValidatedKey(fingerprint);
-  });
+  };
   const submit=()=>run(async()=>{
-    setSubmitPhase('Preparando solicitud comercial…');
-    console.info('[B3 web checkout] Solicitud iniciada', {mode,schedule,quoteReady:!!activeQuote});
-    if(!enabled||demoInCart||!data||!activeQuote)throw Error('No se ha validado el pedido.');
-    if(session&&!['REJECTED','CANCELLED','EXPIRED'].includes(session.stage))
-      throw Error('Primero finaliza o cancela tu solicitud anterior.');
+    if(!enabled||demoInCart||!data||!readyToValidate)throw Error(validationIssues[0]||'No se puede enviar el pedido.');
+    if(session||readCheckoutSession())throw Error('Primero finaliza o cancela tu solicitud anterior.');
+    const displayed=activeQuote;
+    const fresh=await getReviewQuote();
+    const changed=displayed
+      ?displayed.storeId!==fresh.storeId||displayed.revision!==fresh.revision||
+        Math.round(displayed.deliveryFeePen*100)!==Math.round(fresh.deliveryFeePen*100)
+      :mode==='delivery'||fresh.deliveryFeePen!==0||fresh.storeId!==storeId;
+    rememberQuote(fresh);
+    // Never send an order for a fee or destination the customer has not seen.
+    // Pickup at the chosen store with a zero fee can proceed on the same click.
+    if(changed){
+      setNotice(displayed?'La sede o tarifa cambió. Revisa el nuevo total y confirma el envío.':'Ya tenemos la tarifa y sede confirmadas. Revisa el total y confirma el envío.');
+      return;
+    }
     let prepared:B3WebSession;
-    if(schedule==='later'){
-      if(!currentReservationQuote)throw Error('Vuelve a validar el horario de reserva.');
-      prepared=prepareWebReservation({data,cart,quote:currentReservationQuote,mode,address,district,reference,
-        coords,name:person.name,phone:person.phone,email:person.email});
-      displaySession(prepared);
-      setSubmitPhase('Enviando reserva al Integrador…');
-      displaySession(await submitWebReservation(prepared));
-    }else{
-      if(!currentQuote)throw Error('Vuelve a validar la cotización.');
-      setSubmitPhase('Verificando agente conectado antes de enviar…');
-      await confirmImmediateAgentBeforeCreate(currentQuote);
-      prepared=prepareImmediateWebOrder({data,cart,quote:currentQuote,mode,address,district,reference,
+    if('agentCheckedAt' in fresh){
+      setSubmitPhase('Confirmando agente disponible…');
+      await confirmImmediateAgentBeforeCreate(fresh);
+      if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa el total antes de enviarlo.');
+      prepared=prepareImmediateWebOrder({data,cart,quote:fresh,mode,address,district,reference,
         name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
-      setSubmitPhase('Creando interacción y enviando formulario al agente…');
+      setSubmitPhase('Enviando solicitud al local…');
+      displaySession(await submitImmediateWebOrder(prepared));
+    }else{
+      if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa el total antes de enviarlo.');
+      prepared=prepareWebReservation({data,cart,quote:fresh,mode,address,district,reference,
+        coords,name:person.name,phone:person.phone,email:person.email});
+      displaySession(prepared);
+      setSubmitPhase('Enviando reserva al local…');
       displaySession(await submitImmediateWebOrder(prepared));
     }
   });
   const beginPayment=()=>run(async()=>{
-    if(!session||session.kind!=='immediate')throw Error('Solicitud no disponible.');
+    if(!session)throw Error('Solicitud no disponible.');
+    if(session.kind==='reservation'){
+      displaySession(await pollWebReservation(session));return;
+    }
     displaySession(await beginImmediatePayment(session));
   });
   const pay=()=>run(async()=>{
     if(!session||!method||!session.paymentMethods.includes(method))throw Error('Elige un método de pago habilitado.');
-    if(session.kind==='reservation'){
-      displaySession(await selectWebReservationPayment(session,method));return;
-    }
+    if(paymentRemaining===0)throw Error('El plazo de pago terminó. Revisa el estado de tu solicitud.');
+    if(reservationPaymentBlocked)throw Error('El segundo formulario de reserva todavía no está habilitado. No realices pagos.');
+    if(method==='cash'&&!cash.valid)throw Error('Ingresa un monto válido que cubra el total del pedido.');
     if(method==='card')throw Error('Tarjeta requiere una pasarela web validada.');
     if(method==='cash'){
-      const amount=Number(cashAmount.replace(',','.'));
-      if(!Number.isFinite(amount)||amount<session.subtotal+session.deliveryFeePen)
-        throw Error('Ingresa el monto de efectivo con el que pagarás.');
-      displaySession(await sendImmediatePayment(session,{method,cashAmount:amount}));return;
+      displaySession(await sendImmediatePayment(session,{method,cashAmount:cash.amountCents/100}));return;
     }
     if(!paymentImage)throw Error('La sede no publicó una imagen oficial de pago. No realices una transferencia sin datos verificados.');
-    if(!receipt)throw Error('Adjunta el comprobante de Yape o Plin antes de continuar.');
+    if(!receipt||!validReceipt)throw Error('Adjunta una imagen JPG, PNG o WebP de hasta 4 MB.');
     const imageUrl=await uploadWebReceipt(session,receipt);
     displaySession(await sendImmediatePayment(session,{method,imageUrl}));
     setReceipt(null);
   });
   const newOrder=()=>{
-    if(session&&!['CONFIRMED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
+    if(trackingOverlay){onClose();return;}
+    if(session&&!['CONFIRMED','DELIVERED','CANCELLED','EXPIRED','REJECTED'].includes(session.stage))return;
     clearFinishedWebSession();setSession(null);setQuote(null);setReservationQuote(null);
     setValidatedKey('');setMethod(null);setPaymentPanel('methods');setChatOpen(false);setReceipt(null);setError('');setNotice('');setStep('cart');
   };
@@ -300,6 +366,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     displaySession(await sendWebOrderMessage(session,message));setMessage('');
   });
   const next=()=>{
+    if(inFlight.current)return;
     if(!valid||index>=3){
       setError(step==='delivery'?'Revisa la sede o completa la dirección y ubicación de entrega.':
         step==='contact'?'Completa nombre, apellido y celular para continuar.':'Selecciona un producto disponible.');
@@ -309,12 +376,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(step==='delivery')setDelivery({mode,address:mode==='delivery'?[address.trim(),district.trim(),reference.trim()].filter(Boolean).join(' · '):'',
       storeId:mode==='pickup'?storeId:'',...(mode==='delivery'&&coords?{coords}:{})});
     setStep(steps[index+1]);
+    if(step==='contact'&&!activeQuote){
+      void run(async()=>{rememberQuote(await getReviewQuote());});
+    }
   };
   const back=()=>{
+    if(inFlight.current)return;
     if(step==='payment'&&session?.stage==='PAYMENT_PENDING'&&paymentPanel==='details'){
       setPaymentPanel('methods');return;
     }
-    if(step==='payment'&&pending){setChatOpen(false);onClose();return;}
+    if(step==='payment'&&(session||trackingOverlay)){setChatOpen(false);onClose();return;}
     if(index===0)onClose();else setStep(steps[index-1]);
   };
   const allMessages=[
@@ -322,15 +393,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:undefined as string|undefined})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   useEffect(()=>{
-    window.scrollTo({top:0,behavior:'instant'});
+    if(!trackingOverlay)window.scrollTo({top:0,behavior:'instant'});
     mainRef.current?.scrollTo({top:0,behavior:'instant'});
   },[step,paymentScreen,paymentPanel]);
   useEffect(()=>{if(paymentScreen!=='payment')setPaymentPanel('methods');},[paymentScreen]);
   return <section className={'b3-ci-buyflow'+(step==='payment'?' b3-ci-buyflow--focused':'')} aria-label="Compra dentro de Carta">
     <header className="b3-ci-buyflow-head">
-      <button type="button" aria-label="Volver" onClick={back}><ArrowLeft size={22}/></button>
+      <button type="button" aria-label="Volver" disabled={busy} onClick={back}><ArrowLeft size={22}/></button>
       <div><small>POLLOS B3 · TU PEDIDO</small><h1>{step==='payment'?paymentTitle[paymentScreen]:labels[step]}</h1></div>
-      <button type="button" aria-label="Cerrar y regresar a Carta" onClick={onClose}><X size={21}/></button>
+      <button type="button" aria-label="Cerrar y regresar a Carta" disabled={busy} onClick={()=>{if(!inFlight.current)onClose();}}><X size={21}/></button>
     </header>
     <div className="b3-ci-buyflow-progress" aria-label={'Paso '+(index+1)+' de 4'}>
       {steps.map((s,i)=><span key={s} className={i<=index?'active':''}/>)}
@@ -379,11 +450,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <label>Hora<input type="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
               </>}
             </div>
+            {storeCheck.loading?<p role="status">Consultando disponibilidad de las sedes…</p>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:mode==='delivery'&&!availableDelivery?<p role="status">No hay una sede con agente disponible para delivery en este momento.</p>:null}
             {mode==='delivery'?<div className="b3-ci-buyflow-fields">
               <label>Dirección<input autoComplete="street-address" value={address}
-                onChange={e=>{setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/></label>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/></label>
               <label>Distrito<input autoComplete="address-level2" value={district}
-                onChange={e=>setDistrict(e.target.value)} placeholder="Distrito"/></label>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/></label>
               <button type="button" className="b3-ci-buyflow-clear" onClick={locate} disabled={locating}>
                 {locating?'Consultando ubicación…':coords?'✓ Ubicación confirmada · Cambiar':'Usar GPS en el punto de entrega'}
               </button>
@@ -392,9 +464,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             </div>:<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
-                {stores.map(s=><option key={s.id} value={s.id}>{s.name} — {s.address}</option>)}
+                {stores.map(s=><option key={s.id} value={s.id} disabled={storeCheck.loading||!eligible(s)}>{s.name} — {storeStatus(s)}</option>)}
               </select></label>
-              {!stores.length&&<p>No hay sedes disponibles para recojo.</p>}
+              {!storeCheck.loading&&!stores.some(eligible)&&<p>No hay sedes con recepción y agente confirmados para recojo.</p>}
             </div>}
           </>}
           {step==='contact'&&<>
@@ -414,9 +486,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           {step==='payment'&&<>
             <section className="b3-ci-focus-stage" aria-label={paymentTitle[paymentScreen]} aria-live="polite">
               <div className="b3-ci-focus-stepper" aria-label="Etapas del pedido">
-                {['Solicitud','Local','Pago','Entrega'].map((label,i)=>{
+                {['Solicitud','Local',session?.paymentMethod==='cash'&&session.stage==='CONFIRMED'&&session.kind==='immediate'?'Método':'Pago','Entrega'].map((label,i)=>{
                   const current=paymentScreen==='review'?0:paymentScreen==='approval'?1:
-                    paymentScreen==='opening'||paymentScreen==='payment'||paymentScreen==='verification'?2:
+                    paymentScreen==='opening'||paymentScreen==='payment'||paymentScreen==='verification'||paymentScreen==='reservationRegistered'?2:
                     paymentScreen==='delivered'?4:paymentScreen==='success'?3:1;
                   return <div key={label} className={i<current?'done':i===current?'current':''}>
                     <span>{i<current?'✓':i+1}</span><small>{label}</small>
@@ -426,6 +498,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='review'&&<>
                 <h2 className="b3-ci-focus-title">Revisa tu pedido</h2>
                 <p className="b3-ci-focus-subtitle">Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.</p>
+                {schedule==='later'&&<p role="status">Pedido programado para {date} · {time}. El local debe confirmar la solicitud y después el método de pago.</p>}
                 <div className="b3-ci-buyflow-summary b3-ci-focus-order">
                   {cart.map(x=><div key={x.key} className="b3-ci-buyflow-summary-product">
                     {data?.products.find(p=>p.id===x.productId)?.imageUrl?
@@ -434,15 +507,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                     <span>{x.qty} × {x.name}</span><b>{soles(x.qty*x.unit)}</b>
                   </div>)}
                   <div><span>Local</span><b>{storeName}</b></div>
-                  <div><span>Reparto</span><b>{activeQuote?soles(activeQuote.deliveryFeePen):'Por validar'}</b></div>
-                  <div><span>Total</span><b>{activeQuote?soles(total+activeQuote.deliveryFeePen):'Por confirmar'}</b></div>
+                  <div><span>Reparto</span><b>{activeQuote?soles(activeQuote.deliveryFeePen):mode==='pickup'?soles(0):busy?'Calculando…':'Por confirmar'}</b></div>
+                  <div><span>Total</span><b>{activeQuote?soles(total+activeQuote.deliveryFeePen):mode==='pickup'?soles(total):'Por confirmar'}</b></div>
                 </div>
                 {validationIssues.length>0&&<div className="b3-ci-buyflow-checklist" role="status">
                   <strong>Completa estos datos:</strong><ul>{validationIssues.map(x=><li key={x}>{x}</li>)}</ul>
                   <button type="button" onClick={()=>setStep(validationIssues.some(x=>/dirección|distrito|GPS|sede|fecha|hora/i.test(x))?'delivery':'contact')}>
                     Corregir datos <ArrowRight size={16}/></button>
                 </div>}
-                {activeQuote&&<p className="b3-ci-focus-good"><Check size={16}/> Cobertura y precios validados. Ahora el local debe aceptar.</p>}
+                {activeQuote&&<p className="b3-ci-focus-good"><Check size={16}/> Total y disponibilidad consultados. Envía el pedido para que el local lo confirme.</p>}
                 {!enabled&&<p role="alert">La compra web aún no está habilitada.</p>}
                 {demoInCart&&<p role="alert">Los productos demostrativos no pueden comprarse.</p>}
               </>}
@@ -463,17 +536,19 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='opening'&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
                 <h2>¡El local aceptó tu pedido!</h2><p>Estamos preparando los métodos de pago disponibles.</p>
+                {busy&&<span className="b3-ci-wait-spinner b3-ci-wait-spinner--opening" role="status" aria-label="Cargando métodos de pago"/>}
               </div>}
               {paymentScreen==='payment'&&session&&paymentPanel==='methods'&&<>
                 <h2 className="b3-ci-focus-title">Elige cómo pagar</h2>
                 <p className="b3-ci-focus-subtitle">Selecciona un método para ver sus instrucciones.</p>
+                {reservationPaymentBlocked&&<div className="b3-ci-buyflow-error" role="alert"><strong>Segundo formulario pendiente de integración</strong><p>El local aceptó la solicitud, pero aún no se puede enviar la confirmación del método de pago. No realices pagos. Cancela la reserva de prueba cuando termines.</p><button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button></div>}
                 <div className="b3-ci-buyflow-methods b3-ci-focus-methods">
                   {methods.map(m=><button key={m} type="button" disabled={m==='card'||busy}
                     className={method===m?'selected':''} aria-pressed={method===m}
-                    onClick={()=>{setMethod(m);setReceipt(null);setPaymentPanel('details');}}>
+                    onClick={()=>{setMethod(m);setReceipt(null);setCashExact(true);setCashAmount('');setError('');setPaymentPanel('details');}}>
                     {paymentArtworkFor(m)?<img className="b3-ci-payment-method-image"
                       src={paymentArtworkFor(m)!} alt="" loading="lazy"/>:<CreditCard size={22}/>}
-                    <span>{methodLabel[m]}</span><ArrowRight size={17}/>
+                    <span>{methodLabel[m]}{reservationPaymentBlocked&&<small className="b3-ci-method-pending">Segundo FORM no disponible</small>}</span><ArrowRight size={17}/>
                   </button>)}
                 </div>
                 {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
@@ -482,76 +557,89 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='payment'&&session&&paymentPanel==='details'&&<>
                 <div className="b3-ci-focus-inline-title">
                   <h2 className="b3-ci-focus-title">{method==='cash'?'Pago en efectivo':method?'Pagar con '+methodLabel[method]:'Elige un método'}</h2>
-                  <button type="button" className="b3-ci-focus-change" onClick={()=>{setReceipt(null);setPaymentPanel('methods');}}>
+                  <button type="button" className="b3-ci-focus-change" disabled={busy} onClick={()=>{setReceipt(null);setError('');setPaymentPanel('methods');}}>
                     Cambiar</button>
                 </div>
                 {method==='cash'&&<div className="b3-ci-buyflow-fields b3-ci-focus-cash">
-                  <p>Tu pedido debe ser confirmado por el agente. Indica cuánto efectivo entregarás.</p>
-                  {session.kind==='immediate'&&<label>Monto en efectivo
-                    <input inputMode="decimal" value={cashAmount} onChange={e=>setCashAmount(e.target.value)}
-                      placeholder="Ej. 100.00"/></label>}
+                  <p>El efectivo se entrega al recibir o recoger el pedido.</p>
+                  <div className="b3-ci-cash-choice" role="group" aria-label="Forma de pago en efectivo">
+                    <button type="button" disabled={busy} aria-pressed={cashExact} onClick={()=>{setCashExact(true);setCashAmount('');}}>Monto exacto</button>
+                    <button type="button" disabled={busy} aria-pressed={!cashExact} onClick={()=>setCashExact(false)}>Necesito vuelto</button>
+                  </div>
+                  {!cashExact&&<label>¿Con cuánto efectivo pagarás? (S/)
+                    <input inputMode="decimal" disabled={busy} value={cashAmount} onChange={e=>setCashAmount(e.target.value)} placeholder="Ej. 50.00"/>
+                  </label>}
+                  <div className="b3-ci-cash-summary" aria-live="polite">
+                    <div><span>Total del pedido</span><b>{soles(paymentTotal)}</b></div>
+                    <div><span>Efectivo a entregar</span><b>{cash.valid?soles(cash.amountCents/100):'Por indicar'}</b></div>
+                    <div><span>Tu vuelto</span><b>{cash.valid?soles(cash.changeCents/100):'—'}</b></div>
+                  </div>
+                  {!cash.valid&&!cashExact&&<p role="status">Ingresa un importe igual o superior al total, con hasta dos decimales.</p>}
+                  {session.kind==='reservation'&&<p role="status">El monto y vuelto son solo una vista previa. El segundo FORM de reserva no está habilitado. No se registrará el pago.</p>}
                 </div>}
-                {method&&['yape','plin'].includes(method)&&<>
-                  {paymentImage?<div className="b3-ci-focus-pay-art">
-                    <a href={paymentImage} target="_blank" rel="noopener noreferrer"
-                      aria-label={'Ampliar los datos oficiales de '+methodLabel[method]}>
-                      <img src={paymentImage} alt={'Datos oficiales de '+methodLabel[method]}/>
-                    </a><p>Comprueba que el destinatario sea Pollos B3 antes de pagar.</p>
-                  </div>:<p role="alert" className="b3-ci-buyflow-error">
-                    No hay datos oficiales de este método. No efectúes pagos.</p>}
-                  {session.kind==='immediate'&&<div className="b3-ci-focus-receipt">
-                    <label className={'b3-ci-focus-upload'+(receipt?' has-file':'')}>
+                {method&&['yape','plin'].includes(method)&&(session.kind==='reservation'?
+                  <div className="b3-ci-buyflow-error" role="alert"><strong>Pago anticipado de reserva aún no disponible</strong><p>No realices transferencias. Falta habilitar el envío y validación del comprobante para reservas. Cancela la solicitud de prueba cuando termines.</p></div>:<>
+                  <div className="b3-ci-pay-total"><span>Importe a pagar</span><strong>{soles(paymentTotal)}</strong></div>
+                  {paymentImage?<PaymentArtwork url={paymentImage} label={methodLabel[method]}/>:<p role="alert" className="b3-ci-buyflow-error">No hay datos oficiales de este método. No efectúes pagos.</p>}
+                  {paymentImage&&<div className="b3-ci-focus-receipt">
+                    <label className={'b3-ci-focus-upload'+(receipt&&validReceipt?' has-file':'')}>
                       <UploadCloud size={22}/>
                       <span>{receipt?'Imagen adjunta: '+receipt.name:'Adjuntar comprobante'}</span>
-                      <small>{receipt?'Lista para enviar al agente':'Imagen JPG, PNG o WebP'}</small>
-                      <input type="file" accept="image/jpeg,image/png,image/webp"
-                        onChange={e=>setReceipt(e.target.files?.[0]||null)}/>
+                      <small>{validReceipt?'Lista para enviar al agente':'Imagen JPG, PNG o WebP · hasta 4 MB'}</small>
+                      <input type="file" disabled={busy||paymentRemaining===0} accept="image/jpeg,image/png,image/webp"
+                        onChange={e=>{const file=e.target.files?.[0]||null;if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<=0||file.size>4*1024*1024)){setReceipt(null);setError('Elige una imagen JPG, PNG o WebP de hasta 4 MB.');e.target.value='';return;}setError('');setReceipt(file);}}/>
                     </label>
-                    {receiptPreview&&<div className="b3-ci-focus-preview" role="status">
+                    {receiptPreview&&validReceipt&&<div className="b3-ci-focus-preview" role="status">
                       <img src={receiptPreview} alt="Vista previa del comprobante"/>
                       <span><CheckCircle2 size={16}/> Archivo listo. Pulsa «Enviar comprobante» abajo.</span>
                     </div>}
                   </div>}
-                </>}
+                </>)}
+                {session.kind==='reservation'&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button>}
                 {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
                   Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
               {paymentScreen==='verification'&&session&&<div className="b3-ci-focus-hero">
-                <B3StateIllustration state="wait_payment"/>
+                {session.paymentMethod==='cash'?<B3StateIllustration state="wait_first_form"/>:<B3StateIllustration state="wait_payment"/>}
                 <h2>{session.stage==='PAYMENT_UNCERTAIN'?'Verificando el envío':
-                  session.kind==='reservation'?'Método registrado':
+                  session.kind==='reservation'?'Estado de pago sin verificar':
                   session.paymentMethod==='yape'||session.paymentMethod==='plin'?
-                  'Comprobante enviado':'Pago enviado a validación'}</h2>
+                  'Comprobante enviado':session.paymentMethod==='cash'?'Esperando confirmación del pedido':'Pago enviado a validación'}</h2>
                 <p>{session.stage==='PAYMENT_UNCERTAIN'?
                   'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
                   session.kind==='reservation'?
-                  'El método de pago está registrado. La reserva sigue pendiente de confirmación.':
-                  'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
-                <p>No necesitas adjuntar otro comprobante mientras se verifica.</p>
+                  'El servidor registró un estado pendiente. No hay evidencia de un segundo formulario entregado al agente. Consulta con la sede antes de pagar.':
+                  session.paymentMethod==='cash'?'El local está confirmando tu pedido. Pagarás en efectivo al recibirlo o recogerlo.':'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
+                {session.paymentMethod!=='cash'&&<p>No necesitas adjuntar otro comprobante mientras se verifica.</p>}
+              </div>}
+              {paymentScreen==='reservationRegistered'&&session&&<div className="b3-ci-focus-hero">
+                <div className="b3-ci-focus-symbol"><Clock3 size={40}/></div>
+                <h2>Reserva registrada</h2>
+                <p>El Integrador informa que la reserva está confirmada, pero no se ha verificado el envío del segundo formulario ni la confirmación del pago. No se acredita dinero recibido.</p>
+                <p>Consulta con el agente antes de pagar o preparar otra solicitud.</p>
+                <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
-                <B3StateIllustration state="payment_confirmed"/>
-                <h2>Pago validado</h2>
-                <p>El local confirmó el pago y tu pedido continúa en atención.
-                  Te avisaremos del estado de entrega cuando el agente lo confirme.</p>
-                <SiteLink className="b3-ci-focus-orders" to="/pedidos">
-                  Consultar seguimiento <ArrowRight size={18}/>
-                </SiteLink>
+                {session?.paymentMethod==='cash'?<B3StateIllustration state="order_confirmed"/>:<B3StateIllustration state="payment_confirmed"/>}
+                <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
+                <p>{session?.paymentMethod==='cash'?'Tu pedido ha sido confirmado por el local. Pagarás en efectivo al recibirlo o recogerlo.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
+                <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="request_cancelled"/>
                 <h2>¡Pedido entregado!</h2>
                 <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
-                <SiteLink className="b3-ci-focus-orders" to="/pedidos">Ver mis pedidos <ArrowRight size={18}/></SiteLink>
+                <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
               {paymentScreen==='delivered'&&<B3CustomerActions/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
                 {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
+                  session.stage==='CANCELLED'?<B3StateIllustration state="request_cancelled"/>:
                   <div className="b3-ci-focus-symbol"><ShieldCheck size={36}/></div>}
-                <h2>{stableStatus[session.stage]}</h2>
-                <p>Esta solicitud ha terminado. Puedes preparar otro pedido.</p>
+                <h2>{productsUnconfirmed?'No pudimos confirmar tu pedido':stableStatus[session.stage]}</h2>
+                <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
               </div>}
-              {session&&<small className="b3-ci-focus-order-id">{storeName} · Solicitud {(session.interactionId||session.reservationId||session.createKey).slice(0,8)}</small>}
+              {session&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
               {canChat&&<button type="button" className="b3-ci-focus-chat-open" onClick={()=>setChatOpen(true)}>
                 <MessageCircle size={19}/> Conversar con el agente
                 {session?.messages?.length?<span>{session.messages.length} mensajes</span>:null}
@@ -568,14 +656,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     </div>
     <footer className="b3-ci-buyflow-footer">
       <div><span>{step==='payment'?'Total del pedido':'Subtotal'}</span>
-        <strong>{soles(session?session.subtotal+session.deliveryFeePen:
+        <strong>{step==='payment'&&!session&&!activeQuote&&mode==='delivery'?'Por confirmar':soles(session?session.subtotal+session.deliveryFeePen:
           activeQuote?total+activeQuote.deliveryFeePen:total)}</strong></div>
       {step==='payment'?
-        !session?(activeQuote&&enabled&&!demoInCart?
-          <button type="button" disabled={busy} onClick={submit}>
-            {busy?'Enviando solicitud…':'Solicitar aprobación'} <ArrowRight size={18}/></button>:
-          <button type="button" disabled={busy||!readyToValidate} onClick={validate}>
-            {busy?'Validando…':readyToValidate?'Validar mi pedido':'Completa tus datos'} <ArrowRight size={18}/>
+        !session?(
+          <button type="button" disabled={busy||!enabled||!readyToValidate||demoInCart} onClick={submit}>
+            {busy?(submitPhase||'Comprobando…'):!enabled?'Compra no habilitada':readyToValidate?'Enviar pedido':'Completa tus datos'} <ArrowRight size={18}/>
           </button>):
         paymentScreen==='approval'?(
           ['PREPARED','CREATING','FORM_UNCERTAIN'].includes(session.stage)?
@@ -583,7 +669,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             displaySession(session.kind==='reservation'?await submitWebReservation(session):
               await submitImmediateWebOrder(session));
           })}>Recuperar la solicitud <ArrowRight size={18}/></button>:
-          <button type="button" disabled><Clock3 size={19}/> Esperando respuesta del local</button>
+          <button type="button" disabled><span className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando respuesta del local</button>
         ):
         paymentScreen==='opening'?
           <button type="button" disabled={busy} onClick={beginPayment}>
@@ -591,12 +677,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         paymentScreen==='payment'?(
           paymentPanel==='methods'?
             <button type="button" disabled><CreditCard size={18}/> Elige un método arriba</button>:
-            <button type="button" disabled={busy||!method||method==='card'||
-              (session.kind==='immediate'&&['yape','plin'].includes(method)&&(!receipt||!paymentImage))}
+            <button type="button" disabled={busy||!method||method==='card'||paymentRemaining===0||reservationPaymentBlocked||
+              (method==='cash'&&!cash.valid)||(['yape','plin'].includes(method)&&(!paymentImage||!validReceipt))}
               onClick={pay}>
-              {busy?'Enviando comprobante…':
-                method==='cash'?'Enviar método al agente':
-                session.kind==='reservation'?'Registrar método de pago':'Enviar comprobante a validar'}
+              {busy?'Procesando…':reservationPaymentBlocked?'Pago no disponible':
+                method==='cash'?(session.kind==='reservation'?'Confirmar efectivo al recibir':'Confirmar efectivo y vuelto'):'Enviar comprobante a validar'}
               <ArrowRight size={18}/>
             </button>
         ):
@@ -605,15 +690,17 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             <button type="button" disabled={busy} onClick={()=>run(async()=>
               displaySession(await retryUncertainPaymentForm(session)))}>
               Reintentar sin duplicar el pago <ArrowRight size={18}/></button>:
-            <button type="button" disabled><Clock3 size={18}/> Esperando validación del pago</button>
+            <button type="button" disabled><span className="b3-ci-wait-spinner" aria-hidden="true"/> {session.paymentMethod==='cash'?'Esperando confirmación del pedido':'Esperando validación del pago'}</button>
         ):
         paymentScreen==='delivered'?
           <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:
+        paymentScreen==='reservationRegistered'?
+          <button type="button" disabled><Clock3 size={18}/> Pago sin confirmación verificada</button>:
         paymentScreen==='success'?
-          <button type="button" disabled><Clock3 size={18}/> Esperando entrega del pedido</button>:
+          <button type="button" onClick={onClose}><ShoppingBag size={18}/> Volver a la carta</button>:
           <button type="button" onClick={newOrder}>Preparar nuevo pedido <ArrowRight size={18}/></button>:
-        <button type="button" disabled={!valid||!!pending} onClick={next}>
-          {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar y pagar'}
+        <button type="button" disabled={busy||!valid||!!pending} onClick={next}>
+          {step==='cart'?'Continuar compra':step==='delivery'?'Continuar con mis datos':'Revisar pedido'}
           <ArrowRight size={18}/>
         </button>}
       {step==='payment'&&busy&&submitPhase&&<small role="status">{submitPhase}</small>}

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowUp, Check, ChevronDown, Clapperboard, List, Plus, Search, Settings2, ShoppingBag, Type, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, ChevronDown, Clapperboard, List, Plus, Search, ShoppingBag, ClipboardList, X } from 'lucide-react';
 import type { B3Catalog, B3Product } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import { B3_CARTA_PILOT } from '@/lib/navigation';
 import { CartaCompra } from './CartaCompra';
-import { VideoGiroDemo } from './VideoGiroDemo';
+import { OrdersTrackingPopup } from './OrdersTrackingPopup';
+import { readCheckoutSession, listWebOrders, isTrackableWebOrder, WEB_ORDERS_CHANGED, pollImmediateWebOrder, flushRejectedWebOrderCloses } from '@/lib/storefront/web-commerce-client';
+import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
 import './carta-inmersiva.css';
@@ -204,8 +206,38 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const cartCount=cart.reduce((sum,item)=>sum+item.qty,0);
   const openPurchase=()=>{setPurchaseOpen(true);window.scrollTo({top:0,behavior:'instant'});};
   const [searchOpen, setSearchOpen] = useState(false);
-  const [largeText, setLargeText] = useState(false);
-  const [lightTheme, setLightTheme] = useState(false);
+  const [trackingOpen,setTrackingOpen]=useState(false);
+  const [activeOrders,setActiveOrders]=useState(()=>listWebOrders().filter(isTrackableWebOrder).length);
+  const updateOrderCount=()=>setActiveOrders(listWebOrders().filter(isTrackableWebOrder).length);
+  useEffect(()=>{
+    updateOrderCount();
+    window.addEventListener(WEB_ORDERS_CHANGED,updateOrderCount);
+    window.addEventListener('focus',updateOrderCount);
+    document.addEventListener('visibilitychange',updateOrderCount);
+    return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,updateOrderCount);window.removeEventListener('focus',updateOrderCount);document.removeEventListener('visibilitychange',updateOrderCount);};
+  },[purchaseOpen,trackingOpen]);
+  useEffect(()=>{
+    const flush=()=>{if(document.visibilityState==='visible')void flushRejectedWebOrderCloses();};
+    flush();
+    const timer=window.setInterval(flush,30000);
+    window.addEventListener('online',flush);
+    document.addEventListener('visibilitychange',flush);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('online',flush);document.removeEventListener('visibilitychange',flush);};
+  },[]);
+  useEffect(()=>{
+    if(purchaseOpen||trackingOpen)return;
+    let active=true,checking=false;
+    const check=async()=>{
+      if(!active||checking||document.visibilityState!=='visible')return;
+      const pending=readCheckoutSession();
+      if(!pending?.interactionId&&!pending?.reservationId)return;
+      checking=true;
+      try{if(pending.kind==='reservation')await pollWebReservation(pending);else await pollImmediateWebOrder(pending,data?.orderAcceptance?.enabled===false);}
+      catch{}finally{checking=false;}
+    };
+    const timer=window.setInterval(()=>void check(),15000);
+    return ()=>{active=false;window.clearInterval(timer);};
+  },[purchaseOpen,trackingOpen,data?.orderAcceptance?.enabled]);
   const [categorySheet, setCategorySheet] = useState(false);
   const [activeCategory, setActiveCategory] = useState('');
   const [showTop, setShowTop] = useState(false);
@@ -308,7 +340,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   };
   const mainButton = (product: B3Product, extraClass = '') => {
     const variants=product.variants.filter(v=>v.available!==false);
-    const oneTap=available(product)&&variants.length===1;
+    const oneTap=available(product)&&variants.length===1&&!product.sauces?.some(x=>x.available!==false)&&!product.extras?.some(x=>x.available!==false);
     return <div className="b3-ci-add-actions">
       <button type="button" className={`b3-ci-add ${extraClass}`}
         disabled={!available(product)} onClick={() => oneTap?onQuickAdd(product):onOpen(product)}>
@@ -319,14 +351,13 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
     </div>;
   };
 
-  return <div className={`b3-ci-shell ${largeText ? 'b3-ci-large-text' : ''} ${lightTheme ? 'b3-ci-light' : ''}`}>
-    {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
+  return <div className="b3-ci-shell">
+    {purchaseOpen ? <CartaCompra cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onTracking={()=>{setPurchaseOpen(false);setTrackingOpen(true);}} onClose={()=>{setPurchaseOpen(false);window.scrollTo({top:0,behavior:'instant'});}}/> : <>
     <header className="b3-ci-header">
       <SiteLink className="b3-ci-brand" to={B3_CARTA_PILOT ? '/carta' : '/'} aria-label={B3_CARTA_PILOT ? 'Pollos B3, carta' : 'Ir al inicio de Pollos B3'}><img src="/brand/pollos-b3-logo.png" alt="Pollos B3"/></SiteLink>
       <div className="b3-ci-tools">
         <button aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar plato'} aria-expanded={searchOpen} title="Buscar" onClick={() => setSearchOpen(open => !open)}><Search size={21}/></button>
-        <button aria-label={largeText ? 'Usar texto normal' : 'Aumentar texto'} aria-pressed={largeText} title="Tamaño de letra" onClick={() => setLargeText(old => !old)}><Type size={23}/></button>
-        <button aria-label={lightTheme ? 'Activar fondo oscuro' : 'Activar fondo claro'} aria-pressed={lightTheme} title="Alternar apariencia" onClick={() => setLightTheme(old => !old)}><Settings2 size={22}/></button>
+        <button type="button" className="b3-ci-tracking-trigger" aria-label={`Mis pedidos, ${activeOrders} en seguimiento`} aria-haspopup="dialog" aria-expanded={trackingOpen} title="Seguimiento de pedidos" onClick={()=>setTrackingOpen(true)}><ClipboardList size={22}/>{activeOrders>0&&<span aria-hidden="true">{activeOrders}</span>}</button>
         <button className="b3-ci-cart" aria-label={`Abrir carrito, ${cartCount} productos`} onClick={openPurchase}><ShoppingBag size={21}/>{cartCount > 0 && <span>{cartCount}</span>}</button>
       </div>
     </header>
@@ -336,10 +367,6 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
       {!query&&<div className="b3-ci-choice-rail" aria-label="Elige tu forma de comprar">
         <button type="button" className="b3-ci-choice-fast" onClick={goToProducts}>
           <ShoppingBag size={19}/> Quiero pedir ahora <ArrowUp size={16}/>
-        </button>
-        <button type="button" className="b3-ci-choice-explore"
-          onClick={()=>document.querySelector('.b3-ci-lead')?.scrollIntoView({behavior:reduced?'instant':'smooth'})}>
-          Quiero explorar
         </button>
       </div>}
       {reorder.length>0&&<section className="b3-ci-reorder" aria-label="Repetir selección">
@@ -374,9 +401,8 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
           <h1 id="b3-ci-lead-title">{isComboOrPromotion(lead,categories.find(c=>c.id===lead.categoryId)?.name)?lead.name:(lead.description?.trim()||lead.name)}</h1>
           {isComboOrPromotion(lead,categories.find(c=>c.id===lead.categoryId)?.name)&&lead.description?.trim()&&
             <p className="b3-ci-lead-description">{lead.description}</p>}
-          <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button><button className="b3-ci-secondary" onClick={() => onOpen(lead)}>Ver detalles</button></div>
+          <div className="b3-ci-lead-actions"><button className="b3-ci-primary" onClick={() => onOpen(lead)} disabled={!available(lead)}>Elegir · {minPrice(lead) === null ? 'Consultar' : soles(minPrice(lead)!)} <Plus size={18}/></button></div>
         </section>}
-        {B3_CARTA_PILOT && products.every(p => p.id.startsWith('demo-')) && <VideoGiroDemo fallbackImage={lead?.imageUrl}/>}
         {recommendedCombos.length > 0 && <section className="b3-ci-discoveries" aria-labelledby="b3-ci-discover-title">
           <div className="b3-ci-subheading"><h2 id="b3-ci-discover-title">Recomendados</h2><span>Desliza para ver combos <ChevronDown size={14}/></span></div>
           <div className="b3-ci-reel">{recommendedCombos.map(p => <article className="b3-ci-reel-card" key={p.id}>
@@ -424,5 +450,6 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
       </motion.section>
     </motion.div>}</AnimatePresence>
     </>}
+    {trackingOpen&&!purchaseOpen&&<OrdersTrackingPopup cart={cart} total={total} data={data} delivery={delivery} demo={demo} setQty={setQty} setDelivery={setDelivery} onCountChange={setActiveOrders} onClose={()=>setTrackingOpen(false)}/>}
   </div>;
 }

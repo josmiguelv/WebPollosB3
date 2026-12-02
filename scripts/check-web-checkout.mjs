@@ -43,7 +43,14 @@ assert.ok(qa.includes("import.meta.env.DEV && import.meta.env.VITE_B3_QA_COMMERC
 assert.ok(homepage.includes('showDemoCatalog()'), 'QA excluye productos de demostración');
 assert.ok(fs.existsSync('scripts/qa-local.mjs') && fs.existsSync('.env.qa.example'), 'Configuración QA disponible');
 assert.ok(quote.includes('confirmImmediateAgentBeforeCreate'), 'Verificar agente conectado antes de crear pedido');
-assert.ok(view.includes('confirmImmediateAgentBeforeCreate(currentQuote)'), 'Web debe validar agente en el primer FORM');
+assert.ok(view.includes('confirmImmediateAgentBeforeCreate(fresh)'), 'Web debe validar agente en el primer FORM');
+assert.ok(!view.includes('Validar mi pedido')&&!view.includes('Solicitar aprobación')&&view.includes("readyToValidate?'Enviar pedido'"),'Un solo botón comercial');
+assert.ok(view.includes('rememberQuote(await getReviewQuote())'),'Cotización automática al abrir resumen');
+assert.ok(view.includes('const fresh=await getReviewQuote()')&&view.indexOf('if(changed){')<view.indexOf('prepared=prepareImmediateWebOrder'),'No enviar si cambió sede o tarifa');
+assert.ok(view.includes('displayed.deliveryFeePen*100')&&view.includes('latestFingerprint.current!==fingerprint'),'Comparar importe confirmado y datos vigentes');
+assert.ok(view.includes('if(inFlight.current)')&&view.includes('if(session||readCheckoutSession())'),'Bloquear doble envío y sesiones existentes');
+assert.ok(view.includes('checkStoreAgent(s.id,controller.signal)'),'La selección consulta agentes antes de habilitar sedes');
+assert.ok(!quote.includes('quote.agentCheckedAt < 30_000'),'No reutilizar disponibilidad antes de CREATE');
 assert.ok(view.includes('beginImmediatePayment(result)'), 'Web debe iniciar el pago tras aceptación como Android');
 assert.ok(view.includes('retryUncertainPaymentForm'), 'Reintentar FORM con la misma clave idempotente');
 assert.ok(view.includes('x.imageUrl'), 'Resumen con imágenes oficiales de productos');
@@ -51,4 +58,33 @@ assert.ok(view.includes('receiptPreview'), 'Vista previa de comprobantes');
 assert.ok(view.includes('b3-ci-buyflow-chat-media'), 'Mostrar imágenes recibidas del agente');
 assert.ok(checkout.includes('approvalDeadlineAt'), 'Plazo de aceptación autoritativo');
 assert.ok(checkout.includes('paymentFormKey'), 'Segundo FORM independiente con idempotencia');
+assert.ok(reservations.includes("status==='AWAITING_PAYMENT'")&&reservations.includes("'AWAITING_VERIFICATION':'PAYMENT_PENDING'"),'Reserva aprobada abre selección de pago, no payment-wait inmediato');
+assert.ok(view.includes("session.kind==='reservation'?'payment':'opening'"),'Recuperar reservas previamente guardadas como APPROVED');
+assert.ok(reservations.includes("['APPROVED','PAYMENT_PENDING'].includes(s.stage)"),'Aceptar estado de pago propio de reserva');
+assert.ok(!view.includes('selectWebReservationPayment(latest,method)'),'No ejecutar pago legado de reserva sin segundo FORM');
+assert.ok(reservations.includes('return prepareImmediateWebOrder({')&&reservations.includes('scheduled:{date:input.quote.date,time:input.quote.time}'),'Programados usan interacción con fecha');
+assert.ok(!reservations.includes("api('/reservations','POST'"),'No crear reserva legada para nuevas compras');
+assert.ok(checkout.includes('scheduledApproval(prepared,store.name)')&&checkout.includes('scheduledPayment(s,input)'),'FORM 1 y FORM 2 programados');
+assert.ok(checkout.includes('approvalBypass&&!s.date')&&checkout.includes('m.id!==s.approvalMessageId'),'No confundir aprobaciones ni saltar FORM 1 programado');
 console.log('PASS: catálogo visual, agente conectado, validación comercial y pago con imágenes oficiales');
+
+const paymentUI=fs.readFileSync('client/src/lib/storefront/payment-ui.ts','utf8');
+const artwork=fs.readFileSync('client/src/pages/PaymentArtwork.tsx','utf8');
+assert.ok(view.includes('cashBreakdown(paymentTotal,cashExact,cashAmount)')&&view.includes('Necesito vuelto'),'Cálculo exacto del efectivo y vuelto');
+assert.ok(view.includes('cash.amountCents/100'),'Monto enviado al FORM inmediato');
+assert.ok(artwork.includes('showModal()')&&artwork.includes('Descargar QR'),'QR oficial ampliable y descargable');
+assert.ok(paymentUI.includes('image/jpeg')&&paymentUI.includes('credentials:'),'Descarga controlada de imagen oficial');
+assert.ok(view.includes("const reservationPaymentBlocked=session?.kind==='reservation';")&&reservations.includes('Segundo formulario de reserva no habilitado'),'Bloquear solo pagos de reservas legadas sin segundo FORM');
+assert.ok(view.includes("session.kind==='reservation'?'reservationRegistered':'success'")&&view.includes("paymentScreen==='reservationRegistered'?2:"),'No marcar pago confirmado para reserva registrada');
+assert.ok(!reservations.includes("s.reservationId+'/payment','POST'"),'No llamar al endpoint de pago legado');
+assert.ok(view.includes('validReceipt')&&view.includes('4*1024*1024'),'Comprobante inmediato validado antes del envío');
+
+const waitingCss=fs.readFileSync('client/src/pages/carta-compra.css','utf8');
+assert.ok(view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando respuesta del local')&&view.includes(`className="b3-ci-wait-spinner" aria-hidden="true"/> {session.paymentMethod==='cash'?'Esperando confirmación del pedido':'Esperando validación del pago'}`),'Indicador visual en los estados de espera existentes');
+assert.ok(waitingCss.includes('@keyframes b3-ci-wait-spin')&&waitingCss.includes('@media(prefers-reduced-motion:reduce)'),'Animación circular con respeto a movimiento reducido');
+
+assert.ok(checkout.includes("{variable:'Solicitud',value:publicOrderCode(s)||''}")&&!checkout.includes("{variable:'Solicitud',value:s.interactionId||''}"),'El segundo FORM inmediato utiliza referencia comercial corta');
+
+assert.ok(checkout.includes("reason:'CLIENT_CANCELLED'")&&checkout.includes("result.communicationStatus!=='CLOSED'")&&checkout.includes("result.interactionId!==s.interactionId")&&checkout.includes("rejectionClosePending"),'Cierre autenticado de rechazo con confirmación real y reintentos');
+assert.ok(checkout.includes('return savePolledWebOrder(s);'),'El rechazo detectado por polling registra el cierre');
+assert.ok(view.includes('No pudimos confirmar tu pedido'),'Mensaje amigable del rechazo');

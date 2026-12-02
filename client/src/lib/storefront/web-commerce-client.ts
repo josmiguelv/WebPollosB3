@@ -5,6 +5,8 @@ import { validatePublishedCart, splitCustomerName, buildOrderApprovalForm } from
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { isWebOrderingEnabled } from './web-qa-config';
 import { getB3MobileApiBase } from './api-base';
+import { storeCanReceive, storeModeEnabled, canReserveAt } from './store-reception';
+import { scheduledApproval, scheduledPayment, publicOrderCode } from './scheduled-order-forms';
 
 export type B3Mode = 'delivery'|'pickup';
 export type B3Method = 'yape'|'plin'|'cash'|'card';
@@ -18,6 +20,7 @@ export type B3WebSession = {
  createdAt:number;acceptedAt?:number;approvalDeadlineAt?:string|null;paymentExpiresAt?:string|null;
  firstFormSent?:boolean;paymentFormSent?:boolean;paymentMethod?:B3Method;
  communicationClosed?:boolean;
+ rejectionClosePending?:boolean;rejectionCloseNextAt?:number;rejectionCloseAttempts?:number;
  approvalMessageId?:string;paymentMessageId?:string;paymentBaseline?:string[];
  customerExternalId:string;revision:number;
  items:Array<{productId:string;quantity:number;name:string;line:number;imageUrl?:string}>;
@@ -28,6 +31,8 @@ export type B3WebSession = {
  form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
  paymentForm?:{title:string;subtitle:string;imageUrl?:string;fields:Array<{variable:string;value:string}>};
  fingerprint:string;
+ cartSnapshot?:Array<{key:string;productId:string;qty:number;unit:number}>;
+ cartSettlementPending?:boolean;
 };
 const SESSION_KEY='b3-web-commerce-session-v1';
 const CUSTOMER_KEY='b3-web-anon-identifier-v1';
@@ -51,32 +56,66 @@ export function readWebSession():B3WebSession|null{
    x.appId===POLLOS_B3_APP_ID&&['immediate','reservation'].includes(x.kind)?x:null;
  }catch{return null;}
 }
-export function saveWebSession(value:B3WebSession):B3WebSession{
- sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));
- if(['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(value.stage)){
-  const history=readWebOrderHistory().filter(x=>x.createKey!==value.createKey);
-  // Session-only archive: keep scoped access keys private to this browser tab.
-  sessionStorage.setItem(HISTORY_KEY,JSON.stringify([value,...history].slice(0,15)));
- }
- return value;
+const finished=new Set<B3Stage>(['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED']);
+const terminal=new Set<B3Stage>(['DELIVERED','REJECTED','EXPIRED','CANCELLED']);
+export const WEB_ORDERS_CHANGED='b3-web-orders-changed';
+export function isTrackableWebOrder(s:B3WebSession|null){
+ return !!s&&!terminal.has(s.stage)&&!s.communicationClosed&&!(s.kind==='reservation'&&s.stage==='CONFIRMED');
 }
 export function readWebOrderHistory():B3WebSession[]{
  try{
   const rows:unknown=JSON.parse(sessionStorage.getItem(HISTORY_KEY)||'[]');
   return Array.isArray(rows)?rows.filter((x):x is B3WebSession=>
    !!x&&typeof x==='object'&&typeof x.accessKey==='string'&&UUID.test(x.accessKey)&&
-   x.appId===POLLOS_B3_APP_ID).slice(0,15):[];
+   UUID.test(x.createKey)&&x.appId===POLLOS_B3_APP_ID):[];
  }catch{return [];}
+}
+export function readWebOrder(key:string):B3WebSession|null{
+ const active=readWebSession();
+ return active?.createKey===key?active:readWebOrderHistory().find(s=>s.createKey===key)||null;
+}
+export function listWebOrders():B3WebSession[]{
+ const active=readWebSession();
+ return [...(active?[active]:[]),...readWebOrderHistory().filter(s=>s.createKey!==active?.createKey)];
+}
+export function readCheckoutSession():B3WebSession|null{
+ const active=readWebSession();
+ return active&&!finished.has(active.stage)?active:null;
+}
+function writeHistory(value:B3WebSession){
+ const rows=[value,...readWebOrderHistory().filter(x=>x.createKey!==value.createKey)];
+ // Never evict a live interaction or a basket settlement awaiting persistence.
+ const keep=rows.filter(s=>isTrackableWebOrder(s)||s.cartSettlementPending||s.rejectionClosePending);
+ const closed=rows.filter(s=>!isTrackableWebOrder(s)&&!s.cartSettlementPending&&!s.rejectionClosePending).slice(0,15);
+ sessionStorage.setItem(HISTORY_KEY,JSON.stringify([...keep,...closed].sort((a,b)=>b.createdAt-a.createdAt)));
+}
+function notifyOrders(){window.dispatchEvent(new Event(WEB_ORDERS_CHANGED));}
+export function saveWebSession(value:B3WebSession):B3WebSession{
+ const active=readWebSession(),old=readWebOrderHistory().find(x=>x.createKey===value.createKey);
+ const ownsCheckout=active?.createKey===value.createKey;
+ // A late response for an archived order cannot replace the new checkout.
+ if(old&&(terminal.has(old.stage)&&old.stage!==value.stage||old.stage==='CONFIRMED'&&!finished.has(value.stage)))return Object.assign(value,old);
+ if(finished.has(value.stage)||old){
+  if(ownsCheckout&&value.kind==='immediate'&&['CONFIRMED','DELIVERED'].includes(value.stage)&&value.paymentFormSent===true)
+   value.cartSettlementPending=true;
+  else if(old)value.cartSettlementPending=old.cartSettlementPending===true;
+  writeHistory(value);
+  if(ownsCheckout)sessionStorage.removeItem(SESSION_KEY);
+ }else if(ownsCheckout||(!active&&value.stage==='PREPARED')){
+  sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));
+ }else throw Error('La solicitud ya no corresponde a la compra activa.');
+ notifyOrders();
+ return value;
+}
+export function acknowledgeCartSettlement(key:string){
+ const order=readWebOrderHistory().find(s=>s.createKey===key);
+ if(order?.cartSettlementPending)writeHistory({...order,cartSettlementPending:false});
 }
 export function clearFinishedWebSession(){
  const s=readWebSession();
- if(s&&['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage))
-  sessionStorage.removeItem(SESSION_KEY);
+ if(s&&finished.has(s.stage))saveWebSession(s);
 }
-export function hasActiveWebSession(){
- const s=readWebSession();
- return !!s&&!['CONFIRMED','DELIVERED','REJECTED','EXPIRED','CANCELLED'].includes(s.stage);
-}
+export function hasActiveWebSession(){return !!readCheckoutSession();}
 async function request(path:string,opts:{
  method?:'GET'|'POST';body?:unknown;accessKey?:string;idempotencyKey?:string;
  signal?:AbortSignal;raw?:Blob;contentType?:string;
@@ -121,30 +160,33 @@ function fieldsForPickup(s:B3WebSession,storeName:string){
    {variable:'Subtotal',value:'S/ '+s.subtotal.toFixed(2)},
   ]};
 }
-function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mode){
+function checkQuote(data:B3Catalog,cart:CartItem[],quote:CheckoutQuote,mode:B3Mode,scheduled?:{date:string;time:string}){
  const checked=validatePublishedCart(data,cart);
  if(quote.revision!==checked.revision||quote.mode!==mode)throw Error('La cotización ya no corresponde al carrito.');
- const store=data.stores.find(x=>x.id===quote.storeId&&x.available!==false&&x.open!==false);
- if(!store||mode==='pickup'&&store.pickupEnabled===false||mode==='delivery'&&store.deliveryEnabled===false)
+ const store=data.stores.find(x=>x.id===quote.storeId&&storeModeEnabled(x,mode)&&storeCanReceive(x)&&(!scheduled||canReserveAt(x,scheduled.date,scheduled.time)));
+ if(!store)
   throw Error('La sede elegida no está habilitada.');
- if(!Number.isFinite(quote.deliveryFeePen)||quote.deliveryFeePen<0)throw Error('La tarifa no está validada.');
+ if(!Number.isFinite(quote.deliveryFeePen)||quote.deliveryFeePen<0||(mode==='pickup'&&quote.deliveryFeePen!==0))throw Error('La tarifa no está validada.');
  return checked;
 }
 export function prepareImmediateWebOrder(input:{
  data:B3Catalog;cart:CartItem[];quote:CheckoutQuote;mode:B3Mode;
  address?:string;district?:string;reference?:string;note?:string;name:string;phone:string;email?:string;
+ scheduled?:{date:string;time:string};
 }):B3WebSession{
  ensureEnabled();
+ clearFinishedWebSession();
  if(hasActiveWebSession())throw Error('Existe una solicitud en curso. Primero consulta o cancela el pedido anterior.');
- const checked=checkQuote(input.data,input.cart,input.quote,input.mode);
- const customer=customerOf(input.name,input.phone,input.email,false);
+ const checked=checkQuote(input.data,input.cart,input.quote,input.mode,input.scheduled);
+ const customer=customerOf(input.name,input.phone,input.email,!!input.scheduled);
+ if(input.scheduled&&/^9\d{8}$/.test(customer.phone))customer.phone='+51'+customer.phone;
  const address=(input.address||'').trim(),district=(input.district||'').trim(),reference=(input.reference||'').trim();
  const note=(input.note||'').replace(/\s+/g,' ').trim();
  if(note.length>450||/[\x00-\x1f]/.test(note))throw Error('Las observaciones superan el límite permitido.');
  if(input.mode==='delivery'&&(address.length<6||district.length<2||address.length>180||
   district.length>80||reference.length>180))throw Error('Confirma tu dirección, distrito y referencia.');
  const snapshot=JSON.stringify({revision:checked.revision,items:checked.items.map(x=>[x.productId,x.quantity]),
-  storeId:input.quote.storeId,mode:input.mode,address,district});
+  storeId:input.quote.storeId,mode:input.mode,address,district,scheduled:input.scheduled});
  const prepared:B3WebSession={
   kind:'immediate',stage:'PREPARED',appId:POLLOS_B3_APP_ID,storeId:input.quote.storeId,
   accessKey:uid(),createKey:'',formKey:uid(),createdAt:Date.now(),
@@ -156,10 +198,12 @@ export function prepareImmediateWebOrder(input:{
   ...(input.mode==='delivery'?{address,district,reference}:{}),
   ...(note?{note}:{}),
   customer, fingerprint:snapshot,
+  cartSnapshot:input.cart.map(({key,productId,qty,unit})=>({key,productId,qty,unit})),
+  ...(input.scheduled?{date:input.scheduled.date,time:input.scheduled.time}:{}),
  };
  prepared.createKey=prepared.accessKey; // CREATE idempotency key is also the scoped read access key.
  const store=input.data.stores.find(x=>x.id===input.quote.storeId)!;
- prepared.form=input.mode==='delivery'?
+ prepared.form=input.scheduled?scheduledApproval(prepared,store.name):input.mode==='delivery'?
   buildOrderApprovalForm(checked.items,checked.subtotal,address,district,reference):
   fieldsForPickup(prepared,store.name);
  // The direct-form endpoint rejects control characters; the legacy template
@@ -167,7 +211,7 @@ export function prepareImmediateWebOrder(input:{
  prepared.form.fields=prepared.form.fields.map(field=>({
   ...field,value:field.value.replace(/[\r\n]+/g,' · ').trim(),
  }));
- if(note)prepared.form.fields.push({variable:'Observaciones',value:note});
+ if(note&&!input.scheduled)prepared.form.fields.push({variable:'Observaciones',value:note});
  return saveWebSession(prepared);
 }
 async function postForm(s:B3WebSession,form:B3WebSession['form'],key:string,receipt=false){
@@ -208,14 +252,59 @@ export async function submitImmediateWebOrder(s:B3WebSession):Promise<B3WebSessi
  s.stage='WAITING_APPROVAL';saveWebSession(s);
  return s;
 }
+// Same authorized transport close as Android; never change the displayed rejection to cancellation.
+const rejectionClosesInFlight=new Set<string>();
+async function closeRejectedWebOrder(s:B3WebSession):Promise<void>{
+ const key=s.createKey;
+ if(!s.rejectionClosePending||s.communicationClosed||s.stage!=='REJECTED'||s.kind!=='immediate'||
+    !s.interactionId||!UUID.test(s.interactionId)||!UUID.test(s.accessKey)||!UUID.test(s.storeId)||
+    rejectionClosesInFlight.has(key)||Date.now()<(s.rejectionCloseNextAt||0))return;
+ rejectionClosesInFlight.add(key);
+ try{
+  const result=await request('/interactions/'+s.interactionId+'/communication-close',{
+   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'CLIENT_CANCELLED'},accessKey:s.accessKey,
+   signal:AbortSignal.timeout(12000)});
+  if(result.interactionId!==s.interactionId||result.communicationStatus!=='CLOSED'||result.status!=='CANCELLED')
+   throw Error('Cierre no confirmado');
+  const latest=readWebOrder(key);
+  if(latest?.stage==='REJECTED'&&latest.interactionId===s.interactionId){
+   Object.assign(s,latest,{communicationClosed:true,rejectionClosePending:false});
+   saveWebSession(s);
+  }
+ }catch{
+  const latest=readWebOrder(key);
+  if(latest?.rejectionClosePending&&latest.interactionId===s.interactionId){
+   const attempts=Math.min(20,(latest.rejectionCloseAttempts||0)+1);
+   saveWebSession({...latest,rejectionCloseAttempts:attempts,rejectionCloseNextAt:Date.now()+Math.min(300000,15000*2**Math.min(5,attempts-1))});
+  }
+ }finally{rejectionClosesInFlight.delete(key)}
+}
+export async function flushRejectedWebOrderCloses(){
+ if(!isWebOrderingEnabled())return;
+ for(const s of listWebOrders().filter(x=>x.rejectionClosePending))await closeRejectedWebOrder(s);
+}
+function savePolledWebOrder(s:B3WebSession){
+ if(s.stage==='REJECTED'&&s.kind==='immediate'&&s.interactionId&&!s.communicationClosed){
+  s.rejectionClosePending=true;
+  saveWebSession(s);
+  void closeRejectedWebOrder(s);
+  return s;
+ }
+ return saveWebSession(s);
+}
 export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false):Promise<B3WebSession>{
- if(s.stage==='DELIVERED')return s;
+ if(terminal.has(s.stage))return s;
+ const original=JSON.stringify(s);
  if(!s.interactionId)throw Error('No se recibió la interacción del pedido.');
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const response=await request('/interactions/'+s.interactionId+'/status?'+params,{
   accessKey:s.accessKey});
  if(response.interactionId!==s.interactionId||response.storeId!==s.storeId)
   throw Error('El seguimiento corresponde a otra solicitud.');
+ // Discard responses started before another action advanced the same order.
+ const latest=readWebOrder(s.createKey);
+ if(!latest)throw Error('La solicitud ya no se encuentra en esta sesión.');
+ if(JSON.stringify(latest)!==original)return Object.assign(s,latest);
  const status=String(response.status||'');
  const acceptance=response.acceptance;
  if(acceptance&&typeof acceptance==='object'&&!Array.isArray(acceptance)){
@@ -225,7 +314,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
  }
  if(status==='EXPIRED'||status==='CANCELLED'||status==='REJECTED'){
   s.stage=status==='CANCELLED'?'CANCELLED':status==='EXPIRED'?'EXPIRED':'REJECTED';
-  return saveWebSession(s);
+  return savePolledWebOrder(s);
  }
  if(!['PENDING','ACCEPTED'].includes(status))
   throw Error('Estado de atención desconocido.');
@@ -254,16 +343,16 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
   else if(decided?.kind==='ACCEPTED'){
    s.stage='APPROVED';s.approvalMessageId=decided.message.id;
    s.acceptedAt=Date.parse(decided.message.createdAt)||Date.now();
-  }else if(approvalBypass){s.stage='APPROVED';s.acceptedAt=Date.now();}
+  }else if(approvalBypass&&!s.date){s.stage='APPROVED';s.acceptedAt=Date.now();}
   else if(['CLOSED','RESOLVED'].includes(String(response.operationalConversationStatus))&&response.messagesAvailable===true)
    s.stage='REJECTED';
  }else if(['PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(s.stage)&&s.paymentFormSent){
-  const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id));
+  const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id)&&m.id!==s.approvalMessageId);
   const decided=response.messagesAvailable===true?agentDecision(newer):null;
   if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
  }
- return saveWebSession(s);
+ return savePolledWebOrder(s);
 }
 export async function beginImmediatePayment(s:B3WebSession):Promise<B3WebSession>{
  ensureEnabled();
@@ -282,7 +371,7 @@ function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
  const destination=s.mode==='delivery'?[s.address,s.district].filter(Boolean).join(', '):
   'Recojo en tienda';
  const rows=[
-  {variable:'Solicitud',value:s.interactionId||''},
+  {variable:'Solicitud',value:publicOrderCode(s)||''},
   {variable:'Pedido',value:s.items.map(i=>i.quantity+' × '+i.name).join(' · ')},
   {variable:'Subtotal',value:'S/ '+s.subtotal.toFixed(2)},
   {variable:'Delivery',value:'S/ '+s.deliveryFeePen.toFixed(2)},
@@ -332,7 +421,9 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
  const total=Math.round((s.subtotal+s.deliveryFeePen)*100)/100;
  const isCash=input.method==='cash';
  if(!isCash&&!input.imageUrl)throw Error('Falta adjuntar el comprobante autorizado.');
- const form={
+ if(s.date&&(!s.approvalMessageId||!s.firstFormSent))throw Error('La reserva requiere la aceptación real del primer FORM.');
+ if(s.paymentExpiresAt&&Date.parse(s.paymentExpiresAt)<=Date.now())throw Error('El plazo de pago terminó.');
+ const form=s.date?scheduledPayment(s,input):{
   title:isCash?'PAGO AL RECIBIR':'PAGO REALIZADO - '+input.method.toUpperCase(),
   subtitle:isCash?'Confirmar pedido con pago en efectivo':'Comprobante adjunto',
   ...(!isCash?{imageUrl:input.imageUrl}: {}),
@@ -345,8 +436,9 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
  // Baseline before second FORM; the first commercial ACCEPTED must not confirm payment.
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const status=await request('/interactions/'+s.interactionId+'/status?'+params,{accessKey:s.accessKey});
- if(status.messagesAvailable!==true||!Array.isArray(status.agentMessages))
+ if(status.messagesAvailable!==true||!Array.isArray(status.agentMessages)||(s.date&&(status.interactionId!==s.interactionId||status.storeId!==s.storeId||!['PENDING','ACCEPTED'].includes(String(status.status))||!status.agentMessages.some(m=>m&&typeof m==='object'&&m.id===s.approvalMessageId))))
   throw Error('No se pudo obtener el historial verificado del agente. No enviaremos un segundo FORM sin distinguir la aprobación anterior.');
+ if(s.paymentExpiresAt&&Date.parse(s.paymentExpiresAt)<=Date.now())throw Error('El plazo de pago terminó.');
  s.paymentBaseline=Array.isArray(status.agentMessages)?
   status.agentMessages.filter((m):m is B3AgentMessage=>!!m&&typeof m==='object'&&typeof m.id==='string')
    .map(m=>m.id):[];
@@ -369,8 +461,12 @@ export async function retryUncertainPaymentForm(s:B3WebSession):Promise<B3WebSes
 }
 export async function readWebPaymentWindow(s:B3WebSession):Promise<B3WebSession>{
  if(!s.interactionId)return s;
+ const original=JSON.stringify(s);
  const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
  const response=await request('/interactions/'+s.interactionId+'/payment?'+params,{accessKey:s.accessKey});
+ const latest=readWebOrder(s.createKey);
+ if(!latest)throw Error('La solicitud ya no se encuentra en esta sesión.');
+ if(JSON.stringify(latest)!==original)return Object.assign(s,latest);
  if(response.status==='EXPIRED')s.stage='EXPIRED';
  if(typeof response.expiresAt==='string')s.paymentExpiresAt=response.expiresAt;
  return saveWebSession(s);

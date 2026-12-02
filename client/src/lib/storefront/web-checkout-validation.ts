@@ -3,6 +3,8 @@ import type { CartItem } from '@/pages/Home';
 import { validatePublishedCart } from './web-order-flow';
 import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { getB3MobileApiBase } from './api-base';
+import { loadMobileConfig } from './mobile-config';
+import { storeCanReceive, storeModeEnabled } from './store-reception';
 
 export type CheckoutMode = 'delivery' | 'pickup';
 export type CheckoutQuote = {
@@ -17,6 +19,15 @@ export type CheckoutQuote = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+export async function checkStoreAgent(storeId:string,signal?:AbortSignal):Promise<boolean>{
+  const root=import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api' : getB3MobileApiBase();
+  const response=await fetch(root+'/stores/'+encodeURIComponent(storeId)+'/agent-availability?appId='+encodeURIComponent(POLLOS_B3_APP_ID),{
+    method:'GET',credentials:'omit',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal,
+  });
+  if(!response.ok)return false;
+  const value:unknown=await response.json();
+  return isRecord(value)&&value.available===true&&value.status==='AVAILABLE'&&value.storeId===storeId;
 }
 function safeMoney(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
@@ -40,10 +51,11 @@ export async function validateWebCheckout(input: {
   signal?: AbortSignal;
 }): Promise<CheckoutQuote> {
   const checked = validatePublishedCart(input.data, input.cart);
+  const live=await loadMobileConfig(input.signal);
+  if(live.revision!==checked.revision)throw Error('La carta cambió. Recarga y revisa tu carrito.');
   const body: Record<string, unknown> = { appId: POLLOS_B3_APP_ID, mode: input.mode };
   if (input.mode === 'pickup') {
-    const store = input.data.stores.find(s =>
-      s.id === input.storeId && s.available !== false && s.pickupEnabled !== false && s.open !== false);
+    const store = live.stores.find(s => s.id === input.storeId && storeModeEnabled(s,'pickup') && storeCanReceive(s));
     if (!store) throw new Error('Selecciona un local habilitado para recojo.');
     body.storeId = store.id;
   } else {
@@ -71,9 +83,8 @@ export async function validateWebCheckout(input: {
   const raw: unknown = await response.json();
   if (!isRecord(raw)) throw new Error('El Integrador devolvió una cotización inválida.');
   const storeId = typeof raw.storeId === 'string' ? raw.storeId : '';
-  const store = input.data.stores.find(s => s.id === storeId);
-  if (!store || store.available === false ||
-      (input.mode === 'delivery' ? store.deliveryEnabled === false : store.pickupEnabled === false)) {
+  const store = live.stores.find(s => s.id === storeId);
+  if (!store || !storeModeEnabled(store,input.mode) || !storeCanReceive(store)) {
     throw new Error('La sede cotizada no coincide con los locales publicados.');
   }
   if (input.mode === 'pickup' && storeId !== input.storeId)
@@ -91,25 +102,14 @@ export async function validateWebCheckout(input: {
   // not permission to create an unattended order.
   if (input.mode === 'delivery' && store.consultOrderAvailability !== true)
     throw new Error('Esta sede no tiene habilitada la validación comercial de delivery.');
-  {
-    const availabilityUrl = (import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api' : getB3MobileApiBase()) +
-      '/stores/' + encodeURIComponent(store.id) + '/agent-availability?appId=' +
-      encodeURIComponent(POLLOS_B3_APP_ID);
-    const availabilityResponse = await fetch(availabilityUrl, {
-      method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
-      headers: { Accept: 'application/json' }, signal: input.signal,
-    });
-    if (!availabilityResponse.ok)
-      throw new Error('No hay un agente disponible para validar la solicitud en esta sede.');
-    const availability: unknown = await availabilityResponse.json();
-    if (!isRecord(availability) || availability.available !== true)
-      throw new Error('La sede todavía no dispone de un agente para recibir pedidos.');
-  }
+  if(!await checkStoreAgent(store.id,input.signal)||!storeCanReceive(store))
+    throw Error('La sede no dispone de un agente o ha finalizado su horario de recepción.');
   if (!Array.isArray(raw.paymentMethods))
     throw new Error('El Integrador no informó los métodos de pago publicados.');
   const paymentMethods = [...new Set(raw.paymentMethods
     .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     .map(paymentName))];
+  if(!paymentMethods.some(m=>['Yape','Plin','Efectivo'].includes(m)))throw Error('La sede no tiene medios de pago utilizables publicados.');
   return {
     storeId, storeName: typeof raw.storeName === 'string' ? raw.storeName : store.name,
     mode: input.mode, deliveryFeePen: fee, revision: checked.revision, paymentMethods,
@@ -121,22 +121,12 @@ export async function validateWebCheckout(input: {
  * agent independently before its first CREATE. Never recheck on idempotent
  * CREATE retry, because the original interaction may already exist. */
 export async function confirmImmediateAgentBeforeCreate(quote: CheckoutQuote): Promise<void> {
-  if (Date.now() - quote.agentCheckedAt < 30_000) return;
-  const apiRoot = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true'
-    ? '/b3-mobile-api' : getB3MobileApiBase();
-  let result: Response;
-  try {
-    result = await fetch(apiRoot + '/stores/' + encodeURIComponent(quote.storeId) +
-      '/agent-availability?appId=' + encodeURIComponent(POLLOS_B3_APP_ID), {
-      method:'GET',credentials:'omit',redirect:'error',cache:'no-store',
-      headers:{Accept:'application/json'}
-    });
-  } catch {
-    throw Error('No se pudo confirmar que haya un agente en línea. No enviamos el pedido.');
-  }
-  if (!result.ok) throw Error('La disponibilidad del agente ya no está confirmada. Vuelve a validar el pedido.');
-  const availability: unknown = await result.json();
-  if (!isRecord(availability) || availability.available !== true || availability.status !== 'AVAILABLE' ||
-      availability.storeId !== quote.storeId)
-    throw Error('La sede no tiene un agente disponible. No se envió el pedido.');
+  const live=await loadMobileConfig();
+  const store=live.stores.find(s=>s.id===quote.storeId);
+  if(live.revision!==quote.revision||!store||!storeModeEnabled(store,quote.mode)||!storeCanReceive(store))
+    throw Error('La carta o la disponibilidad de la sede cambió. Vuelve a validar el pedido.');
+  if(quote.mode==='delivery'&&store.consultOrderAvailability!==true)
+    throw Error('La validación comercial de delivery ya no está habilitada.');
+  if(!await checkStoreAgent(store.id)||!storeCanReceive(store))
+    throw Error('No hay un agente disponible o la sede ha cerrado. No se envió el pedido.');
 }

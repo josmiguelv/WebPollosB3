@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { ArrowRight, RefreshCw, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, RefreshCw, ShieldCheck, ShoppingBag, Clock3, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
-import { readWebSession, readWebOrderHistory, pollImmediateWebOrder, closeDeliveredWebOrder,
+import { readWebSession, readWebOrderHistory, pollImmediateWebOrder, closeDeliveredWebOrder, readWebPaymentWindow,
+  listWebOrders, isTrackableWebOrder,
   type B3WebSession } from '@/lib/storefront/web-commerce-client';
 import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
+import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 
 const stateText:Record<string,string>={
  PREPARED:'Preparando solicitud',CREATING:'Registro en curso',
@@ -15,75 +17,114 @@ const stateText:Record<string,string>={
  REJECTED:'Rechazado',CANCELLED:'Cancelado',EXPIRED:'Vencido',
 };
 function displayCode(s:B3WebSession){
- const id=s.reservationId||s.interactionId;
- return id?'Solicitud '+id:'Solicitud en proceso';
+ const code=publicOrderCode(s);
+ return code?'Pedido '+code:'Solicitud en proceso';
 }
-export function WebOrdersLive(){
+export const isTrackableOrder=isTrackableWebOrder;
+function deadlineFor(s:B3WebSession){
+ const raw=s.stage==='WAITING_APPROVAL'?s.approvalDeadlineAt:s.stage==='PAYMENT_PENDING'?s.paymentExpiresAt:null;
+ const deadline=raw?Date.parse(raw):NaN;
+ return Number.isFinite(deadline)?deadline:null;
+}
+type OrdersProps={compact?:boolean;storeName?:(id:string)=>string;onResume?:(key:string,chat:boolean)=>void;onCountChange?:(count:number)=>void;onBusyChange?:(busy:boolean)=>void};
+export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,onBusyChange}:OrdersProps={}){
  const [current,setCurrent]=useState<B3WebSession|null>(()=>readWebSession());
  const [history,setHistory]=useState<B3WebSession[]>(()=>readWebOrderHistory());
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const [clock,setClock]=useState(Date.now());
+ const refreshing=useRef(false);
+ const mounted=useRef(true);
+ useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
  const refresh=async()=>{
-  if(busy)return;
-  setBusy(true);setError('');
+  if(refreshing.current)return;
+  refreshing.current=true;setBusy(true);onBusyChange?.(true);setError('');
   try{
-   const latest=readWebSession();
-   if(latest){
-    const result=latest.kind==='reservation'?
-     await pollWebReservation(latest):await pollImmediateWebOrder(latest);
-    // Delivery requires an explicit agent message plus backend close confirmation.
-    // A payment confirmation by itself is never proof of delivery.
-    if(result.kind==='immediate'&&result.stage==='CONFIRMED'&&
-       !result.communicationClosed&&result.messages?.some(m=>
-         ['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE')
-           .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim()
-           .replace(/[.!]+$/,'').trim()))){
-      try{await closeDeliveredWebOrder(result);}catch{}
-    }
-    setCurrent({...result});
-   }else setCurrent(null);
-   setHistory(readWebOrderHistory());
-  }catch(e){setError(e instanceof Error?e.message:'No se pudo actualizar el pedido.');}
-  finally{setBusy(false);}
+   const active=listWebOrders().filter(isTrackableOrder);
+   let failed=false;
+   // Sequential, scoped polls prevent requests for different orders from sharing keys.
+   for(const order of active){
+    if(!mounted.current)break;
+    if(!order.interactionId&&!order.reservationId)continue;
+    try{
+     const result=order.kind==='reservation'?await pollWebReservation(order):await pollImmediateWebOrder(order);
+     if(result.kind==='immediate'&&result.stage==='CONFIRMED'&&!result.communicationClosed&&
+        result.messages?.some(m=>['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim()))){
+      try{await closeDeliveredWebOrder(result);}catch{failed=true;}
+     }
+     if(result.kind==='immediate'&&result.stage==='PAYMENT_PENDING')await readWebPaymentWindow(result);
+    }catch{failed=true;}
+   }
+   if(mounted.current){
+    setCurrent(readWebSession());setHistory(readWebOrderHistory());
+    onCountChange?.(listWebOrders().filter(isTrackableOrder).length);
+    if(failed)setError('No se pudo actualizar algún pedido. Mostramos su último estado guardado.');
+   }
+  }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'No se pudo actualizar el pedido.');}
+  finally{refreshing.current=false;if(mounted.current){setBusy(false);onBusyChange?.(false);}}
  };
+ const refreshRef=useRef(refresh);refreshRef.current=refresh;
+ useEffect(()=>{
+  if(!compact)return;
+  void refreshRef.current();
+  const poll=window.setInterval(()=>{if(document.visibilityState==='visible')void refreshRef.current();},15000);
+  const tick=window.setInterval(()=>setClock(Date.now()),1000);
+  return ()=>{window.clearInterval(poll);window.clearInterval(tick);};
+ },[compact]);
  const all=[
   ...(current?[current]:[]),
   ...history.filter(h=>h.createKey!==current?.createKey),
- ].slice(0,15);
- return <div className="commercial-checkout-card">
-  <span className="commercial-kicker">PEDIDOS DE ESTA SESIÓN</span>
-  <p>Mostramos únicamente los pedidos que este navegador puede consultar de forma autorizada. No inventamos estados ni historial.</p>
-  <button type="button" className="commercial-button commercial-button--red" onClick={()=>void refresh()} disabled={busy}>
+ ];
+ return <div className={compact?"b3-tracking-list":"commercial-checkout-card"}>
+  {!compact&&<><span className="commercial-kicker">PEDIDOS DE ESTA SESIÓN</span><p>Mostramos únicamente los pedidos que este navegador puede consultar de forma autorizada. No inventamos estados ni historial.</p></>}
+  {compact&&<p className="b3-tracking-caption">Seguimiento y pedidos de esta sesión.</p>}
+  <button type="button" className={compact?"b3-tracking-refresh":"commercial-button commercial-button--red"} onClick={()=>void refresh()} disabled={busy}>
    <RefreshCw size={17}/>{busy?'Consultando…':'Actualizar estado'}
   </button>
   {error&&<p role="alert">{error}</p>}
   {!all.length&&<div className="commercial-cart-empty"><ShoppingBag size={34}/>
    <h3>Aún no hay pedidos en esta sesión.</h3>
-   <SiteLink to="/carta" className="commercial-button commercial-button--red">EXPLORAR LA CARTA <ArrowRight size={16}/></SiteLink>
+   {!compact&&<SiteLink to="/carta" className="commercial-button commercial-button--red">EXPLORAR LA CARTA <ArrowRight size={16}/></SiteLink>}
   </div>}
-  {all.map(s=><article className="commercial-order-line" key={s.createKey}>
+  {all.map(s=>{
+   const trackable=isTrackableOrder(s);
+   const live=trackable;
+   const deadline=deadlineFor(s);
+   const remaining=deadline===null?null:Math.max(0,Math.ceil((deadline-clock)/1000));
+   const confirmed=s.kind==='immediate'&&['CONFIRMED','DELIVERED'].includes(s.stage)&&s.paymentFormSent===true;
+   const approvalVerified=s.kind==='immediate'?!!s.approvalMessageId:['PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED','DELIVERED'].includes(s.stage);
+   const progress=[{label:'Solicitud',done:!!s.firstFormSent||approvalVerified},{label:'Local',done:approvalVerified},{label:'Confirmación',done:confirmed},{label:'Entrega',done:s.stage==='DELIVERED'}];
+   return <article className={compact?"b3-tracking-order":"commercial-order-line"} key={s.createKey}>
    <div className="commercial-order-monogram">{s.items.find(x=>x.imageUrl)?.imageUrl?
      <img src={s.items.find(x=>x.imageUrl)!.imageUrl} alt="" loading="lazy"
        style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:10}}/>:
      <ShieldCheck size={20}/>}</div>
-   <div><h3>{s.kind==='reservation'?'Reserva programada':'Pedido inmediato'}</h3>
+   <div><h3>{s.date||s.kind==='reservation'?'Reserva programada':'Pedido inmediato'}</h3>
     <p>{displayCode(s)}</p>
-    <p><strong>{stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
+    {compact&&<p className="b3-tracking-location">{s.mode==='pickup'?'Recojo':'Delivery'}{storeName?' · '+storeName(s.storeId):''}</p>}
+    <p><strong>{s.kind==='reservation'&&s.stage==='CONFIRMED'?'Reserva registrada · pago sin confirmación verificada':stateText[s.stage]||'Estado pendiente de consulta'}</strong></p>
+    {s.kind==='reservation'&&s.stage==='CONFIRMED'&&<p>Segundo formulario no verificado. Consulta con el agente.</p>}
+    {s.kind==='immediate'&&s.stage==='CONFIRMED'&&s.paymentMethod==='cash'&&<p>Efectivo pendiente de cobro al recibir.</p>}
     {s.date&&s.time&&<p>{s.date} · {s.time}</p>}
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
-    {s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
+    {compact&&live&&remaining!==null&&<p className="b3-tracking-time"><Clock3 size={16}/>{remaining===0?'Plazo finalizado · verificando estado':(s.stage==='WAITING_APPROVAL'?'Aceptación: ':'Pago: ')+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')}</p>}
+    {compact&&confirmed&&<p className="b3-tracking-confirmed"><CheckCircle2 size={16}/> Confirmado por el agente</p>}
+    {compact&&s.kind==='immediate'&&!['REJECTED','CANCELLED','EXPIRED'].includes(s.stage)&&<ol className="b3-tracking-progress" aria-label="Progreso del pedido">{progress.map(x=><li key={x.label} data-done={x.done}><span aria-hidden="true">{x.done?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><span>{x.label}<small>{x.done?'Confirmado':'Pendiente'}</small></span></li>)}</ol>}
+    {compact&&!live&&<p className="b3-tracking-caption">Último estado guardado</p>}
+    {compact&&trackable&&onResume&&<div className="b3-tracking-actions"><button type="button" disabled={busy} onClick={()=>onResume(s.createKey,false)}>{['APPROVED','PAYMENT_PENDING'].includes(s.stage)?'Continuar al pago':'Ver seguimiento'} <ArrowRight size={16}/></button>{s.kind==='immediate'&&!!s.interactionId&&['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage)&&<button type="button" disabled={busy} onClick={()=>onResume(s.createKey,true)}><MessageCircle size={16}/> Chatear con el local</button>}</div>}
+    {!compact&&s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
       to="/carta" onClick={()=>{
         try{sessionStorage.setItem('b3-web-reorder-intent-v1',JSON.stringify({
           orderKey:s.createKey,items:s.items.map(item=>({productId:item.productId,quantity:item.quantity,name:item.name}))
         }));}catch{}
       }}>Volver a elegir estos platos <ArrowRight size={16}/></SiteLink>}
-    {s.items.some(x=>x.imageUrl)&&<div className="b3-web-order-thumbnails" aria-label="Productos del pedido">
+    {!compact&&s.items.some(x=>x.imageUrl)&&<div className="b3-web-order-thumbnails" aria-label="Productos del pedido">
       {s.items.filter(x=>x.imageUrl).slice(0,5).map(x=><img key={x.productId}
         src={x.imageUrl} alt={x.name} title={x.name} loading="lazy"/>)}
     </div>}
    </div>
    <strong>{soles(s.subtotal+s.deliveryFeePen)}</strong>
-  </article>)}
-  <p className="commercial-micro">El historial se conserva únicamente durante esta sesión del navegador; para recuperarlo en otro dispositivo hace falta una autenticación web autorizada por el backend.</p>
+  </article>;})}
+  <p className={compact?"b3-tracking-caption":"commercial-micro"}>{compact?"El historial se conserva en esta sesión. Los pedidos activos se actualizan mientras este seguimiento está abierto.":"El historial se conserva únicamente durante esta sesión del navegador; para recuperarlo en otro dispositivo hace falta una autenticación web autorizada por el backend."}</p>
  </div>;
 }
