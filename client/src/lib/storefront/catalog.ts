@@ -37,6 +37,46 @@ export type B3Store = {
 };
 export type B3Catalog = { products: B3Product[]; categories: B3Category[]; stories: B3Story[]; stores: B3Store[]; comboDiscounts?: { plateDrink?: number; withDessert?: number }; revision?: number; paymentImages?: Record<string,string>; orderAcceptance?: {enabled:boolean;minutes:number|null}; paymentTimeEnabled?:boolean; paymentWaitMinutes?:number|null };
 
+/** Fotografías externas SOLO para la demostración local. No representan platos reales de Pollos B3. */
+export const referenceMedia = {
+  "brasa": {
+    "url": "https://images.pexels.com/photos/27643006/pexels-photo-27643006/free-photo-of-a-tray-of-chicken-fries-and-salad-with-dressing.jpeg?auto=compress&dpr=1&h=750&w=1260",
+    "page": "https://www.pexels.com/photo/a-tray-of-chicken-fries-and-salad-with-dressing-27643006/",
+    "author": "Nano Erdozain",
+    "alt": "Pollo asado acompañado de papas fritas, ensalada y cremas"
+  },
+  "fuego": {
+    "url": "https://images.pexels.com/photos/7508167/pexels-photo-7508167.png?auto=compress&dpr=1&h=750&w=1260",
+    "page": "https://www.pexels.com/photo/close-up-shot-of-roasted-chickens-in-the-rotisserie-7508167/",
+    "author": "Eros Jhave Ormeño Centeno",
+    "alt": "Pollos rostizándose sobre brasas y fuego"
+  },
+  "combo": {
+    "url": "https://images.pexels.com/photos/34110268/pexels-photo-34110268/free-photo-of-comida-rustica-con-pollo-a-la-parrilla-y-guarniciones.jpeg?auto=compress&dpr=1&h=750&w=1260",
+    "page": "https://www.pexels.com/es-es/foto/comida-rustica-con-pollo-a-la-parrilla-y-guarniciones-34110268/",
+    "author": "Arti.tic",
+    "alt": "Mesa con porción de pollo, papas fritas, ensalada y acompañamientos"
+  },
+  "parrilla": {
+    "url": "https://images.pexels.com/photos/34487536/pexels-photo-34487536/free-photo-of-delicioso-pollo-a-la-parrilla-con-arroz-y-papas-fritas.jpeg?auto=compress&dpr=1&h=750&w=1260",
+    "page": "https://www.pexels.com/es-es/foto/delicioso-pollo-a-la-parrilla-con-arroz-y-papas-fritas-34487536/",
+    "author": "Juan Carlos Tamayo",
+    "alt": "Pechuga a la parrilla con arroz, papas fritas y ensalada"
+  },
+  "bebida": {
+    "url": "https://images.pexels.com/photos/28490837/pexels-photo-28490837.jpeg?auto=compress&dpr=1&h=750&w=1260",
+    "page": "https://www.pexels.com/photo/chicha-morada-with-ingredients-on-rustic-table-28490837/",
+    "author": "Nano Erdozain",
+    "alt": "Jarra de chicha morada con maíz morado y limón"
+  },
+  "postre": {
+    "url": "https://images.pexels.com/photos/18301848/pexels-photo-18301848.jpeg?auto=compress&dpr=1&h=750&w=1260",
+    "page": "https://www.pexels.com/photo/chocolate-brownie-cake-slice-18301848/",
+    "author": "Nanda Mends",
+    "alt": "Porción de pastel de chocolate sobre plato oscuro"
+  }
+} as const;
+
 const illustrative = [
   { id: 'plato', label: 'Una elección con sabor', tone: 'red' },
   { id: 'brasa', label: 'El ritual de la brasa', tone: 'charcoal' },
@@ -44,6 +84,49 @@ const illustrative = [
   { id: 'bebida', label: 'El acompañamiento ideal', tone: 'red' },
   { id: 'favoritos', label: 'Vuelve por tus favoritos', tone: 'charcoal' },
 ];
+
+/** Catálogo DEMOSTRATIVO armado con los 14 platos que facilitó el usuario.
+ * Fotografías proporcionadas y precios referenciales, no oficiales.
+ * Al conectar el catálogo público autorizado, esta demo se reemplaza. */
+type B3DemoEntry = { id: string; name: string; kind: 'pollo' | 'combo' | 'bebida'; photo: string; price: number; featured?: boolean };
+const b3DemoMenu: B3DemoEntry[] = [
+  { id: 'pollo-cuarto-papas', name: "1/4 de pollo + papas + cremas", kind: 'pollo', photo: 'cuarto-papas-cremas', price: 24.90 },
+  { id: 'pollo-cuarto-ensalada', name: "1/4 de pollo + papas + ensalada + cremas", kind: 'pollo', photo: 'cuarto-papas-ensalada-cremas', price: 27.90 },
+  { id: 'pollo-medio-papas', name: "1/2 de pollo + papas + cremas", kind: 'pollo', photo: 'medio-papas-cremas', price: 42.90 },
+  { id: 'pollo-medio-ensalada', name: "1/2 de pollo + papas + ensalada + cremas", kind: 'pollo', photo: 'medio-papas-ensalada-cremas', price: 46.90 },
+  { id: 'pollo-entero-papas', name: "1 pollo + papas + cremas", kind: 'pollo', photo: 'entero-papas-cremas', price: 79.90 },
+  { id: 'pollo-entero-ensalada', name: "1 pollo + papas + ensalada + cremas", kind: 'pollo', photo: 'entero-papas-ensalada-cremas', price: 86.90, featured: true },
+  { id: 'combo-entero-pepsi15', name: "1 pollo + papas + ensalada + cremas + Pepsi 1.5 L", kind: 'combo', photo: 'combo-entero-pepsi15', price: 95.90 },
+  { id: 'combo-cuarto-jumbo', name: "1/4 de pollo + papas + ensalada + cremas + Pepsi Jumbo", kind: 'combo', photo: 'combo-cuarto-pepsi-jumbo', price: 31.90 },
+  { id: 'combo-medio-jumbo', name: "1/2 de pollo + papas + ensalada + cremas + Pepsi Jumbo", kind: 'combo', photo: 'combo-medio-pepsi-jumbo', price: 50.90 },
+  { id: 'combo-entero-cuarto', name: "1 pollo + 1/4 de pollo + papas + ensalada + cremas + Pepsi 1.5 L", kind: 'combo', photo: 'combo-entero-cuarto-pepsi15', price: 118.90 },
+  { id: 'combo-entero-medio', name: "1 pollo + 1/2 de pollo + papas + ensalada + cremas + Pepsi 1.5 L", kind: 'combo', photo: 'combo-entero-medio-pepsi15', price: 136.90 },
+  { id: 'pepsi-335', name: "Pepsi 335 ml", kind: 'bebida', photo: 'pepsi-335', price: 4.50 },
+  { id: 'pepsi-jumbo', name: "Pepsi Jumbo (750 ml)", kind: 'bebida', photo: 'pepsi-jumbo-750', price: 6.50 },
+  { id: 'pepsi-1500', name: "Pepsi 1.5 L", kind: 'bebida', photo: 'pepsi-1500', price: 9.50 },
+];
+export const designFixtures: B3Catalog = {
+  categories: [
+    { id: 'pollo', name: 'Menú' },
+    { id: 'combo', name: 'Combos' },
+    { id: 'bebida', name: 'Bebidas' },
+  ],
+  products: b3DemoMenu.map(entry => ({
+    id: 'demo-' + entry.id,
+    name: entry.name,
+    kind: entry.kind,
+    categoryId: entry.kind,
+    imageUrl: '/menu/' + entry.photo + '.webp',
+    description: entry.kind === 'bebida' ? entry.name + '. Precio referencial.'
+      : 'Incluye ' + entry.name.replaceAll(' + ', ', ') + '. Precio referencial.',
+    available: true,
+    featured: Boolean(entry.featured),
+    variants: [{ id: 'presentacion', label: 'Presentación indicada', price: entry.price }],
+  })),
+  stories: illustrative.map((item) => ({ id: item.id, title: item.label, subtitle: 'Fotografía referencial para explorar la experiencia; no es un producto oficial.', tone: item.tone, imageUrl: ({plato:referenceMedia.brasa.url,brasa:referenceMedia.fuego.url,compartir:referenceMedia.combo.url,bebida:referenceMedia.bebida.url,favoritos:referenceMedia.postre.url} as Record<string,string>)[item.id] })),
+  stores: [],
+  comboDiscounts: {},
+};
 
 export const editorialStories: B3Story[] = illustrative.map((item) => ({ id: item.id, title: item.label, subtitle: 'Pollos B3 · Santa Anita', tone: item.tone }));
 

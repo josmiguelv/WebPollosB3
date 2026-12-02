@@ -4,7 +4,7 @@ import {POLLOS_B3_APP_ID} from './mobile-config-adapter';
 import {getWebOrderClient, quotePickup, type DeliveryQuoteResponse, type InteractionEntry} from './web-order-transport';
 
 /** Business rules from Android's latest validated order-availability client.
- * Only published products become real orders; payment is always separate. */
+ * Preview products never become real orders; payment is always separate. */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type WebOrderResult = {state:'WAITING_APPROVAL'|'READY_FOR_REVIEW';quote:DeliveryQuoteResponse;interaction?:InteractionEntry};
 export type WebOrderInput = {
@@ -27,11 +27,11 @@ export function validatePublishedCart(data:B3Catalog,cart:CartItem[]) {
   let subtotalCents=0;
   const items=cart.map(item=>{
     if(!UUID.test(item.productId)||!Number.isInteger(item.qty)||item.qty<1||item.qty>99)
-      throw Error('Retira productos no publicados o cantidades incorrectas antes de validar.');
+      throw Error('Retira productos de demostración o cantidades incorrectas antes de validar.');
     if(ids.has(item.productId))throw Error('No se admiten presentaciones duplicadas de un producto publicado.');
     ids.add(item.productId);
     const product=data.products.find(p=>p.id===item.productId&&p.available!==false);
-    if(!product)throw Error('Uno de los productos ya no está publicado.');
+    if(!product||product.id.startsWith('demo-'))throw Error('Uno de los productos ya no está publicado.');
     if(item.extras.length)throw Error('Los extras seleccionados todavía no están publicados por la API.');
     const cost=product.variants[0]?.price,cents=Math.round(Number(cost)*100);
     if(!Number.isSafeInteger(cents)||cents<0||Math.abs(item.unit-Number(cost))>.01)

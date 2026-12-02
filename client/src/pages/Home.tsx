@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, Share2, ShoppingBag, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
-import { B3Catalog, B3Product, B3Story, editorialStories, loadPublicCatalog, soles } from '@/lib/storefront/catalog';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, Share2, ShoppingBag, Sparkles, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
+import { B3Catalog, B3Product, B3Story, designFixtures, editorialStories, loadPublicCatalog, soles, referenceMedia } from '@/lib/storefront/catalog';
 import { applyMobileConfig, mergeProductsAdditively } from '@/lib/storefront/mobile-config-adapter';
 import { loadMobileConfig, cacheMobileProducts } from '@/lib/storefront/mobile-config';
 import { SpinCanvas } from '@/features/menu/SpinCanvas';
@@ -13,6 +13,7 @@ import './premium.css';
 import './menu-express.css';
 import { CartaInmersiva } from './CartaInmersiva';
 import { RecommendedComboModal } from './RecommendedComboModal';
+import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
 
 type Notice = { title: string; text: string } | null;
 export type CartItem = { key: string; productId: string; name: string; variant: string; unit: number; extras: string[]; qty: number; isCombo?: boolean };
@@ -23,10 +24,11 @@ const labelFor = (s: string) => s.toUpperCase();
 const panelIn = { initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 15 }, transition: { duration: .34 } };
 
 function usePublicStore() {
+  const preview = showDemoCatalog();
   const blank: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
   // A previous device cache is not proof that a product is still published.
   // The official menu is displayed only after a valid live response.
-  const [value, setValue] = useState<B3Catalog>(() => blank);
+  const [value, setValue] = useState<B3Catalog>(() => preview ? designFixtures : blank);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
   useEffect(() => {
@@ -39,7 +41,7 @@ function usePublicStore() {
         loadMobileConfig(abort.signal),
       ]);
       if (abort.signal.aborted) return;
-      let next: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
+      let next: B3Catalog = preview ? designFixtures : { products: [], categories: [], stories: [], stores: [] };
       if (catalog.status === 'fulfilled' && catalog.value) {
         const existing = catalog.value;
         next = mergeProductsAdditively(
@@ -63,8 +65,9 @@ function usePublicStore() {
     };
     void synchronize();
     return () => abort.abort();
-  }, []);
-  return { data: value, connected, error };
+  }, [preview]);
+  const demo = value.products.some(product => product.id.startsWith('demo-'));
+  return { data: value, demo, connected, error };
 }
 
 function usePersistentCart(publishedIds: Set<string> | null) {
@@ -118,6 +121,7 @@ function ProductArt({ product, featured = false, isDetail = false }: { product: 
   if (product.imageUrl) return <div className="product-photo-wrap">
     {art}
     <img className="product-photo" src={product.imageUrl} alt={product.name} loading={isDetail ? 'eager' : 'lazy'} decoding="async" onError={event => {event.currentTarget.style.display = 'none';}}/>
+    {product.id.startsWith('demo-') && <span className="photo-reference-pill">FOTO REFERENCIAL · NO ES PRODUCTO OFICIAL</span>}
   </div>;
   return art;
 }
@@ -207,13 +211,14 @@ function Intro({ onDone, pilot = false }: { onDone: () => void; pilot?: boolean 
     </>}
   </motion.div>;
 }
-function Hero({ onOrder }: { onOrder: () => void }) {
+function Hero({ onOrder, preview }: { onOrder: () => void; preview: boolean }) {
   const [slide, setSlide] = useState(0);
   const pointer = useRef<number | null>(null);
   const reduced = useReducedMotion();
   useEffect(() => { if (reduced) return; const timer = window.setInterval(() => setSlide(s => (s + 1) % heroSlides.length), 5800); return () => clearInterval(timer); }, [reduced]);
   const move = (delta: number) => setSlide(s => (s + delta + heroSlides.length) % heroSlides.length);
   const item = heroSlides[slide];
+  const previewShot = [referenceMedia.brasa, referenceMedia.fuego, referenceMedia.combo][slide];
   return <section className="b3-hero" id="inicio" aria-label="Bienvenidos a Pollos B3" onTouchStart={event => { pointer.current = event.touches[0].clientX; }} onTouchEnd={event => { if (pointer.current === null) return; const diff = event.changedTouches[0].clientX - pointer.current; if (Math.abs(diff) > 55) move(diff < 0 ? 1 : -1); pointer.current = null; }}>
     <div className="hero-static-grain" aria-hidden="true"/>
     <div className="hero-inner">
@@ -228,7 +233,8 @@ function Hero({ onOrder }: { onOrder: () => void }) {
         <div className="hero-actions-modern"><SiteLink className="b3-pill b3-pill--red" to="/carta">EXPLORAR LA CARTA <ArrowUpRight size={18}/></SiteLink><button className="b3-pill b3-pill--outline" onClick={onOrder}>¿CÓMO VAS A PEDIR? <ArrowRight size={17}/></button></div>
         <div className="hero-slide-controls"><span className="hero-count">0{slide + 1} <i/> 0{heroSlides.length}</span><div className="hero-pagination" aria-label="Diapositivas">{heroSlides.map((s, idx) => <button key={s.top} type="button" aria-label={`Ver presentación ${idx + 1}`} aria-current={idx === slide ? 'true' : undefined} onClick={() => setSlide(idx)} className={idx === slide ? 'active' : ''}/>)}</div><div className="hero-arrows"><button onClick={() => move(-1)} aria-label="Anterior"><ArrowLeft size={17}/></button><button onClick={() => move(1)} aria-label="Siguiente"><ArrowRight size={17}/></button></div></div>
       </div>
-      <div className="hero-brand-stage" aria-label="Identidad oficial de Pollos B3">
+      <div className={`hero-brand-stage${preview ? ' hero-brand-stage--reference' : ''}`} aria-label="Identidad oficial de Pollos B3">
+        {preview && <AnimatePresence mode="wait" initial={false}><motion.div key={slide} className="hero-preview-shot" initial={reduced ? false : { opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} exit={reduced ? undefined : { opacity: 0, scale: .97 }} transition={{duration:reduced ? 0 : .55}}><img src={previewShot.url} alt={previewShot.alt} loading="eager" decoding="async" onError={e=>{e.currentTarget.style.display='none';}}/><span>FOTOGRAFÍA REFERENCIAL · NO ES POLLOS B3</span></motion.div></AnimatePresence>}
         <div className="stage-halo stage-halo--outer"/><div className="stage-halo stage-halo--inner"/><div className="stage-red-ring"/>
         <span className="stage-side-text">UN SABOR QUE SE VIVE</span>
         <BrandImage className="hero-brand-image"/>
@@ -239,7 +245,7 @@ function Hero({ onOrder }: { onOrder: () => void }) {
   </section>;
 }
 
-function Stories({ stories, onProduct }: { stories: B3Story[]; onProduct: (id: string) => void }) {
+function Stories({ stories, onProduct, demo }: { stories: B3Story[]; onProduct: (id: string) => void; demo: boolean }) {
   const [current, setCurrent] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
   const [seen, setSeen] = useState<string[]>([]);
@@ -271,7 +277,7 @@ function Stories({ stories, onProduct }: { stories: B3Story[]; onProduct: (id: s
     <div className="moments-rail" role="list" aria-label="Historias interactivas">{stories.map((story, idx) => <button role="listitem" className="moment" type="button" onClick={() => setCurrent(idx)} key={story.id}><div className={`moment-ring ${seen.includes(story.id) ? 'is-seen' : ''}`}><div className={`moment-core tone-${story.tone || 'red'}`}>{story.imageUrl ? <img src={story.imageUrl} alt="" loading="lazy"/> : <BrandGlyph label={`0${idx + 1}`}/>}</div></div><span>{story.title}</span></button>)}</div>
     <AnimatePresence>{active && <motion.div className="story-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-label={`Historia: ${active.title}`}>
       <div className={`story-screen tone-${active.tone || 'red'}`}><div className="story-bars">{stories.map((story, i) => <span key={story.id}><b style={{ width: i < current! ? '100%' : i === current ? `${progress * 100}%` : '0%' }}/></span>)}</div>
-        <div className="story-top"><BrandImage/><span>POLLOS B3 · HISTORIAS</span><button onClick={() => { setSeen(old => old.includes(active.id) ? old : [...old, active.id]); setCurrent(null); }} aria-label="Cerrar historias"><X size={23}/></button></div>
+        <div className="story-top"><BrandImage/><span>{active.imageUrl && demo ? 'IMAGEN REFERENCIAL · B3' : 'POLLOS B3 · HISTORIAS'}</span><button onClick={() => { setSeen(old => old.includes(active.id) ? old : [...old, active.id]); setCurrent(null); }} aria-label="Cerrar historias"><X size={23}/></button></div>
         {active.videoUrl ? <video ref={video} className="story-media" src={active.videoUrl} autoPlay muted playsInline loop/> : active.imageUrl ? <img src={active.imageUrl} className="story-media" alt=""/> : <div className="story-typography" aria-hidden="true"><div className="story-typography-ring"/><BrandImage/></div>}
         <div className="story-tap story-tap--left" onClick={() => go(-1)} role="button" tabIndex={0} aria-label="Historia anterior" onKeyDown={e => { if (e.key === 'Enter') go(-1); }}/><div className="story-tap story-tap--right" onClick={() => go(1)} role="button" tabIndex={0} aria-label="Siguiente historia" onKeyDown={e => { if (e.key === 'Enter') go(1); }}/>
         <div className="story-bottom"><p>UNA HISTORIA B3</p><h3>{active.title}</h3><span>{active.subtitle}</span><button className="b3-pill b3-pill--white" onClick={() => { const id = active.productId; setCurrent(null); if (id) onProduct(id); else navigate('/carta'); }}>{active.productId ? 'VER PRODUCTO' : 'EXPLORAR LA CARTA'} <ArrowUpRight size={16}/></button></div>
@@ -354,7 +360,7 @@ function ProductDetail({ product, close, add }: { product: B3Product; close: () 
       <button ref={closeButtonRef} type="button" className="floating-close" onClick={close} aria-label="Cerrar ficha"><X size={21}/></button>
       <button type="button" className="detail-share-button" onClick={()=>void shareProduct()}
         aria-label={`Compartir ${product.name}`}><Share2 size={19}/><span>Compartir</span></button>
-      <motion.div layoutId={`b3-image-${product.id}`} transition={{ type: 'tween', duration: .48 }} className="detail-media"><ProductArt product={product} isDetail/>{!product.imageUrl && !product.videoUrl && <span className="detail-photo-note">ILUSTRACIÓN CONCEPTUAL · FOTO OFICIAL POR CONECTAR</span>}</motion.div>
+      <motion.div layoutId={`b3-image-${product.id}`} transition={{ type: 'tween', duration: .48 }} className="detail-media"><ProductArt product={product} isDetail/>{product.id.startsWith('demo-') ? <span className="detail-photo-note">FOTOGRAFÍA REFERENCIAL · NO ES PRODUCTO OFICIAL</span> : !product.imageUrl && <span className="detail-photo-note">ILUSTRACIÓN CONCEPTUAL · FOTO OFICIAL POR CONECTAR</span>}</motion.div>
       <div className="detail-body"><p className="section-index">¿QUÉ LLEVA? · POLLOS B3</p><h2 id="detail-name">{product.name}</h2><p className="detail-description">{product.description}</p>
         {shareOptions&&<div className="detail-share-options" role="group" aria-label="Opciones para compartir el producto">
           <p>Comparte este plato por la aplicación que prefieras.</p>
@@ -457,7 +463,7 @@ function Footer({ openChat, notice }: { openChat:()=>void; notice:(title:string,
 }
 
 export default function Home() {
-  const { data, error } = usePublicStore();
+  const { data, demo, error } = usePublicStore();
   const route = useRoute();
   const reducedAnimations = useReducedMotion();
   const publishedIds = useMemo(
@@ -616,23 +622,24 @@ export default function Home() {
         <button className="header-menu" onClick={()=>setMobileMenu(s=>!s)} aria-label={mobileMenu?'Cerrar menú':'Abrir menú'} aria-expanded={mobileMenu}><Menu size={24}/></button>
       </div></header>
     {mobileMenu&&<nav className="header-mobile-popover" aria-label="Menú adicional">{([['/','Inicio'],['/carta','La carta'],['/combos','Arma tu combo'],['/promociones','Promociones'],['/locales','Locales'],['/pedidos','Pedidos'],['/mi-cuenta','Mi cuenta'],['/nosotros','Nosotros'],['/ayuda','Ayuda']] as const).map(([href,label])=><SiteLink key={href} to={href} onClick={onNavigate}>{label} <ArrowUpRight size={17}/></SiteLink>)}<button onClick={()=>{setMobileMenu(false);setLocationOpen(true);}}>Elegir modalidad <MapPin size={17}/></button></nav>}
+    {demo&&<div className="design-preview-banner"><Sparkles size={15}/> VISTA DE DISEÑO — CATÁLOGO Y PRECIOS DE MUESTRA. SIN PEDIDOS REALES.</div>}
     <AnimatePresence mode="wait" initial={false}><motion.main id="main-content" key={route} initial={reducedAnimations ? false : {opacity:0,y:10}} animate={{opacity:1,y:0}} exit={reducedAnimations ? undefined : {opacity:0,y:-6}} transition={{duration:reducedAnimations?0:.2}}>
       {route==='/' && <>
-        <Hero onOrder={()=>setLocationOpen(true)}/>
+        <Hero onOrder={()=>setLocationOpen(true)} preview={demo}/>
         <div className="marquee-band" aria-label="Experiencia Pollos B3"><div>EL SABOR NOS REÚNE <span>✳</span> HAZLO A TU MANERA <span>✳</span> EL SABOR NOS REÚNE <span>✳</span> HAZLO A TU MANERA <span>✳</span></div></div>
-        <Stories stories={(data?.stories.length?data.stories:editorialStories)} onProduct={openById}/>
+        <Stories stories={(data?.stories.length?data.stories:editorialStories)} onProduct={openById} demo={demo}/>
         <FeaturedIntro products={data?.products||[]} onOpen={openById}/>
         <div className="midpoint-banner"><span>NO ES SOLO ELEGIR.</span><strong>ES VIVIR LA EXPERIENCIA.</strong><BrandGlyph label="B3"/></div>
         <Recommender products={data?.products || []} open={setOpenProduct}/>
         <HomePathways onChat={()=>setChatOpen(true)}/>
         <section className="support-modern layout-gutter" id="atencion"><div className="support-orbital"><MessageCircle size={88} strokeWidth={.7}/></div><div><p className="section-index section-index--light">TU VERSO / ATENCIÓN</p><h2>Hablemos.<br/><i>Sin salir de aquí.</i></h2><p>Un espacio de atención dentro de Pollos B3, preparado para el canal WEB de TU VERSO.</p><button className="b3-pill b3-pill--white" onClick={()=>setChatOpen(true)}>ABRIR ATENCIÓN WEB <ArrowUpRight size={18}/></button></div><span className="support-side-label">TU VERSO · BY INTEGRA B2G</span></section>
       </>}
-      {route==='/carta'&& <CartaInmersiva data={data} error={error} onOpen={setOpenProduct} onRecommendedOpen={setRecommendedProduct} onQuickAdd={quickAdd} cart={cart} total={total} cartArrival={cartArrival} setQty={setQty} delivery={delivery} setDelivery={setDelivery} query={query} setQuery={setQuery}/>}
+      {route==='/carta'&& <CartaInmersiva data={data} demo={demo} error={error} onOpen={setOpenProduct} onRecommendedOpen={setRecommendedProduct} onQuickAdd={quickAdd} cart={cart} total={total} cartArrival={cartArrival} setQty={setQty} delivery={delivery} setDelivery={setDelivery} query={query} setQuery={setQuery}/>}
       {route==='/combos'&& <><CommercialHero eyebrow="EXPERIENCIA / COMBOS" heading="Tu combo." highlight="Tus reglas." description="Una experiencia interactiva de tres pasos para elegir algo a tu medida. Las opciones y descuentos dependen de la carta oficial."/><ComboBuilder data={data} add={addToCart}/></>}
       {route==='/locales'&& <><CommercialHero eyebrow="SANTA ANITA / LOCALES" heading="Cerca de ti." highlight="A lo B3." description="Selecciona dónde recoger o introduce tu dirección de entrega. La cobertura y disponibilidad se validarán desde administración."><button className="commercial-button commercial-button--light" onClick={()=>setLocationOpen(true)}>ELEGIR MODALIDAD <ArrowRight size={17}/></button></CommercialHero><Locations data={data} openDelivery={()=>setLocationOpen(true)}/></>}
       {route==='/promociones'&&<PromotionsPage/>}
-      {route==='/carrito'&&<CartPage cart={cart} total={total} setQty={setQty} onCheckout={()=>navigate('/checkout')}/>}
-      {route==='/checkout'&&<CheckoutPage cart={cart} total={total} data={data} delivery={delivery} onChooseLocation={()=>setLocationOpen(true)}/>}
+      {route==='/carrito'&&<CartPage cart={cart} total={total} setQty={setQty} onCheckout={()=>navigate('/checkout')} demo={demo}/>}
+      {route==='/checkout'&&<CheckoutPage cart={cart} total={total} data={data} delivery={delivery} onChooseLocation={()=>setLocationOpen(true)} demo={demo}/>}
       {route==='/pedidos'&&<OrdersPage onChat={()=>setChatOpen(true)}/>}
       {route==='/mi-cuenta'&&<AccountPage onChat={()=>setChatOpen(true)}/>}
       {route==='/nosotros'&&<AboutPage/>}

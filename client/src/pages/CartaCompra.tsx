@@ -28,9 +28,9 @@ const labels:Record<Step,string> = {
   cart:'Mi pedido', delivery:'Entrega o recojo', contact:'Tus datos', payment:'Resumen y pago',
 };
 const methodLabel:Record<B3Method,string>={yape:'Yape',plin:'Plin',cash:'Efectivo',card:'Tarjeta'};
-type Props={cart:CartItem[];total:number;data:B3Catalog|null;delivery:Delivery;
+type Props={cart:CartItem[];total:number;data:B3Catalog|null;delivery:Delivery;demo:boolean;
   setQty:(key:string,qty:number)=>void;setDelivery:(delivery:Delivery)=>void;onClose:()=>void};
-export function CartaCompra({cart,total,data,delivery,setQty,setDelivery,onClose}:Props){
+export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,onClose}:Props){
   const [step,setStep]=useState<Step>('cart');
   const [mode,setMode]=useState<'delivery'|'pickup'>(delivery.mode);
   const [schedule,setSchedule]=useState<'now'|'later'>('now');
@@ -71,7 +71,7 @@ export function CartaCompra({cart,total,data,delivery,setQty,setDelivery,onClose
   const enabled=isWebOrderingEnabled();
   const index=steps.indexOf(step);
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
-  const unpublishedInCart=cart.some(item=>!data?.products.some(product=>product.id===item.productId));
+  const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
   const stores=(data?.stores||[]).filter(s=>s.available!==false&&s.pickupEnabled!==false&&(schedule==='later'||s.open!==false));
   const store=stores.find(s=>s.id===storeId);
   const fingerprint=JSON.stringify({
@@ -101,7 +101,7 @@ export function CartaCompra({cart,total,data,delivery,setQty,setDelivery,onClose
   const validationIssues:string[]=[];
   if(!data?.revision)validationIssues.push('No se ha cargado una carta oficial con revisión válida.');
   if(!cart.length)validationIssues.push('Agrega un producto al carrito.');
-  if(unpublishedInCart)validationIssues.push('Retira los productos que ya no están publicados del carrito.');
+  if(demoInCart)validationIssues.push('Retira los productos de demostración del carrito.');
   if(mode==='pickup'&&!store)validationIssues.push('Selecciona una sede habilitada para recojo.');
   if(mode==='delivery'){
     if(address.trim().length<6)validationIssues.push('Completa la dirección de entrega.');
@@ -240,7 +240,7 @@ export function CartaCompra({cart,total,data,delivery,setQty,setDelivery,onClose
   const submit=()=>run(async()=>{
     setSubmitPhase('Preparando solicitud comercial…');
     console.info('[B3 web checkout] Solicitud iniciada', {mode,schedule,quoteReady:!!activeQuote});
-    if(!enabled||unpublishedInCart||!data||!activeQuote)throw Error('No se ha validado el pedido.');
+    if(!enabled||demoInCart||!data||!activeQuote)throw Error('No se ha validado el pedido.');
     if(session&&!['REJECTED','CANCELLED','EXPIRED'].includes(session.stage))
       throw Error('Primero finaliza o cancela tu solicitud anterior.');
     let prepared:B3WebSession;
@@ -444,7 +444,7 @@ export function CartaCompra({cart,total,data,delivery,setQty,setDelivery,onClose
                 </div>}
                 {activeQuote&&<p className="b3-ci-focus-good"><Check size={16}/> Cobertura y precios validados. Ahora el local debe aceptar.</p>}
                 {!enabled&&<p role="alert">La compra web aún no está habilitada.</p>}
-                {unpublishedInCart&&<p role="alert">El carrito contiene productos que ya no están publicados.</p>}
+                {demoInCart&&<p role="alert">Los productos demostrativos no pueden comprarse.</p>}
               </>}
               {paymentScreen==='approval'&&session&&<>
                 <div className="b3-ci-focus-hero">
@@ -571,7 +571,7 @@ export function CartaCompra({cart,total,data,delivery,setQty,setDelivery,onClose
         <strong>{soles(session?session.subtotal+session.deliveryFeePen:
           activeQuote?total+activeQuote.deliveryFeePen:total)}</strong></div>
       {step==='payment'?
-        !session?(activeQuote&&enabled&&!unpublishedInCart?
+        !session?(activeQuote&&enabled&&!demoInCart?
           <button type="button" disabled={busy} onClick={submit}>
             {busy?'Enviando solicitud…':'Solicitar aprobación'} <ArrowRight size={18}/></button>:
           <button type="button" disabled={busy||!readyToValidate} onClick={validate}>

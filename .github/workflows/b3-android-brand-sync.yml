@@ -1,0 +1,49 @@
+name: Pollos B3 · Sincronizar arte Android al sitio WEB
+on:
+  push:
+    paths:
+      - '.github/workflows/b3-android-brand-sync.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  copy-public-mobile-art:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Copiar arte original versionado de Android (solo lectura)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p client/public/brand
+          ANDROID_SRC="https://raw.githubusercontent.com/josmiguelv/Aplicacion-Mobil/feat/b3-android-agent-chat-images-20261129"
+          curl -fLsS --retry 3 "$ANDROID_SRC/app/src/main/assets/splash-v9.webp" -o client/public/brand/android-splash.webp
+          curl -fLsS --retry 3 "$ANDROID_SRC/app/src/main/assets/images/pollosb3-header-logo.png" -o client/public/brand/android-header-logo.png
+          curl -fLsS --retry 3 "$ANDROID_SRC/app/src/main/res/drawable-nodpi/b3_brand_launcher.png" -o /tmp/b3-android-launcher.png
+          file client/public/brand/android-splash.webp client/public/brand/android-header-logo.png /tmp/b3-android-launcher.png
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          image=Image.open('/tmp/b3-android-launcher.png').convert('RGBA')
+          for n in (192,512,180):
+              out=Path('client/public/brand')/f'pwa-icon-{n}.png'
+              image.resize((n,n),Image.Resampling.LANCZOS).save(out,optimize=True)
+              print(out, out.stat().st_size)
+          PY
+      - name: Guardar solo los recursos de arte en WebPollosB3
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Pollos B3 Web Assets"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add client/public/brand/android-splash.webp client/public/brand/android-header-logo.png client/public/brand/pwa-icon-192.png client/public/brand/pwa-icon-512.png client/public/brand/pwa-icon-180.png
+          if git diff --cached --quiet; then
+            echo "Arte sincronizado, sin cambios."
+          else
+            git commit -m "assets(web): incluir splash e iconos originales Android para PWA"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
