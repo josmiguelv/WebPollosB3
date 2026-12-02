@@ -173,7 +173,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const canChat=session?.kind==='immediate'&&accepted&&!!session.interactionId&&!session.communicationClosed;
   const paymentScreen=!session?'review':
     ['PREPARED','CREATING','FORM_UNCERTAIN','WAITING_APPROVAL'].includes(session.stage)?'approval':
-    session.stage==='APPROVED'?'opening':
+    session.stage==='APPROVED'?(session.kind==='reservation'?'payment':'opening'):
     session.stage==='PAYMENT_PENDING'?'payment':
     ['PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?'verification':
     session.stage==='CONFIRMED'?'success':session.stage==='DELIVERED'?'delivered':'stopped';
@@ -185,7 +185,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={
     review:'Revisar pedido',approval:'Confirmación del local',opening:'Pedido aceptado',
-    payment:'Elegir y pagar',verification:'Validando el pago',success:'Pago validado',delivered:'Pedido entregado',
+    payment:'Elegir y pagar',verification:'Validando el pago',success:session?.kind==='reservation'?'Reserva confirmada':'Pago validado',delivered:'Pedido entregado',
     stopped:'Estado del pedido',
   };
   const storeName=session?
@@ -214,7 +214,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(['REJECTED','EXPIRED','CANCELLED','DELIVERED'].includes(session.stage))return;
     let active=true,checking=false;
     const check=async()=>{
-      if(checking)return;checking=true;
+      if(checking||inFlight.current)return;checking=true;
       try{
         const latest=readWebSession();
         if(!latest||latest.createKey!==session.createKey)return;
@@ -321,13 +321,19 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     }
   });
   const beginPayment=()=>run(async()=>{
-    if(!session||session.kind!=='immediate')throw Error('Solicitud no disponible.');
+    if(!session)throw Error('Solicitud no disponible.');
+    if(session.kind==='reservation'){
+      displaySession(await pollWebReservation(session));return;
+    }
     displaySession(await beginImmediatePayment(session));
   });
   const pay=()=>run(async()=>{
     if(!session||!method||!session.paymentMethods.includes(method))throw Error('Elige un método de pago habilitado.');
     if(session.kind==='reservation'){
-      displaySession(await selectWebReservationPayment(session,method));return;
+      if(['yape','plin'].includes(method)&&!paymentImage)throw Error('La sede no publicó los datos oficiales de este método.');
+      const latest=await pollWebReservation(session);
+      if(latest.stage!=='PAYMENT_PENDING'||!latest.paymentMethods.includes(method)){displaySession(latest);throw Error('La reserva cambió de estado. Revisa su disponibilidad de pago.');}
+      displaySession(await selectWebReservationPayment(latest,method));return;
     }
     if(method==='card')throw Error('Tarjeta requiere una pasarela web validada.');
     if(method==='cash'){
@@ -595,9 +601,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </div>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
                 <B3StateIllustration state="payment_confirmed"/>
-                <h2>Pago validado</h2>
-                <p>El local confirmó el pago y tu pedido continúa en atención.
-                  Te avisaremos del estado de entrega cuando el agente lo confirme.</p>
+                <h2>{session?.kind==='reservation'?'Reserva confirmada':'Pago validado'}</h2>
+                <p>{session?.kind==='reservation'?'El local confirmó tu reserva programada. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
                 <SiteLink className="b3-ci-focus-orders" to="/pedidos">
                   Consultar seguimiento <ArrowRight size={18}/>
                 </SiteLink>
@@ -654,7 +659,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           paymentPanel==='methods'?
             <button type="button" disabled><CreditCard size={18}/> Elige un método arriba</button>:
             <button type="button" disabled={busy||!method||method==='card'||
-              (session.kind==='immediate'&&['yape','plin'].includes(method)&&(!receipt||!paymentImage))}
+              (['yape','plin'].includes(method)&&(!paymentImage||(session.kind==='immediate'&&!receipt)))}
               onClick={pay}>
               {busy?'Enviando comprobante…':
                 method==='cash'?'Enviar método al agente':

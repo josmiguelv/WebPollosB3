@@ -7,7 +7,7 @@ import { getB3MobileApiBase } from './api-base';
 import { canReserveAt, storeModeEnabled, reservationTime } from './store-reception';
 import { loadMobileConfig } from './mobile-config';
 import { checkStoreAgent } from './web-checkout-validation';
-import type { B3Mode, B3Method, B3WebSession } from './web-commerce-client';
+import type { B3Mode, B3Method, B3WebSession, B3Stage } from './web-commerce-client';
 import { readWebSession, saveWebSession, hasActiveWebSession } from './web-commerce-client';
 
 export type ReservationQuote = {
@@ -129,6 +129,15 @@ export function prepareWebReservation(input:{
  }
  return saveWebSession(session);
 }
+// A reservation already has its own payment window. It must never invoke
+// the immediate-order interaction/payment-wait endpoint.
+export function reservationStage(status:unknown,paymentStatus:unknown):B3Stage|undefined{
+ if(status==='AWAITING_PAYMENT')return paymentStatus==='AWAITING_VERIFICATION'||paymentStatus==='DUE_AT_RECEIPT'?'AWAITING_VERIFICATION':'PAYMENT_PENDING';
+ if(status==='CONFIRMED'||status==='REJECTED'||status==='CANCELLED'||status==='EXPIRED'||status==='AWAITING_VERIFICATION'||status==='DELIVERED')return status;
+ if(status==='CREATING'||status==='FORM_UNCERTAIN')return 'FORM_UNCERTAIN';
+ if(status==='AWAITING_AGENT')return 'WAITING_APPROVAL';
+ return undefined;
+}
 export async function submitWebReservation(s:B3WebSession):Promise<B3WebSession>{
  enabled();
  if(s.kind!=='reservation'||!s.date||!s.time)throw Error('La solicitud no corresponde a una reserva.');
@@ -152,11 +161,7 @@ export async function submitWebReservation(s:B3WebSession):Promise<B3WebSession>
   throw Error('El Integrador no devolvió el identificador de reserva.');
  s.reservationId=result.id;
  delete (s as B3WebSession & {coordinates?:{latitude:number;longitude:number}}).coordinates;
- s.stage=result.status==='AWAITING_PAYMENT'?'APPROVED':
-  result.status==='CONFIRMED'?'CONFIRMED':
-  result.status==='REJECTED'?'REJECTED':
-  result.status==='EXPIRED'?'EXPIRED':
-  ['FORM_UNCERTAIN','CREATING'].includes(String(result.status))?'FORM_UNCERTAIN':'WAITING_APPROVAL';
+ s.stage=reservationStage(result.status,result.paymentStatus)??'WAITING_APPROVAL';
  if(typeof result.paymentExpiresAt==='string')s.paymentExpiresAt=result.paymentExpiresAt;
  // Retain the original quote and keys for idempotent recovery, not a fabricated order confirmation.
  return saveWebSession(s);
@@ -172,21 +177,14 @@ export async function pollWebReservation(s:B3WebSession):Promise<B3WebSession>{
  }
  const result=await api('/reservations/'+s.reservationId+'?'+
   new URLSearchParams({appId:s.appId}),'GET',undefined,s.accessKey);
- const status=String(result.status||'');
- if(status==='AWAITING_PAYMENT')s.stage=result.paymentStatus==='AWAITING_VERIFICATION'||result.paymentStatus==='DUE_AT_RECEIPT'?'AWAITING_VERIFICATION':'APPROVED';
- else if(status==='CONFIRMED')s.stage='CONFIRMED';
- else if(status==='REJECTED')s.stage='REJECTED';
- else if(status==='CANCELLED')s.stage='CANCELLED';
- else if(status==='EXPIRED')s.stage='EXPIRED';
- else if(status==='AWAITING_VERIFICATION')s.stage='AWAITING_VERIFICATION';
- else if(['CREATING','FORM_UNCERTAIN'].includes(status))s.stage='FORM_UNCERTAIN';
- else if(status==='AWAITING_AGENT')s.stage='WAITING_APPROVAL';
+ const next=reservationStage(result.status,result.paymentStatus);
+ if(next)s.stage=next;
  if(typeof result.paymentExpiresAt==='string')s.paymentExpiresAt=result.paymentExpiresAt;
  return saveWebSession(s);
 }
 export async function selectWebReservationPayment(s:B3WebSession,method:B3Method):Promise<B3WebSession>{
  enabled();
- if(s.kind!=='reservation'||s.stage!=='APPROVED'||!s.reservationId)
+ if(s.kind!=='reservation'||!['APPROVED','PAYMENT_PENDING'].includes(s.stage)||!s.reservationId)
   throw Error('La reserva todavía no está aprobada para pagar.');
  if(!s.paymentMethods.includes(method))throw Error('El método no está publicado para esta sede.');
  if(method==='card')throw Error('La web no tiene una pasarela de tarjeta verificada.');

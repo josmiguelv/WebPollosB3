@@ -58,4 +58,8 @@ assert.ok(view.includes('receiptPreview'), 'Vista previa de comprobantes');
 assert.ok(view.includes('b3-ci-buyflow-chat-media'), 'Mostrar imágenes recibidas del agente');
 assert.ok(checkout.includes('approvalDeadlineAt'), 'Plazo de aceptación autoritativo');
 assert.ok(checkout.includes('paymentFormKey'), 'Segundo FORM independiente con idempotencia');
+assert.ok(reservations.includes("status==='AWAITING_PAYMENT'")&&reservations.includes("'AWAITING_VERIFICATION':'PAYMENT_PENDING'"),'Reserva aprobada abre selección de pago, no payment-wait inmediato');
+assert.ok(view.includes("session.kind==='reservation'?'payment':'opening'"),'Recuperar reservas previamente guardadas como APPROVED');
+assert.ok(reservations.includes("['APPROVED','PAYMENT_PENDING'].includes(s.stage)"),'Aceptar estado de pago propio de reserva');
+assert.ok(view.includes('selectWebReservationPayment(latest,method)'),'Revalidar reserva y usar endpoint propio');
 console.log('PASS: catálogo visual, agente conectado, validación comercial y pago con imágenes oficiales');
