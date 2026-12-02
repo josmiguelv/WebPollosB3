@@ -1,5 +1,5 @@
 /** Ilustraciones oficiales proporcionadas por Pollos B3.
- * Un archivo AVIF independiente por estado: evita descargar imágenes ajenas
+ * Un archivo independiente por estado: evita descargar imágenes ajenas
  * al paso comercial en curso y mantiene el encuadre circular original.
  */
 export type B3StateArtKey =
@@ -12,7 +12,7 @@ const art:Record<B3StateArtKey,{src:string;alt:string}>={
     alt:'Pollos B3: delivery no disponible por ahora',
   },
   payment_confirmed:{
-    src:'/brand/b3-order-states/b3_payment_confirmed.avif',
+    src:'/brand/b3-order-states/b3_payment_confirmed_v2.png',
     alt:'Pollos B3: confirmación de pago',
   },
   products_unconfirmed:{
