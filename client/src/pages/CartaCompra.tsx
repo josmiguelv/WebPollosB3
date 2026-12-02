@@ -184,10 +184,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     session.stage==='PAYMENT_PENDING'?'payment':
     ['PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(session.stage)?'verification':
     session.stage==='CONFIRMED'?(session.kind==='reservation'?'reservationRegistered':'success'):session.stage==='DELIVERED'?'delivered':'stopped';
-  // Solo mostramos ilustraciones de error cuando hay evidencia del motivo
-  // en la respuesta comercial; un rechazo genérico no prueba falta de stock.
+  // La ilustración indica falta de confirmación, no falta de stock.
+  // Solo corresponde al rechazo previo a la aprobación o al segundo FORM.
   const productsUnconfirmed=session?.stage==='REJECTED'&&
-    !!session.messages?.some(x=>/productos? no confirmad|productos? no disponibles?|sin stock|agotad|falta.*producto/i.test(x.text));
+    !session.approvalMessageId&&!session.paymentFormSent&&!session.paymentMethod;
   const deliveryUnavailable=mode==='delivery'&&
     /delivery no disponible|reparto no disponible|fuera de cobertura|no podemos atender (?:tu )?delivery/i.test(error);
   const paymentTitle:Record<string,string>={

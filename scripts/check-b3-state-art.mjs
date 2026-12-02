@@ -30,7 +30,8 @@ for(const key of [
 ]){
  assert.ok(view.includes(key),'Estado visual incompleto: '+key);
 }
-assert.ok(view.includes("session?.stage==='REJECTED'&&"),'No asociar productos agotados a todo rechazo');
+assert.ok(view.includes("session?.stage==='REJECTED'&&")&&view.includes('!session.approvalMessageId&&!session.paymentFormSent&&!session.paymentMethod'),'Arte de productos no confirmados solo para rechazo previo al pago');
+assert.ok(!view.includes('sin stock|agotad'),'El rechazo del primer FORM no requiere texto específico sobre stock');
 assert.ok(view.includes("paymentScreen==='delivered'"),'Mostrar Te esperamos pronto solo cuando el pedido está entregado');
 assert.ok(view.includes('state="request_cancelled"'),'Conservar ilustración oficial de despedida para entrega');
 assert.ok(!view.includes("session.stage==='CANCELLED'?<B3StateIllustration state=\"request_cancelled\""),
