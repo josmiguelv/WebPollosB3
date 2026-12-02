@@ -33,3 +33,8 @@
 .b3-website--menu .b3-orders-tracking-dialog.is-order .b3-ci-buyflow-main{min-height:0;overflow:auto;overscroll-behavior:contain}
 .b3-website--menu .b3-orders-tracking-dialog .b3-ci-chat-modal{position:absolute;inset:0}
 .b3-orders-tracking-dialog button:focus-visible{outline:2px solid #ff6759;outline-offset:2px}
+
+.b3-tracking-progress{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0 0;margin:0;border-top:1px solid #454545}
+.b3-tracking-progress li{display:flex;align-items:flex-start;gap:6px;color:#afadb0;font-size:11px;line-height:1.35}
+.b3-tracking-progress li[data-done=true]{color:#90d9a8}
+.b3-tracking-progress li small{display:block;font-size:10px;color:#afadb0}

@@ -90,7 +90,9 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
    const trackable=live&&isTrackableOrder(s);
    const deadline=deadlineFor(s);
    const remaining=deadline===null?null:Math.max(0,Math.ceil((deadline-clock)/1000));
-   const confirmed=s.kind==='immediate'&&s.stage==='CONFIRMED'&&s.paymentFormSent===true;
+   const confirmed=s.kind==='immediate'&&['CONFIRMED','DELIVERED'].includes(s.stage)&&s.paymentFormSent===true;
+   const approvalVerified=s.kind==='immediate'?!!s.approvalMessageId:['PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED','DELIVERED'].includes(s.stage);
+   const progress=[{label:'Solicitud',done:!!s.firstFormSent||approvalVerified},{label:'Local',done:approvalVerified},{label:'Confirmación',done:confirmed},{label:'Entrega',done:s.stage==='DELIVERED'}];
    return <article className={compact?"b3-tracking-order":"commercial-order-line"} key={s.createKey}>
    <div className="commercial-order-monogram">{s.items.find(x=>x.imageUrl)?.imageUrl?
      <img src={s.items.find(x=>x.imageUrl)!.imageUrl} alt="" loading="lazy"
@@ -106,6 +108,7 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
     {compact&&live&&remaining!==null&&<p className="b3-tracking-time"><Clock3 size={16}/>{remaining===0?'Plazo finalizado · verificando estado':(s.stage==='WAITING_APPROVAL'?'Aceptación: ':'Pago: ')+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')}</p>}
     {compact&&confirmed&&<p className="b3-tracking-confirmed"><CheckCircle2 size={16}/> Confirmado por el agente</p>}
+    {compact&&s.kind==='immediate'&&!['REJECTED','CANCELLED','EXPIRED'].includes(s.stage)&&<ol className="b3-tracking-progress" aria-label="Progreso del pedido">{progress.map(x=><li key={x.label} data-done={x.done}><span aria-hidden="true">{x.done?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><span>{x.label}<small>{x.done?'Confirmado':'Pendiente'}</small></span></li>)}</ol>}
     {compact&&!live&&<p className="b3-tracking-caption">Último estado guardado</p>}
     {compact&&trackable&&onResume&&<div className="b3-tracking-actions"><button type="button" disabled={busy} onClick={()=>onResume(false)}>{['APPROVED','PAYMENT_PENDING'].includes(s.stage)?'Continuar al pago':'Ver seguimiento'} <ArrowRight size={16}/></button>{s.kind==='immediate'&&!!s.interactionId&&['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage)&&<button type="button" disabled={busy} onClick={()=>onResume(true)}><MessageCircle size={16}/> Chatear con el local</button>}</div>}
     {!compact&&s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"

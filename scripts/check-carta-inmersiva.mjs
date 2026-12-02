@@ -12,7 +12,7 @@ for(const [name,source,token] of [
  ['Categories bottom sheet',carta,'b3-ci-sheet-layer'],
  ['Selector de categoría',carta,'moveTo(cat.id)'],
  ['Búsqueda',carta,'setQuery(event.target.value)'],
- ['Accesibilidad de tipografía',carta,'setLargeText'],
+ ['Seguimiento de pedidos',carta,'setTrackingOpen'],
  ['Color de marca',styles,'#FE1601'],
  ['Ancho móvil centrado',styles,'.b3-ci-shell{max-width:480px}'],
  ['Datos oficiales desde adaptador',catalog,'loadPublicCatalog'],
