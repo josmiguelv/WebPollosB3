@@ -8,6 +8,10 @@ import { readWebSession, readWebOrderHistory, pollImmediateWebOrder, closeDelive
 import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
 import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 
+import { PickupDirections } from './CartaCompra';
+import { loadMobileConfig } from '@/lib/storefront/mobile-config';
+import type { B3Store } from '@/lib/storefront/catalog';
+
 const stateText:Record<string,string>={
  PREPARED:'Preparando solicitud',CREATING:'Registro en curso',
  FORM_UNCERTAIN:'Formularios pendientes de verificar',
@@ -30,6 +34,12 @@ type OrdersProps={compact?:boolean;storeName?:(id:string)=>string;onResume?:(key
 export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,onBusyChange}:OrdersProps={}){
  const [current,setCurrent]=useState<B3WebSession|null>(()=>readWebSession());
  const [history,setHistory]=useState<B3WebSession[]>(()=>readWebOrderHistory());
+ const [directionStores,setDirectionStores]=useState<B3Store[]>([]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  void loadMobileConfig(controller.signal).then(data=>{if(!controller.signal.aborted)setDirectionStores(data.stores);}).catch(()=>{});
+  return ()=>controller.abort();
+ },[]);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [clock,setClock]=useState(Date.now());
@@ -108,6 +118,7 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
     {s.date&&s.time&&<p>{s.date} · {s.time}</p>}
     <small>{s.items.map(x=>x.quantity+' × '+x.name).join(' · ')}</small>
     {compact&&live&&remaining!==null&&<p className="b3-tracking-time"><Clock3 size={16}/>{remaining===0?'Plazo finalizado · verificando estado':(s.stage==='WAITING_APPROVAL'?'Aceptación: ':'Pago: ')+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')}</p>}
+    {s.mode==='pickup'&&confirmed&&s.stage==='CONFIRMED'&&<PickupDirections store={directionStores.find(store=>store.id===s.storeId)}/>}
     {compact&&confirmed&&<p className="b3-tracking-confirmed"><CheckCircle2 size={16}/> Confirmado por el agente</p>}
     {compact&&s.kind==='immediate'&&!['REJECTED','CANCELLED','EXPIRED'].includes(s.stage)&&<ol className="b3-tracking-progress" aria-label="Progreso del pedido">{progress.map(x=><li key={x.label} data-done={x.done}><span aria-hidden="true">{x.done?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><span>{x.label}<small>{x.done?'Confirmado':'Pendiente'}</small></span></li>)}</ol>}
     {compact&&!live&&<p className="b3-tracking-caption">Último estado guardado</p>}
