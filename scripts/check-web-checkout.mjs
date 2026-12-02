@@ -80,7 +80,7 @@ assert.ok(!reservations.includes("s.reservationId+'/payment','POST'"),'No llamar
 assert.ok(view.includes('validReceipt')&&view.includes('4*1024*1024'),'Comprobante inmediato validado antes del envío');
 
 const waitingCss=fs.readFileSync('client/src/pages/carta-compra.css','utf8');
-assert.ok(view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando respuesta del local')&&view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando validación del pago'),'Indicador visual en los estados de espera existentes');
+assert.ok(view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando respuesta del local')&&view.includes(`className="b3-ci-wait-spinner" aria-hidden="true"/> {session.paymentMethod==='cash'?'Esperando confirmación del pedido':'Esperando validación del pago'}`),'Indicador visual en los estados de espera existentes');
 assert.ok(waitingCss.includes('@keyframes b3-ci-wait-spin')&&waitingCss.includes('@media(prefers-reduced-motion:reduce)'),'Animación circular con respeto a movimiento reducido');
 
 assert.ok(checkout.includes("{variable:'Solicitud',value:publicOrderCode(s)||''}")&&!checkout.includes("{variable:'Solicitud',value:s.interactionId||''}"),'El segundo FORM inmediato utiliza referencia comercial corta');
