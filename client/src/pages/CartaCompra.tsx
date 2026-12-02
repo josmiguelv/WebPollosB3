@@ -536,6 +536,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='opening'&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
                 <h2>¡El local aceptó tu pedido!</h2><p>Estamos preparando los métodos de pago disponibles.</p>
+                {busy&&<span className="b3-ci-wait-spinner b3-ci-wait-spinner--opening" role="status" aria-label="Cargando métodos de pago"/>}
               </div>}
               {paymentScreen==='payment'&&session&&paymentPanel==='methods'&&<>
                 <h2 className="b3-ci-focus-title">Elige cómo pagar</h2>
@@ -667,7 +668,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             displaySession(session.kind==='reservation'?await submitWebReservation(session):
               await submitImmediateWebOrder(session));
           })}>Recuperar la solicitud <ArrowRight size={18}/></button>:
-          <button type="button" disabled><Clock3 size={19}/> Esperando respuesta del local</button>
+          <button type="button" disabled><span className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando respuesta del local</button>
         ):
         paymentScreen==='opening'?
           <button type="button" disabled={busy} onClick={beginPayment}>
@@ -688,7 +689,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             <button type="button" disabled={busy} onClick={()=>run(async()=>
               displaySession(await retryUncertainPaymentForm(session)))}>
               Reintentar sin duplicar el pago <ArrowRight size={18}/></button>:
-            <button type="button" disabled><Clock3 size={18}/> Esperando validación del pago</button>
+            <button type="button" disabled><span className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando validación del pago</button>
         ):
         paymentScreen==='delivered'?
           <button type="button" onClick={newOrder}><ShoppingBag size={18}/> Hacer otro pedido</button>:

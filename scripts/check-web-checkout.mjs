@@ -78,3 +78,7 @@ assert.ok(view.includes("const reservationPaymentBlocked=session?.kind==='reserv
 assert.ok(view.includes("session.kind==='reservation'?'reservationRegistered':'success'")&&view.includes("paymentScreen==='reservationRegistered'?2:"),'No marcar pago confirmado para reserva registrada');
 assert.ok(!reservations.includes("s.reservationId+'/payment','POST'"),'No llamar al endpoint de pago legado');
 assert.ok(view.includes('validReceipt')&&view.includes('4*1024*1024'),'Comprobante inmediato validado antes del envío');
+
+const waitingCss=fs.readFileSync('client/src/pages/carta-compra.css','utf8');
+assert.ok(view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando respuesta del local')&&view.includes('className="b3-ci-wait-spinner" aria-hidden="true"/> Esperando validación del pago'),'Indicador visual en los estados de espera existentes');
+assert.ok(waitingCss.includes('@keyframes b3-ci-wait-spin')&&waitingCss.includes('@media(prefers-reduced-motion:reduce)'),'Animación circular con respeto a movimiento reducido');

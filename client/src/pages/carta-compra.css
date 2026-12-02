@@ -406,3 +406,9 @@
 .b3-pay-qr-dialog button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #555;border-radius:10px;background:#292929;color:white;cursor:pointer}
 .b3-pay-qr-dialog img{display:block;width:100%;max-height:72dvh;object-fit:contain;background:white;border-radius:8px}
 .b3-pay-qr-dialog footer{display:grid;gap:8px;margin-top:12px}
+
+/* Waiting indicator: no changes to payment or order state. */
+.b3-website--menu .b3-ci-wait-spinner{display:inline-block;flex:0 0 19px;width:19px;height:19px;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:b3-ci-wait-spin .9s linear infinite;vertical-align:middle}
+.b3-website--menu .b3-ci-wait-spinner--opening{flex:none;color:var(--ci-fg)}
+@keyframes b3-ci-wait-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.b3-website--menu .b3-ci-wait-spinner{animation:none}}
