@@ -2,7 +2,7 @@ import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking'
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink, LocateFixed, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink, LocateFixed, MapPin, Paperclip } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, confirmImmediateAgentBeforeCreate, checkStoreAgent, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
@@ -12,7 +12,7 @@ import type { B3Store } from '@/lib/storefront/catalog';
 import {
   readCheckoutSession, readWebOrder, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
-  readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, closeDeliveredWebOrder,
+  readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, sendWebOrderImage, closeDeliveredWebOrder,
   retryUncertainPaymentForm,
   type B3WebSession, type B3Method,
 } from '@/lib/storefront/web-commerce-client';
@@ -105,6 +105,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [receipt,setReceipt]=useState<File|null>(null);
   const [receiptPreview,setReceiptPreview]=useState<string|null>(null);
   const [message,setMessage]=useState('');
+  const [chatImage,setChatImage]=useState<{file:File;key:string;preview:string;orderKey:string}|null>(null);
+  const [chatImageError,setChatImageError]=useState('');
+  useEffect(()=>()=>{if(chatImage)URL.revokeObjectURL(chatImage.preview);},[chatImage]);
+  useEffect(()=>{setChatImage(null);setChatImageError('');},[session?.createKey]);
   const [clock,setClock]=useState(Date.now());
   const [locating,setLocating]=useState(false);
   const [gpsPoint,setGpsPoint]=useState<{latitude:number;longitude:number;accuracy:number}|null>(null);
@@ -452,6 +456,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(session.stage==='CREATING'&&!session.interactionId&&!session.reservationId)
       throw Error('Antes de cancelar debemos recuperar la respuesta de creación para evitar una solicitud huérfana.');
     displaySession(await cancelWebOrder(session));
+  });
+  const sendImage=()=>run(async()=>{
+    if(!session||!chatImage||chatImage.orderKey!==session.createKey)return;
+    try{displaySession(await sendWebOrderImage(session,chatImage.file,chatImage.key));setChatImage(null);setChatImageError('');}
+    catch(e){setChatImageError(e instanceof Error?e.message:'No se pudo enviar la imagen. Reintenta.');}
   });
   const chat=()=>run(async()=>{
     if(!session||!message.trim())return;
@@ -853,7 +862,19 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <span>Ampliar imagen</span></a>}
           </div>):<p>El chat estará disponible durante la atención del pedido.</p>}
         </div>
+        {chatImageError&&<p role="alert" style={{color:'#ff7770',padding:'0 12px'}}>{chatImageError}</p>}
+        {chatImage&&<div style={{padding:12,display:'grid',gap:8}}>
+          <img src={chatImage.preview} alt="Vista previa" style={{maxHeight:160,maxWidth:'100%',objectFit:'contain'}}/>
+          <button type="button" disabled={busy} onClick={sendImage}>{busy?'Enviando…':'Enviar imagen'}</button>
+          <button type="button" disabled={busy} onClick={()=>{setChatImage(null);setChatImageError('');}}>Descartar imagen</button>
+        </div>}
         <div className="b3-ci-chat-compose">
+          <label style={{display:'inline-flex',alignItems:'center',cursor:'pointer'}} aria-label="Adjuntar imagen"><Paperclip size={22}/><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!!chatImage} style={{position:'absolute',width:1,height:1,opacity:0}} onChange={e=>{
+            const file=e.target.files?.[0];e.target.value='';
+            if(!file||!session)return;
+            if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024){setChatImageError('Selecciona JPG, PNG o WebP de hasta 5 MB.');return;}
+            setChatImageError('');setChatImage({file,key:crypto.randomUUID(),preview:URL.createObjectURL(file),orderKey:session.createKey});
+          }}/></label>
           <label>Mensaje<input value={message} maxLength={8000} autoComplete="off"
             onChange={e=>setMessage(e.target.value)} placeholder="Escribe al agente"/></label>
           <button type="button" disabled={busy||!message.trim()} onClick={chat}>Enviar</button>
