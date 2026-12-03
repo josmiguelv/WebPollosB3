@@ -15,7 +15,7 @@ const officialWeb='https://pollosb3.com/carta';
 
 export function B3CustomerActions(){
  const [installHelp,setInstallHelp]=useState(false);
- const [installed,setInstalled]=useState(false);
+ const [installed,setInstalled]=useState(()=>window.matchMedia('(display-mode: standalone)').matches||Boolean((navigator as Navigator & {standalone?:boolean}).standalone));
  const install=async()=>{
   if(deferredPrompt){
    const prompt=deferredPrompt;
@@ -33,6 +33,7 @@ export function B3CustomerActions(){
   window.open('https://wa.me/?text='+encodeURIComponent(payload.text+' '+payload.url),
     '_blank','noopener,noreferrer');
  };
+ if(installed)return null;
  return <section className="b3-ci-return-actions" aria-label="Vuelve a disfrutar Pollos B3">
   <strong>¿Volvemos a vernos?</strong>
   <p>Ten la Carta a mano para la próxima vez. También puedes compartirla voluntariamente por WhatsApp.</p>
