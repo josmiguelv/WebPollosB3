@@ -88,3 +88,5 @@ assert.ok(checkout.includes("{variable:'Solicitud',value:publicOrderCode(s)||''}
 assert.ok(checkout.includes("reason:'CLIENT_CANCELLED'")&&checkout.includes("result.communicationStatus!=='CLOSED'")&&checkout.includes("result.interactionId!==s.interactionId")&&checkout.includes("rejectionClosePending"),'Cierre autenticado de rechazo con confirmación real y reintentos');
 assert.ok(checkout.includes('return savePolledWebOrder(s);'),'El rechazo detectado por polling registra el cierre');
 assert.ok(view.includes('No pudimos confirmar tu pedido'),'Mensaje amigable del rechazo');
+
+assert.ok(view.includes('coords,name:person.name,phone:person.phone,email:person.email,note:person.note}')&&reservations.includes('email:input.email,note:input.note'), 'Observaciones llegan al pedido programado de recojo y delivery');

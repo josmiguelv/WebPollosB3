@@ -442,7 +442,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     }else{
       if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa el total antes de enviarlo.');
       prepared=prepareWebReservation({data,cart,quote:fresh,mode,address,district,reference,
-        coords,name:person.name,phone:person.phone,email:person.email});
+        coords,name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
       setSubmitPhase('Enviando reserva al local…');
       displaySession(await submitImmediateWebOrder(prepared));
