@@ -419,3 +419,9 @@
 .b3-website--menu .b3-ci-cash-confirmed-ribbon{position:absolute;inset:62% 4% 3%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid #ffd66b;border-radius:26% 26% 30% 30% / 28% 28% 44% 44%;background:linear-gradient(165deg,#f52d10 0%,#c50903 46%,#730400 62%,#ffbe0c 63%,#d28a00 100%);box-shadow:inset 0 0 0 2px #a96309,0 3px 6px #0008;line-height:1.03;padding:2% 0 3%;font-style:italic;font-weight:900;text-shadow:0 2px 2px #560500;overflow:hidden}
 .b3-website--menu .b3-ci-cash-confirmed-ribbon>strong{font-size:clamp(20px,13cqw,36px);color:#fff;letter-spacing:-.04em;line-height:1.05;font-weight:900}
 .b3-website--menu .b3-ci-cash-confirmed-ribbon>b{font-size:clamp(17px,10.5cqw,29px);color:#321300;background:linear-gradient(#fff078,#ffc528);border:1px solid #ffec96;border-radius:30% 30% 26% 26% / 14% 14% 18% 18%;width:94%;padding:1% 0 2%;text-align:center;letter-spacing:-.045em;text-shadow:0 1px 0 #fff1a4;font-weight:900}
+
+/* New agent messages: persistent contrast, finite gentle pulse. */
+.b3-ci-focus-chat-open.has-unread{background:#c92419!important;border-color:#ff6356!important;color:#fff!important;animation:b3-chat-pulse .8s ease-in-out 3;}
+.b3-ci-focus-chat-open.has-unread .b3-chat-unread{background:#fff;color:#a91d14!important;border-radius:999px;padding:4px 9px;font-weight:800;white-space:nowrap;}
+@keyframes b3-chat-pulse{50%{box-shadow:0 0 0 5px rgba(255,75,55,.24);}}
+@media(prefers-reduced-motion:reduce){.b3-ci-focus-chat-open.has-unread{animation:none;}}
