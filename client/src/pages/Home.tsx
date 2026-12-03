@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, Share2, ShoppingBag, Sparkles, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
-import { B3Catalog, B3Product, B3Story, designFixtures, editorialStories, loadPublicCatalog, soles, referenceMedia } from '@/lib/storefront/catalog';
+import { B3Catalog, B3Product, B3Story, editorialStories, loadPublicCatalog, soles, referenceMedia } from '@/lib/storefront/catalog';
 import { applyMobileConfig, mergeProductsAdditively } from '@/lib/storefront/mobile-config-adapter';
 import { loadMobileConfig, cacheMobileProducts } from '@/lib/storefront/mobile-config';
 import { SpinCanvas } from '@/features/menu/SpinCanvas';
@@ -16,7 +16,6 @@ import { CartaInmersiva } from './CartaInmersiva';
 import { WEB_ORDERS_CHANGED, readWebOrderHistory, clearFinishedWebSession, acknowledgeCartSettlement } from '@/lib/storefront/web-commerce-client';
 import { reconcilePurchasedCart } from '@/lib/storefront/cart-settlement';
 import { RecommendedComboModal } from './RecommendedComboModal';
-import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
 
 type Notice = { title: string; text: string } | null;
 export type CartItem = { key: string; productId: string; name: string; variant: string; unit: number; extras: string[]; qty: number; isCombo?: boolean };
@@ -27,11 +26,10 @@ const labelFor = (s: string) => s.toUpperCase();
 const panelIn = { initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 15 }, transition: { duration: .34 } };
 
 function usePublicStore() {
-  const preview = showDemoCatalog();
   const blank: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
   // A previous device cache is not proof that a product is still published.
   // The official menu is displayed only after a valid live response.
-  const [value, setValue] = useState<B3Catalog>(() => preview ? designFixtures : blank);
+  const [value, setValue] = useState<B3Catalog>(() => blank);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
   useEffect(() => {
@@ -44,7 +42,7 @@ function usePublicStore() {
         loadMobileConfig(abort.signal),
       ]);
       if (abort.signal.aborted) return;
-      let next: B3Catalog = preview ? designFixtures : { products: [], categories: [], stories: [], stores: [] };
+      let next: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
       if (catalog.status === 'fulfilled' && catalog.value) {
         const existing = catalog.value;
         next = mergeProductsAdditively(
@@ -68,7 +66,7 @@ function usePublicStore() {
     };
     void synchronize();
     return () => abort.abort();
-  }, [preview]);
+  }, []);
   const demo = value.products.some(product => product.id.startsWith('demo-'));
   return { data: value, demo, connected, error };
 }
