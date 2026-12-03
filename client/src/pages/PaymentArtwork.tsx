@@ -24,7 +24,6 @@ export function PaymentArtwork({url,label}:{url:string;label:string}){
         <button type="button" onClick={()=>dialog.current?.showModal()}><Maximize2 size={17}/> Ampliar QR</button>
         <button type="button" disabled={downloading} onClick={()=>void download()}><Download size={17}/> {downloading?'Descargando…':'Descargar QR'}</button>
       </div>
-      <p>Comprueba que el destinatario sea Pollos B3 antes de pagar. Regresa y adjunta el comprobante.</p>
     </>}
     {error&&<p role="alert">{error}</p>}
     <dialog ref={dialog} className="b3-pay-qr-dialog" aria-label={'QR oficial de '+label}>
