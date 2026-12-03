@@ -1,3 +1,4 @@
+import {cacheChatImage,readChatImage} from './chat-image-cache';
 import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking';
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
@@ -107,6 +108,23 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [message,setMessage]=useState('');
   const [chatImage,setChatImage]=useState<{file:File;key:string;preview:string;orderKey:string}|null>(null);
   const [chatImageError,setChatImageError]=useState('');
+  const [localChatImages,setLocalChatImages]=useState<Record<string,string>>({});
+  const chatListRef=useRef<HTMLDivElement>(null);
+  const chatAtBottom=useRef(true);
+  const localImageRevision=useRef(0);
+  const [imageRevision,setImageRevision]=useState(0);
+  const outgoingImageKeys=(session?.outgoing||[]).filter(m=>m.text==='Imagen adjunta').map(m=>m.id).join(',');
+  useEffect(()=>{
+    let active=true;const urls:Record<string,string>={};setLocalChatImages({});
+    const orderKey=session?.createKey;
+    if(chatOpen&&orderKey)void Promise.all(outgoingImageKeys.split(',').filter(Boolean).map(async id=>{
+      try{const blob=await readChatImage(orderKey+':'+id);if(active&&blob instanceof Blob)urls[id]=URL.createObjectURL(blob);}catch{/* cache unavailable */}
+    })).then(()=>{if(active)setLocalChatImages({...urls});});
+    return ()=>{active=false;Object.values(urls).forEach(url=>URL.revokeObjectURL(url));};
+  },[chatOpen,session?.createKey,outgoingImageKeys,imageRevision]);
+  const scrollChatBottom=()=>{const el=chatListRef.current;if(el)el.scrollTop=el.scrollHeight;};
+  useEffect(()=>{if(chatOpen){chatAtBottom.current=true;const frame=requestAnimationFrame(scrollChatBottom);return ()=>cancelAnimationFrame(frame);}},[chatOpen,session?.createKey]);
+  useEffect(()=>{if(chatOpen&&chatAtBottom.current){const frame=requestAnimationFrame(scrollChatBottom);return ()=>cancelAnimationFrame(frame);}},[chatOpen,session?.messages,session?.outgoing,localChatImages]);
   const [attachmentMenu,setAttachmentMenu]=useState(false);
   useEffect(()=>{if(!chatOpen)setAttachmentMenu(false);},[chatOpen]);
   useEffect(()=>()=>{if(chatImage)URL.revokeObjectURL(chatImage.preview);},[chatImage]);
@@ -461,12 +479,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   });
   const sendImage=()=>run(async()=>{
     if(!session||!chatImage||chatImage.orderKey!==session.createKey)return;
-    try{displaySession(await sendWebOrderImage(session,chatImage.file,chatImage.key));setChatImage(null);setChatImageError('');}
+    try{const updated=await sendWebOrderImage(session,chatImage.file,chatImage.key);chatAtBottom.current=true;try{await cacheChatImage(session.createKey+':'+chatImage.key,chatImage.file);}catch{/* remote delivery already confirmed */}displaySession(updated);setImageRevision(++localImageRevision.current);setChatImage(null);setChatImageError('');}
     catch(e){setChatImageError(e instanceof Error?e.message:'No se pudo enviar la imagen. Reintenta.');}
   });
   const chat=()=>run(async()=>{
     if(!session||!message.trim())return;
-    displaySession(await sendWebOrderMessage(session,message));setMessage('');
+    chatAtBottom.current=true;displaySession(await sendWebOrderMessage(session,message));setMessage('');
   });
   const next=()=>{
     if(inFlight.current)return;
@@ -515,7 +533,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       if(['entregado','pedido entregado'].includes(cmd))return '¡Gracias por elegir Pollos B3! Esperamos que disfrutes tu pedido.';
       return x.text;
     })(),createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
-    ...(session?.outgoing||[]).map(x=>({...x,agent:false})),
+    ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:localChatImages[x.id]||x.imageUrl})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   useEffect(()=>{
     if(!trackingOverlay)window.scrollTo({top:0,behavior:'instant'});
@@ -866,13 +884,13 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         <header><strong>Conversación con el agente</strong>
           <button type="button" aria-label="Cerrar chat" onClick={()=>setChatOpen(false)}><X size={22}/></button>
         </header>
-        <div className="b3-ci-chat-messages" aria-live="polite">
+        <div className="b3-ci-chat-messages" ref={chatListRef} onScroll={e=>{const el=e.currentTarget;chatAtBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} aria-live="polite">
           {allMessages.length?allMessages.map(m=><div key={m.id} className={m.agent?'agent':'customer'}>
             <strong>{m.agent?'Agente B3':'Tú'}</strong>
-            <p>{m.text}</p>
+            {(!m.imageUrl||m.text!=='Imagen adjunta')&&<p>{m.text}</p>}
             {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer"
               className="b3-ci-buyflow-chat-media">
-              <img src={m.imageUrl} alt="Imagen compartida en la conversación" loading="lazy"/>
+              <img src={m.imageUrl} alt="Imagen compartida en la conversación" onLoad={()=>{if(chatAtBottom.current)scrollChatBottom();}}/>
               <span>Ampliar imagen</span></a>}
             <small className="b3-chat-time">{new Date(m.createdAt).toLocaleTimeString("es-PE",{hour:"numeric",minute:"2-digit",timeZone:"America/Lima"})}</small>
           </div>):<p>El chat estará disponible durante la atención del pedido.</p>}
