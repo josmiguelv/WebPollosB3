@@ -68,6 +68,7 @@ export async function validateWebCheckout(input: {
     }
     body.latitude = latitude;
     body.longitude = longitude;
+    body.useGps = true;
   }
   const url = import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api/fulfillment/resolve' :
     getB3MobileApiBase() + '/fulfillment/resolve';
@@ -77,7 +78,11 @@ export async function validateWebCheckout(input: {
     body: JSON.stringify(body), signal: input.signal,
   });
   if (!response.ok) {
-    if ([404, 409, 422].includes(response.status)) throw new Error('No hay cobertura o disponibilidad para esta modalidad en este momento.');
+    const failure=await response.json().catch(()=>null);
+    const reason=isRecord(failure)&&typeof failure.error==='string'?failure.error:'';
+    if(response.status===409&&/fuera de la cobertura/i.test(reason))throw Error('Tu dirección está fuera de cobertura.');
+    if(response.status===422)throw Error('No pudimos validar tu ubicación. Confirma nuevamente tu dirección.');
+    if(response.status===409||response.status===404)throw Error('No hay una sede disponible para esta modalidad en este momento.');
     throw new Error('No pudimos validar la disponibilidad (HTTP ' + response.status + ').');
   }
   const raw: unknown = await response.json();
