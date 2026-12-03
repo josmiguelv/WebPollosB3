@@ -29,6 +29,7 @@ export type B3Store = {
   id: string; name: string; address: string;
   hoursLabel?: string; open?: boolean; available?: boolean;
   hoursConfigured?: boolean; reservationEnabled?: boolean;
+  deliveryPreparationMinutes?: number; pickupPreparationMinutes?: number; reservationPreparationMinutes?: number;
   latitude?: number; longitude?: number; radiusKm?: number;
   weeklyHours?: Record<string, { open: string; close: string }>;
   pickupEnabled?: boolean; deliveryEnabled?: boolean; dineInEnabled?: boolean;
