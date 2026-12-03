@@ -1,3 +1,4 @@
+import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink, LocateFixed, MapPin } from 'lucide-react';
@@ -301,10 +302,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       if(!reverseKey){setGpsError('GPS obtenido. La búsqueda automática aún no está habilitada; completa tu dirección y distrito.');return;}
       setLocating(true);
       try{
-        const query=new URLSearchParams({lat:String(pos.coords.latitude),lon:String(pos.coords.longitude),format:'json',lang:'es',limit:'1',apiKey:reverseKey});
-        const response=await fetch('https://api.geoapify.com/v1/geocode/reverse?'+query,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'strict-origin-when-cross-origin'});
-        if(!response.ok)throw Error('reverse unavailable');
-        const result=(await response.json()).results?.[0];
+        const result=await reverseDeliveryAddress(pos.coords.latitude,pos.coords.longitude,reverseKey);
         if(generation!==locationGeneration.current)return;
         if(!result||result.country_code!=='pe')throw Error('address unavailable');
         const street=typeof result.street==='string'?result.street:'';
