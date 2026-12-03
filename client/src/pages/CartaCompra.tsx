@@ -21,7 +21,8 @@ import {
 } from '@/lib/storefront/web-reservations-client';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
-import { B3CustomerActions } from './B3CustomerActions';
+import { B3DeliveredSurvey } from './B3DeliveredSurvey';
+import { deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { B3StateIllustration } from './B3StateIllustration';
 import { PaymentArtwork } from './PaymentArtwork';
 import { cashBreakdown } from '@/lib/storefront/payment-ui';
@@ -713,6 +714,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <p>Consulta con el agente antes de pagar o preparar otra solicitud.</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
+              {paymentScreen==='success'&&session&&<p role="status">{deliveryProgress(session)>=2.5?(session.mode==='pickup'?'Listo para recoger':'En camino'):deliveryProgress(session)>=2?'En preparación':'Pedido confirmado'}</p>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
                 {session?.paymentMethod==='cash'?<B3StateIllustration state="order_confirmed"/>:<B3StateIllustration state="payment_confirmed"/>}
                 <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
@@ -726,7 +728,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
-              {paymentScreen==='delivered'&&<B3CustomerActions/>}
+              {paymentScreen==='delivered'&&session&&<B3DeliveredSurvey key={session.createKey} order={session}/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
                 {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
                   session.stage==='CANCELLED'?<B3StateIllustration state="request_cancelled"/>:
