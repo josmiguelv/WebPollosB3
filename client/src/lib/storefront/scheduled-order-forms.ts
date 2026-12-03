@@ -32,19 +32,22 @@ export function scheduledApproval(s:B3WebSession,storeName:string){
    {variable:'Celular',value:s.customer.phone},{variable:'Productos',value:items},
    {variable:'Subtotal',value:money(s.subtotal)},{variable:'Tienda de recojo',value:storeName},
    {variable:'Modalidad',value:'Recojo programado'},{variable:'Fecha y hora',value:when},
+   ...(s.note?.trim()?[{variable:'Observaciones',value:s.note.trim()}]:[]),
   ])};
  }
- const used=new Set(['fecha','subtotal','dirección y referencia','productos restantes']);
+ const used=new Set(['fecha','subtotal','dirección y referencia','productos restantes','observaciones']);
  const productFields=s.items.map(i=>{
   let label=i.name,n=2;
   while(used.has(label.toLowerCase()))label=i.name+' ('+n+++')';
   used.add(label.toLowerCase());
   return {variable:label,value:i.quantity+' × '+money(i.line/100)};
  });
- const shown=productFields.length<=7?productFields:[...productFields.slice(0,6),{variable:'Productos restantes',value:productFields.slice(6).map(f=>f.variable+': '+f.value).join(' · ')}];
+ const limit=s.note?.trim()?6:7;
+ const shown=productFields.length<=limit?productFields:[...productFields.slice(0,limit-1),{variable:'Productos restantes',value:productFields.slice(limit-1).map(f=>f.variable+': '+f.value).join(' · ')}];
  return {title:'VALIDACIÓN DE RESERVA',subtitle:'Confirmar disponibilidad para delivery programado',fields:safe([
   {variable:'Fecha',value:when},...shown,{variable:'Subtotal',value:money(s.subtotal)},
   {variable:'Dirección y referencia',value:[s.address,s.district,s.reference].filter(Boolean).join(', ')},
+  ...(s.note?.trim()?[{variable:'Observaciones',value:s.note.trim()}]:[]),
  ])};
 }
 export function scheduledPayment(s:B3WebSession,input:{method:B3Method;cashAmount?:number;imageUrl?:string}){
@@ -70,6 +73,7 @@ export function scheduledPayment(s:B3WebSession,input:{method:B3Method;cashAmoun
  }else if(!input.imageUrl||!/^https:\/\/[^\s<>"]+\/api\/v1\/mobile\/payment-receipts\/images\/[0-9a-f-]{36}\?s=[0-9a-f]{64}$/i.test(input.imageUrl)){
   throw Error('Falta un comprobante firmado.');
  }
+ if(s.note?.trim())rows.push({variable:'Observaciones',value:s.note.trim()});
  return {title:(pickup?'PAGO RECOJO - ':'PAGO DE RESERVA - ')+(cash?'EFECTIVO':input.method.toUpperCase()),
   subtitle:cash?(pickup?'Confirmar pago en efectivo al retirar':'Confirmar pedido con pago en efectivo'):'Comprobante adjunto',
   ...(!cash?{imageUrl:input.imageUrl}:{}),fields:safe(rows)};
