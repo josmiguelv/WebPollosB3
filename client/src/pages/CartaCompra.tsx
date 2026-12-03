@@ -1,3 +1,4 @@
+import {checkoutPollingKeys} from './GlobalOrderTracking';
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -100,6 +101,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
   useEffect(()=>{
     if(step!=='delivery')return;
+    checkoutPollingKeys.add(session.createKey);
     let active=true,checking=false;
     const controller=new AbortController();
     const refresh=async()=>{
@@ -274,7 +276,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     };
     void check();
     const timer=window.setInterval(()=>{void check();},5000);
-    return ()=>{active=false;window.clearInterval(timer);};
+    return ()=>{active=false;checkoutPollingKeys.delete(session.createKey);window.clearInterval(timer);};
   },[session?.createKey,session?.stage,enabled,data?.orderAcceptance?.enabled]);
   const run=async(work:()=>Promise<void>)=>{
     if(inFlight.current){setNotice('Ya se está procesando una operación. Revisa el estado del pedido antes de volver a enviarlo.');return;}
