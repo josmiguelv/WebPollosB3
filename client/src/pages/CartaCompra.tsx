@@ -135,7 +135,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     storeReceptionPhase(s)==='EARLY'?'Atención anticipada':'Disponible';
   const fingerprint=JSON.stringify({
     cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),
-    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,person,
+    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,
   });
   const latestFingerprint=useRef(fingerprint);
   latestFingerprint.current=fingerprint;
@@ -156,7 +156,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const reservationPaymentBlocked=session?.kind==='reservation';
   const validReceipt=!!receipt&&['image/jpeg','image/png','image/webp'].includes(receipt.type)&&receipt.size>0&&receipt.size<=4*1024*1024;
   const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule&&(mode==='pickup'?!!store:
-    availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
+    availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords&&!!activeQuote);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
   const [contactAttempted,setContactAttempted]=useState(false);
   const nameError=!person.name.trim()?'Ingresa tu nombre y apellido.':
@@ -318,8 +318,21 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const confirmDeliveryLocation=()=>{
     setDeliveryAttempted(true);
     if(!availableDelivery||storeCheck.loading||storeCheck.message||!gpsPoint||locating||address.trim().length<6||district.trim().length<2)return;
-    setCoords({latitude:gpsPoint.latitude,longitude:gpsPoint.longitude});
-    setError('');setGpsError('');
+    if(!data||!validSchedule)return;
+    const point={latitude:gpsPoint.latitude,longitude:gpsPoint.longitude};
+    const key=JSON.stringify({cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),revision:data.revision,mode,address,district,reference,coords:point,storeId,schedule,date,time});
+    const original=latestFingerprint.current;
+    setGpsError('');
+    void run(async()=>{
+      const fresh=schedule==='later'
+        ?await quoteWebReservation({data,cart,mode,date,time,storeId,coords:point,address,district,reference})
+        :await validateWebCheckout({data,cart,mode,storeId,latitude:point.latitude,longitude:point.longitude});
+      if(latestFingerprint.current!==original)throw Error('Tu dirección cambió. Confírmala nuevamente.');
+      setCoords(point);
+      if('agentCheckedAt' in fresh){setQuote(fresh);setReservationQuote(null);}
+      else{setReservationQuote(fresh);setQuote(null);}
+      setValidatedKey(key);
+    });
   };
   // Quotation has no commercial side effects. Calculate it automatically
   // on the way to the review screen and repeat it before the first CREATE.
@@ -529,7 +542,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/>
                 {deliveryAttempted&&district.trim().length<2&&<small role="alert" style={{color:'#ff4938'}}>Ingresa tu distrito.</small>}</label>
               <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
-              {gpsPoint&&!coords&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}}>Confirmar dirección</button>}
+              {activeQuote&&<div className="b3-ci-buyflow-fields" role="status"><strong>Delivery disponible · {activeQuote.storeName||'Local confirmado'}</strong><span>Reparto: {soles(activeQuote.deliveryFeePen)}</span><strong>Total: {soles(total+activeQuote.deliveryFeePen)}</strong></div>}
+              {gpsPoint&&!activeQuote&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating||busy} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}} >{busy?'Calculando delivery…':'Confirmar dirección'}</button>}
             </div>):<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
@@ -736,12 +750,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       </AnimatePresence>
     </div>
     <footer className="b3-ci-buyflow-footer">
-      <div><span>{step==='payment'?'Total del pedido':'Subtotal'}</span>
+      <div><span>{step==='payment'||activeQuote?'Total del pedido':'Subtotal'}</span>
         <strong>{step==='payment'&&!session&&!activeQuote&&mode==='delivery'?'Por confirmar':soles(session?session.subtotal+session.deliveryFeePen:
           activeQuote?total+activeQuote.deliveryFeePen:total)}</strong></div>
       {step==='payment'?
         !session?(
-          <button type="button" disabled={busy||!enabled||!readyToValidate||demoInCart} onClick={submit}>
+          <button type="button" disabled={busy||!enabled||!readyToValidate||demoInCart||(mode==='delivery'&&!activeQuote)} onClick={submit}>
             {busy?(submitPhase||'Comprobando…'):!enabled?'Compra no habilitada':readyToValidate?'Enviar pedido':'Completa tus datos'} <ArrowRight size={18}/>
           </button>):
         paymentScreen==='approval'?(
