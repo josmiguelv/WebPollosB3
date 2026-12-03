@@ -1,3 +1,4 @@
+import { checkoutPollingKeys, historyPollingKeys, notifyPollingOwnership } from './GlobalOrderTracking';
 import { B3DeliveredSurvey } from './B3DeliveredSurvey';
 import { WEB_ORDERS_CHANGED, deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { useEffect, useRef, useState } from 'react';
@@ -58,14 +59,17 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
    for(const order of active){
     if(!mounted.current)break;
     if(!order.interactionId&&!order.reservationId)continue;
+    if(checkoutPollingKeys.has(order.createKey)||historyPollingKeys.has(order.createKey))continue;
+    historyPollingKeys.add(order.createKey);
     try{
      const result=order.kind==='reservation'?await pollWebReservation(order):await pollImmediateWebOrder(order);
+     if(checkoutPollingKeys.has(order.createKey))continue;
      if(result.kind==='immediate'&&result.stage==='CONFIRMED'&&!result.communicationClosed&&
         result.messages?.some(m=>['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim()))){
       try{await closeDeliveredWebOrder(result);}catch{failed=true;}
      }
      if(result.kind==='immediate'&&result.stage==='PAYMENT_PENDING')await readWebPaymentWindow(result);
-    }catch{failed=true;}
+    }catch{failed=true;}finally{historyPollingKeys.delete(order.createKey);notifyPollingOwnership();}
    }
    if(mounted.current){
     setCurrent(readWebSession());setHistory(readWebOrderHistory());

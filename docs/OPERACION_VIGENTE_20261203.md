@@ -34,3 +34,6 @@ QA: qa/b3-cleanup-progressive-20261202, https://pollos-b3-web-qa-production.up.r
 
 ## Auditoría y pendientes
 No hay medición de Lighthouse, tráfico o memoria en esta revisión. Priorizar medición antes de cambios de caché, multimedia, dependencias o polling. Revisar concurrencia de refresco manual/global, retención de IndexedDB, actualización de branding no versionado en SW y crecimiento de caché. Docker no declara actualmente ARG de redes sociales aunque el frontend lee VITE_B3_INSTAGRAM_URL/TIKTOK_URL/FACEBOOK_URL; corregir en QA sin inventar enlaces. No cambiar contrato ni eliminar recursos sin pruebas. Documentos anteriores son históricos cuando contradicen este estado.
+
+## Optimización QA 03/12
+31f1242 y 5cf71d5: reloj de historial condicionado a plazos, sincronización de historial, lectura única por ciclo y eliminación de claves obsoletas. Ambos SUCCESS en Railway QA. Cambio siguiente: exclusión mutua por createKey entre refresco manual y global, liberada en finally; se omite consulta si checkout posee la clave. No cancela solicitudes ya iniciadas al abrir checkout; esa carrera requiere prueba adicional. Sin medición de ahorro ni certificación E2E.

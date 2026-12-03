@@ -3,6 +3,7 @@ import {listWebOrders,isTrackableWebOrder,WEB_ORDERS_CHANGED,pollImmediateWebOrd
 import {pollWebReservation} from '@/lib/storefront/web-reservations-client';
 import {B3DeliveredSurvey} from './B3DeliveredSurvey';
 export const checkoutPollingKeys=new Set<string>();
+export const historyPollingKeys=new Set<string>();
 export function notifyPollingOwnership(){window.dispatchEvent(new Event('b3-polling-ownership-changed'));}
 export function GlobalOrderTracking(){
  const [notice,setNotice]=useState('');
@@ -24,19 +25,20 @@ export function GlobalOrderTracking(){
     if(s.stage==='DELIVERED'&&!checkoutPollingKeys.has(s.createKey))setDelivered(s);
    }
   }
-  if(!busy){window.clearTimeout(timer);timer=undefined;if(document.visibilityState==='visible'&&orders.some(s=>isTrackableWebOrder(s)&&!!(s.interactionId||s.reservationId)&&!checkoutPollingKeys.has(s.createKey)))timer=window.setTimeout(()=>void poll(),15000);}
+  if(!busy){window.clearTimeout(timer);timer=undefined;if(document.visibilityState==='visible'&&orders.some(s=>isTrackableWebOrder(s)&&!!(s.interactionId||s.reservationId)&&!checkoutPollingKeys.has(s.createKey)&&!historyPollingKeys.has(s.createKey)))timer=window.setTimeout(()=>void poll(),15000);}
  };
  const poll=async()=>{
   if(stopped||busy||document.visibilityState!=='visible')return;
   busy=true;
   try{for(const s of listWebOrders().filter(isTrackableWebOrder)){
    if(stopped||document.visibilityState!=='visible')break;
-   if(checkoutPollingKeys.has(s.createKey)||!(s.interactionId||s.reservationId))continue;
+   if(checkoutPollingKeys.has(s.createKey)||historyPollingKeys.has(s.createKey)||!(s.interactionId||s.reservationId))continue;
+   historyPollingKeys.add(s.createKey);
    try{const r=s.kind==='reservation'?await pollWebReservation(s):await pollImmediateWebOrder(s);
    if(stopped||checkoutPollingKeys.has(s.createKey))continue;
    if(r.kind==='immediate'&&r.stage==='CONFIRMED'&&!r.communicationClosed&&r.messages?.some(m=>['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim())))await closeDeliveredWebOrder(r);
    if(r.kind==='immediate'&&r.stage==='PAYMENT_PENDING')await readWebPaymentWindow(r);
-   }catch{}
+   }catch{}finally{historyPollingKeys.delete(s.createKey);}
   }}finally{busy=false;if(!stopped)sync();}
  };
  const wake=()=>{sync();if(document.visibilityState==='visible')void poll();};
