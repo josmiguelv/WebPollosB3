@@ -59,7 +59,7 @@ export function scheduledPayment(s:B3WebSession,input:{method:B3Method;cashAmoun
   {variable:'Subtotal',value:money(s.subtotal)},
  ];
  if(pickup)rows.push({variable:'Tienda de recojo',value:original('Tienda de recojo')},{variable:'Modalidad',value:'Recojo programado'});
- else rows.push({variable:'Delivery',value:money(s.deliveryFeePen)},{variable:'Dirección',value:[s.address,s.district].filter(Boolean).join(', ')});
+ else rows.push({variable:'Delivery',value:money(s.deliveryFeePen)},{variable:'Dirección',value:[s.address,s.district,s.reference?.trim()? 'Referencia: '+s.reference.trim():undefined].filter(Boolean).join(', ')});
  rows.push({variable:'Total',value:money(total/100)});
  if(pickup)rows.push({variable:'Fecha y hora',value:when});
  else rows.unshift({variable:'Fecha',value:when});
