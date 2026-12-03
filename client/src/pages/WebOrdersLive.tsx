@@ -1,3 +1,5 @@
+import { B3DeliveredSurvey } from './B3DeliveredSurvey';
+import { deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, RefreshCw, ShieldCheck, ShoppingBag, Clock3, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
@@ -103,7 +105,8 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
    const remaining=deadline===null?null:Math.max(0,Math.ceil((deadline-clock)/1000));
    const confirmed=s.kind==='immediate'&&['CONFIRMED','DELIVERED'].includes(s.stage)&&s.paymentFormSent===true;
    const approvalVerified=s.kind==='immediate'?!!s.approvalMessageId:['PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED','DELIVERED'].includes(s.stage);
-   const progress=[{label:'Solicitud',done:!!s.firstFormSent||approvalVerified},{label:'Local',done:approvalVerified},{label:'Confirmación',done:confirmed},{label:'Entrega',done:s.stage==='DELIVERED'}];
+   const fulfillment=deliveryProgress(s);
+   const progress=fulfillment>0?[{label:'Pedido confirmado',done:true},{label:'En preparación',done:fulfillment>=2},{label:s.mode==='pickup'?'Listo para recoger':'En camino',done:fulfillment>=2.5},{label:'Entregado',done:fulfillment===3}]:[{label:'Solicitud',done:!!s.firstFormSent||approvalVerified},{label:'Local',done:approvalVerified},{label:'Confirmación',done:confirmed},{label:'Entrega',done:s.stage==='DELIVERED'}];
    return <article className={compact?"b3-tracking-order":"commercial-order-line"} key={s.createKey}>
    <div className="commercial-order-monogram">{s.items.find(x=>x.imageUrl)?.imageUrl?
      <img src={s.items.find(x=>x.imageUrl)!.imageUrl} alt="" loading="lazy"
@@ -121,6 +124,7 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
     {s.mode==='pickup'&&confirmed&&s.stage==='CONFIRMED'&&<PickupDirections store={directionStores.find(store=>store.id===s.storeId)}/>}
     {compact&&confirmed&&<p className="b3-tracking-confirmed"><CheckCircle2 size={16}/> Confirmado por el agente</p>}
     {compact&&s.kind==='immediate'&&!['REJECTED','CANCELLED','EXPIRED'].includes(s.stage)&&<ol className="b3-tracking-progress" aria-label="Progreso del pedido">{progress.map(x=><li key={x.label} data-done={x.done}><span aria-hidden="true">{x.done?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><span>{x.label}<small>{x.done?'Confirmado':'Pendiente'}</small></span></li>)}</ol>}
+    {s.stage==='DELIVERED'&&<B3DeliveredSurvey key={s.createKey} order={s}/>}
     {compact&&!live&&<p className="b3-tracking-caption">Último estado guardado</p>}
     {compact&&trackable&&onResume&&<div className="b3-tracking-actions"><button type="button" disabled={busy} onClick={()=>onResume(s.createKey,false)}>{['APPROVED','PAYMENT_PENDING'].includes(s.stage)?'Continuar al pago':'Ver seguimiento'} <ArrowRight size={16}/></button>{s.kind==='immediate'&&!!s.interactionId&&['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage)&&<button type="button" disabled={busy} onClick={()=>onResume(s.createKey,true)}><MessageCircle size={16}/> Chatear con el local</button>}</div>}
     {!compact&&s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
