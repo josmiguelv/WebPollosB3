@@ -432,3 +432,15 @@
 
 .b3-website--menu .b3-ci-focus-secondary.b3-ci-cancel-action{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;padding:12px 16px;border:1px solid #e54b42;border-radius:12px;background:#261717;color:#ff7770;font-weight:700;box-sizing:border-box;}
 .b3-website--menu .b3-ci-cancel-action:disabled{opacity:.5;cursor:not-allowed;}
+
+.b3-ci-chat-compose{align-items:center;gap:8px}
+.b3-ci-chat-compose .b3-chat-clip{position:relative;display:flex;flex:0 0 42px;min-height:44px;align-items:center;justify-content:center;cursor:pointer}
+.b3-ci-chat-compose .b3-chat-text{flex:1;min-width:0}
+.b3-ci-chat-compose .b3-chat-text input{box-sizing:border-box;min-width:0}
+.b3-ci-chat-compose button{flex:0 0 auto;padding:10px 12px}
+.b3-chat-preview{padding:12px;display:grid;gap:8px;justify-items:stretch;flex-shrink:0}
+.b3-chat-preview img{margin:auto;border-radius:12px}
+.b3-chat-preview button{min-height:44px;border-radius:10px;background:#d92317;color:#fff;border:1px solid #d92317;font-weight:700}
+.b3-chat-preview button:last-child{background:#242424;border-color:#555}
+.b3-chat-preview button:disabled{opacity:.5}
+.b3-chat-time{display:block;text-align:right;color:#b9b9b9;font-size:10px;margin-top:6px}
