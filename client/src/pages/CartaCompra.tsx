@@ -500,8 +500,20 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(index===0)onClose();else setStep(steps[index-1]);
   };
   const allMessages=[
-    ...(session?.messages||[]).map(x=>({id:x.id,text:x.text,createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
-    ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:undefined as string|undefined})),
+    ...(session?.messages||[]).map(x=>({id:x.id,text:(()=>{
+      const cmd=x.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim();
+      if(['aceptar','acepto','aceptado','aceptada'].includes(cmd)){
+        if(x.id===session?.approvalMessageId)return '¡Hola! Gracias por elegir Pollos B3. 🍗 Tu solicitud ha sido aceptada. Ya puedes continuar con el proceso de pago.';
+        if(x.id===session?.paymentMessageId||(session?.paymentFormSent&&['CONFIRMED','DELIVERED'].includes(session.stage)&&session.paymentBaseline&&!session.paymentBaseline.includes(x.id)))return '¡Excelente! Tu pedido ha sido confirmado. Gracias por tu preferencia.';
+      }
+      if(['rechazar','rechazado','rechazada'].includes(cmd))return 'Lo sentimos, tu pedido ha sido rechazado. Esperamos poder atenderte pronto.';
+      if(['en preparacion','preparacion','preparando','pedido en preparacion'].includes(cmd))return '🍗 Estamos preparando tu pedido.';
+      if(['en camino','en despacho','despacho','despachado','salio a reparto','pedido en despacho'].includes(cmd))return session?.mode==='pickup'?'🍗 Tu pedido está listo para recoger.':'🛵 ¡Tu pedido está en camino!';
+      if(['listo para recoger','pedido listo para recoger','listo para recojo','pedido listo para recojo'].includes(cmd))return '🍗 ¡Tu pedido está listo para recoger!';
+      if(['entregado','pedido entregado'].includes(cmd))return '¡Gracias por elegir Pollos B3! Esperamos que disfrutes tu pedido.';
+      return x.text;
+    })(),createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
+    ...(session?.outgoing||[]).map(x=>({...x,agent:false})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   useEffect(()=>{
     if(!trackingOverlay)window.scrollTo({top:0,behavior:'instant'});
@@ -858,24 +870,25 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             <p>{m.text}</p>
             {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer"
               className="b3-ci-buyflow-chat-media">
-              <img src={m.imageUrl} alt="Imagen compartida por el agente" loading="lazy"/>
+              <img src={m.imageUrl} alt="Imagen compartida en la conversación" loading="lazy"/>
               <span>Ampliar imagen</span></a>}
+            <small className="b3-chat-time">{new Date(m.createdAt).toLocaleTimeString("es-PE",{hour:"numeric",minute:"2-digit",timeZone:"America/Lima"})}</small>
           </div>):<p>El chat estará disponible durante la atención del pedido.</p>}
         </div>
         {chatImageError&&<p role="alert" style={{color:'#ff7770',padding:'0 12px'}}>{chatImageError}</p>}
-        {chatImage&&<div style={{padding:12,display:'grid',gap:8}}>
+        {chatImage&&<div className="b3-chat-preview">
           <img src={chatImage.preview} alt="Vista previa" style={{maxHeight:160,maxWidth:'100%',objectFit:'contain'}}/>
           <button type="button" disabled={busy} onClick={sendImage}>{busy?'Enviando…':'Enviar imagen'}</button>
           <button type="button" disabled={busy} onClick={()=>{setChatImage(null);setChatImageError('');}}>Descartar imagen</button>
         </div>}
         <div className="b3-ci-chat-compose">
-          <label style={{display:'inline-flex',alignItems:'center',cursor:'pointer'}} aria-label="Adjuntar imagen"><Paperclip size={22}/><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!!chatImage} style={{position:'absolute',width:1,height:1,opacity:0}} onChange={e=>{
+          <label className="b3-chat-clip" aria-label="Adjuntar imagen"><Paperclip size={22}/><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!!chatImage} style={{position:'absolute',width:1,height:1,opacity:0}} onChange={e=>{
             const file=e.target.files?.[0];e.target.value='';
             if(!file||!session)return;
             if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024){setChatImageError('Selecciona JPG, PNG o WebP de hasta 5 MB.');return;}
             setChatImageError('');setChatImage({file,key:crypto.randomUUID(),preview:URL.createObjectURL(file),orderKey:session.createKey});
           }}/></label>
-          <label>Mensaje<input value={message} maxLength={8000} autoComplete="off"
+          <label className="b3-chat-text"><input aria-label="Mensaje" value={message} maxLength={8000} autoComplete="off"
             onChange={e=>setMessage(e.target.value)} placeholder="Escribe al agente"/></label>
           <button type="button" disabled={busy||!message.trim()} onClick={chat}>Enviar</button>
         </div>
