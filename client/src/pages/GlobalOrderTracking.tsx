@@ -3,6 +3,7 @@ import {listWebOrders,isTrackableWebOrder,WEB_ORDERS_CHANGED,pollImmediateWebOrd
 import {pollWebReservation} from '@/lib/storefront/web-reservations-client';
 import {B3DeliveredSurvey} from './B3DeliveredSurvey';
 export const checkoutPollingKeys=new Set<string>();
+export function notifyPollingOwnership(){window.dispatchEvent(new Event('b3-polling-ownership-changed'));}
 export function GlobalOrderTracking(){
  const [notice,setNotice]=useState('');
  const [delivered,setDelivered]=useState<B3WebSession|null>(null);
@@ -35,8 +36,8 @@ export function GlobalOrderTracking(){
   }}finally{busy=false;if(!stopped)sync();}
  };
  const wake=()=>{sync();if(document.visibilityState==='visible')void poll();};
- window.addEventListener(WEB_ORDERS_CHANGED,sync);window.addEventListener('focus',wake);document.addEventListener('visibilitychange',wake);wake();
- return()=>{stopped=true;window.clearTimeout(timer);window.clearTimeout(hide);window.removeEventListener(WEB_ORDERS_CHANGED,sync);window.removeEventListener('focus',wake);document.removeEventListener('visibilitychange',wake);};
+ window.addEventListener('b3-polling-ownership-changed',sync);window.addEventListener(WEB_ORDERS_CHANGED,sync);window.addEventListener('focus',wake);document.addEventListener('visibilitychange',wake);wake();
+ return()=>{stopped=true;window.clearTimeout(timer);window.clearTimeout(hide);window.removeEventListener('b3-polling-ownership-changed',sync);window.removeEventListener(WEB_ORDERS_CHANGED,sync);window.removeEventListener('focus',wake);document.removeEventListener('visibilitychange',wake);};
  },[]);
  return <>{notice&&<div role="status" style={{position:'fixed',top:16,left:'50%',transform:'translateX(-50%)',width:'min(90%,480px)',zIndex:9998,background:'#202020',color:'#fff',border:'1px solid #ff4938',borderRadius:12,padding:16,textAlign:'center'}}>{notice}</div>}{delivered&&<div style={{position:'fixed',width:1,height:1,overflow:'hidden'}}><B3DeliveredSurvey key={delivered.createKey} order={delivered}/></div>}</>;
 }
