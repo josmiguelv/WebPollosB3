@@ -43,14 +43,7 @@ assert.ok(carta.includes('setFlipped(previous => !previous)'), 'El giro es rever
 assert.ok(styles.includes('.b3-ci-flip-inner.is-flipped'), 'Transformacion CSS 3D');
 assert.ok(carta.includes('const mainButton ='), 'Comprar con ficha original');
 
-// Control de correspondencia catálogo-fotografías: todas deben estar publicadas en public/menu.
-const menuMap = [...catalog.matchAll(/photo: '([^']+)'/g)].map(match => match[1]);
-assert.equal(menuMap.length, 14, 'La demo debe tener exactamente 14 artículos visuales');
-for (const name of menuMap) {
-  const photo = fs.statSync('client/public/menu/' + name + '.webp');
-  assert.ok(photo.size > 4000, 'Foto requerida y optimizada: ' + name);
-}
-console.log('PASS: fotografías de prueba conservadas temporalmente; videos oficiales por API.');
+assert.ok(!catalog.includes('designFixtures')&&!catalog.includes('b3DemoMenu')&&!catalog.includes('referenceMedia')&&!home.includes('previewShot'), 'Sin catálogo ni fotografías externas de demostración');
 
 const jumpSource = carta.slice(carta.indexOf('const moveTo = '),carta.indexOf('const available =',carta.indexOf('const moveTo = ')));
 assert.ok(jumpSource.includes('window.scrollTo({ top,'), 'Las categorias desplazan verticalmente la pagina');
@@ -66,7 +59,6 @@ console.log('Categoria: ejes de scroll separados; fotos completas y reverso refi
 // Pruebas del nuevo efecto separadas para mantener este archivo legible.
 
 const silentMenuVideo = fs.readFileSync('client/src/pages/CartaInmersiva.tsx','utf8');
-assert.ok(silentMenuVideo.includes("const STEAM_COMBO_ID = 'demo-combo-entero-medio'"), 'Video solamente en combo correspondiente');
 assert.ok(silentMenuVideo.includes('function SilentSteamProductVideo('), 'Video reemplaza fotografía dentro de la tarjeta existente');
 assert.ok(silentMenuVideo.includes('videoActive={!flipped}') && silentMenuVideo.includes('Boolean(product.videoUrl)') && silentMenuVideo.includes('src={url}'), 'Video publicado en tarjetas, pausa al girar');
 assert.ok(silentMenuVideo.includes('muted playsInline loop'), 'Video explícitamente silencioso y apto para móvil');
@@ -78,7 +70,7 @@ assert.ok(styles.includes('.b3-ci-steam-product-video'), 'Respeta tamaño de fot
 console.log('PASS: nuevo video silencioso en una foto y estructura de compra intacta.');
 
 const steamLeadSource = carta.slice(carta.indexOf('const products ='),carta.indexOf('const recommendedCombos ='));
-assert.ok(steamLeadSource.includes("p.id === STEAM_COMBO_ID"), 'Conservar orden de catálogo de prueba hasta su retiro independiente');
+assert.ok(!steamLeadSource.includes('STEAM_COMBO_ID')&&steamLeadSource.includes('p.featured'), 'Destacado elegido del catálogo publicado');
 const leadRendering = carta.slice(carta.indexOf('{lead && <section className="b3-ci-lead"'),carta.indexOf('{recommendedCombos.length > 0'));
 assert.ok(leadRendering.indexOf('<FlipDishPhoto product={lead} kind="lead" priority/>') <
   leadRendering.indexOf('id="b3-ci-lead-title"'), 'El video es lo primero que se ve del producto destacado');
