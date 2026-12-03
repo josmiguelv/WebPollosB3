@@ -502,19 +502,28 @@ export async function sendWebOrderMessage(s:B3WebSession,text:string):Promise<B3
  s.outgoing=[...(s.outgoing||[]),{id:key,text:bodyText,createdAt:new Date().toISOString()}].slice(-100);
  return saveWebSession(s);
 }
+const deliveredClosesInFlight=new Map<string,Promise<B3WebSession>>();
 export async function closeDeliveredWebOrder(s:B3WebSession):Promise<B3WebSession>{
  if(!s.interactionId||s.kind!=='immediate'||s.stage!=='CONFIRMED')throw Error('El pedido no está confirmado.');
+ const latest=readWebOrder(s.createKey);
+ if(latest?.interactionId===s.interactionId&&latest.stage==='DELIVERED'&&latest.communicationClosed)return Object.assign(s,latest);
  const delivered=(s.messages||[]).some(m=>['entregado','pedido entregado'].includes(
-  m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-   .trim().toLowerCase().replace(/[.!]+$/,'').trim()));
+  m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim()));
  if(!delivered)throw Error('El agente todavía no confirmó la entrega.');
- await request('/interactions/'+s.interactionId+'/communication-close',{
-  method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
-  accessKey:s.accessKey});
- s.communicationClosed=true;
- // Only a successful backend ORDER_DELIVERED close confirms actual delivery.
- s.stage='DELIVERED';
- return saveWebSession(s);
+ const id=s.interactionId;
+ const existing=deliveredClosesInFlight.get(id);
+ if(existing)return Object.assign(s,await existing);
+ const pending=(async()=>{
+  const result=await request('/interactions/'+id+'/communication-close',{
+   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
+   accessKey:s.accessKey,signal:AbortSignal.timeout(12000)});
+  if(result.interactionId!==id||result.communicationStatus!=='CLOSED')throw Error('Cierre de entrega pendiente de confirmación.');
+  const current=readWebOrder(s.createKey);
+  Object.assign(s,current?.interactionId===id?current:s,{communicationClosed:true,stage:'DELIVERED'});
+  return saveWebSession(s);
+ })();
+ deliveredClosesInFlight.set(id,pending);
+ try{return await pending;}finally{deliveredClosesInFlight.delete(id);}
 }
 
 export function deliveryProgress(s:B3WebSession){
