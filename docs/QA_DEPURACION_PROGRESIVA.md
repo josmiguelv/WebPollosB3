@@ -15,7 +15,6 @@ cd WebPollosB3-QA
 npm install
 npm run check:static
 npm run check
-$env:VITE_B3_ENABLE_DESIGN_PREVIEW="false"
 $env:VITE_B3_CARTA_PILOT="true"
 $env:VITE_B3_WEB_ORDER_ENABLED="false"
 $env:VITE_B3_QA_COMMERCE="false"
@@ -39,3 +38,15 @@ La prueba intercepta la API con datos sintéticos, bloquea escrituras y solicitu
 
 ## Estado
 Fase 1 preparada en GitHub. No se ha ejecutado el build ni el navegador de esta rama desde el entorno del asistente. No modificar servicios Railway ni main en esta etapa.
+
+## Actualización de depuración QA — 03/12/2026
+
+| Commit | Cambio | Railway QA |
+|---|---|---|
+| `b8a39ea` | Observaciones de pedidos programados: transmisión desde UI a preparación y formularios | SUCCESS; usuario confirma funcionamiento |
+| `de19496` | Retiro de catálogo, precios y fotos externas de demostración; destacado según catálogo publicado | SUCCESS |
+| `ee4cd6c` | Retiro de flag de preview, función obsoleta y túnel fijo; mantener controles de pedidos | SUCCESS |
+| `b301a9e` | Preservar acceso directo a /pedidos en arranque piloto | SUCCESS |
+| `a29a33b` | Retiro de 10 reglas CSS de hero referencial | SUCCESS |
+
+Alcance exclusivamente Web QA. Producción, Android, Integrador, Administrador y TU VERSO sin cambios. Las 14 fotografías locales de public/menu se conservan por compatibilidad: no se encontraron referencias directas en componentes revisados, pero no se pudo comprobar la respuesta vigente del catálogo dinámico ni todos los pedidos históricos. No retirar estilos asociados a estas rutas hasta resolver dicha dependencia. Se conservan rutas comerciales alternativas porque el flag de piloto todavía las habilita. La certificación de navegador y PWA sigue pendiente; SUCCESS acredita compilación y pruebas de Docker, no una prueba integral real. No publicar sin autorización.

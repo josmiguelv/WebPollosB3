@@ -44,3 +44,15 @@ No hay medición de Lighthouse, tráfico o memoria en esta revisión. Priorizar 
 ## Cierre de auditoría de código (QA)
 1b8bcb1 SUCCESS en Railway, deployment 23a2e287-3ea5-4bff-b920-93bec0a52d7a. Cinco optimizaciones compiladas. Árbol Git revisado: no existe package-lock.json; Docker Node 22 ejecuta npm install, no npm ci. Riesgo: resolución variable de dependencias transitivas. React, React DOM, Framer Motion y Lucide tienen uso directo en UI. No cambiar versiones ni retirar paquetes sin lockfile generado por npm y pruebas. Próximo paso reproducible en checkout QA: npm install --package-lock-only; npm ci; npm audit; npm run check:static; npm run check; npm run build; revisar diff y adaptar Docker/CI a npm ci en un commit separado. No generar lockfile manualmente.
 Validación pendiente en navegador: compra inmediata delivery/recojo, reserva, aprobación/rechazo, pago y comprobante, chat bidireccional con imágenes tras recarga, entrega/encuesta, PWA offline/online y actualización, reproducción visible de videos. No realizar pedidos reales sin coordinación. Medir transferencia, memoria, LCP y solicitudes antes/después; no afirmar porcentajes sin medición. Producción sin cambios.
+
+## Actualización de depuración QA — 03/12/2026
+
+| Commit | Cambio | Railway QA |
+|---|---|---|
+| `b8a39ea` | Observaciones de pedidos programados: transmisión desde UI a preparación y formularios | SUCCESS; usuario confirma funcionamiento |
+| `de19496` | Retiro de catálogo, precios y fotos externas de demostración; destacado según catálogo publicado | SUCCESS |
+| `ee4cd6c` | Retiro de flag de preview, función obsoleta y túnel fijo; mantener controles de pedidos | SUCCESS |
+| `b301a9e` | Preservar acceso directo a /pedidos en arranque piloto | SUCCESS |
+| `a29a33b` | Retiro de 10 reglas CSS de hero referencial | SUCCESS |
+
+Alcance exclusivamente Web QA. Producción, Android, Integrador, Administrador y TU VERSO sin cambios. Las 14 fotografías locales de public/menu se conservan por compatibilidad: no se encontraron referencias directas en componentes revisados, pero no se pudo comprobar la respuesta vigente del catálogo dinámico ni todos los pedidos históricos. No retirar estilos asociados a estas rutas hasta resolver dicha dependencia. Se conservan rutas comerciales alternativas porque el flag de piloto todavía las habilita. La certificación de navegador y PWA sigue pendiente; SUCCESS acredita compilación y pruebas de Docker, no una prueba integral real. No publicar sin autorización.
