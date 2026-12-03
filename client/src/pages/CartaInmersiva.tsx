@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowUp, Check, ChevronDown, Clapperboard, List, Plus, Search, ShoppingBag, ClipboardList, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, ChevronDown, Clapperboard, List, Plus, Search, ShoppingBag, ClipboardList, Info, X } from 'lucide-react';
 import type { B3Catalog, B3Product } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
 import { B3_CARTA_PILOT } from '@/lib/navigation';
@@ -11,6 +11,7 @@ import { pollWebReservation } from '@/lib/storefront/web-reservations-client';
 import { soles } from '@/lib/storefront/catalog';
 import { SiteLink } from '@/lib/navigation';
 import './carta-inmersiva.css';
+import { B3BusinessInfo } from './B3BusinessInfo';
 
 type Props = {
   data: B3Catalog | null;
@@ -206,6 +207,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const cartCount=cart.reduce((sum,item)=>sum+item.qty,0);
   const openPurchase=()=>{setPurchaseOpen(true);window.scrollTo({top:0,behavior:'instant'});};
   const [searchOpen, setSearchOpen] = useState(false);
+  const [infoOpen,setInfoOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false);
   const [activeOrders,setActiveOrders]=useState(()=>listWebOrders().filter(isTrackableWebOrder).length);
   const updateOrderCount=()=>setActiveOrders(listWebOrders().filter(isTrackableWebOrder).length);
@@ -359,8 +361,10 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
         <button aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar plato'} aria-expanded={searchOpen} title="Buscar" onClick={() => setSearchOpen(open => !open)}><Search size={21}/></button>
         <button type="button" className="b3-ci-tracking-trigger" aria-label={`Mis pedidos, ${activeOrders} en seguimiento`} aria-haspopup="dialog" aria-expanded={trackingOpen} title="Seguimiento de pedidos" onClick={()=>setTrackingOpen(true)}><ClipboardList size={22}/>{activeOrders>0&&<span aria-hidden="true">{activeOrders}</span>}</button>
         <button className="b3-ci-cart" aria-label={`Abrir carrito, ${cartCount} productos`} onClick={openPurchase}><ShoppingBag size={21}/>{cartCount > 0 && <span>{cartCount}</span>}</button>
+        <button type="button" aria-label="Información de Pollos B3" aria-haspopup="dialog" aria-expanded={infoOpen} title="Información" onClick={()=>setInfoOpen(true)}><Info size={21}/></button>
       </div>
     </header>
+    {infoOpen&&<B3BusinessInfo stores={demo?[]:data.stores} onClose={()=>setInfoOpen(false)}/>}
     <AnimatePresence initial={false}>{searchOpen && <motion.div className="b3-ci-search-bar" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}><Search size={20}/><input ref={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar en la carta de Pollos B3" aria-label="Buscar en la carta"/>{query && <button aria-label="Limpiar búsqueda" onClick={() => setQuery('')}><X size={18}/></button>}</motion.div>}</AnimatePresence>
 
     <div className="b3-ci-content">
