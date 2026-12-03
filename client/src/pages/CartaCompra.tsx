@@ -178,7 +178,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   if(mode==='delivery'){
     if(address.trim().length<6)validationIssues.push('Completa la dirección de entrega.');
     if(district.trim().length<2)validationIssues.push('Completa el distrito.');
-    if(!coords)validationIssues.push('Confirma la dirección y el punto GPS desde el paso Entrega.');
+    if(!coords)validationIssues.push('Confirma tu dirección desde el paso Entrega.');
   }
   if(schedule==='later'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
     validationIssues.push('Selecciona la fecha y hora del pedido programado.');
@@ -288,18 +288,18 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const reverseKey=String(import.meta.env.VITE_B3_GEOAPIFY_KEY||'').trim();
   const locate=()=>{
     if(mode!=='delivery'||storeCheck.loading||!availableDelivery||storeCheck.message)return;
-    if(!navigator.geolocation){setGpsError('Tu navegador no admite ubicación GPS.');return;}
+    if(!navigator.geolocation){setGpsError('No podemos obtener tu ubicación desde este navegador.');return;}
     const generation=++locationGeneration.current;
     setLocating(true);setError('');setGpsError('');setCoords(null);setGpsPoint(null);
     navigator.geolocation.getCurrentPosition(async pos=>{
       if(generation!==locationGeneration.current)return;
       setLocating(false);
       if(!Number.isFinite(pos.coords.latitude)||!Number.isFinite(pos.coords.longitude)||!Number.isFinite(pos.coords.accuracy)||pos.coords.accuracy>100){
-        setGpsError('La ubicación es poco precisa. Activa la ubicación precisa y vuelve a intentar desde el punto de entrega.');return;
+        setGpsError('No pudimos localizarte con precisión. Intenta nuevamente desde el lugar de entrega.');return;
       }
       setGpsPoint({latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy});
       setAddress('');setDistrict('');
-      if(!reverseKey){setGpsError('GPS obtenido. La búsqueda automática aún no está habilitada; completa tu dirección y distrito.');return;}
+      if(!reverseKey){setGpsError('Completa tu dirección y distrito.');return;}
       setLocating(true);
       try{
         const result=await reverseDeliveryAddress(pos.coords.latitude,pos.coords.longitude,reverseKey);
@@ -309,10 +309,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         const number=typeof result.housenumber==='string'?result.housenumber:'';
         const districtName=[result.district,result.city,result.suburb].find(v=>typeof v==='string'&&v.trim()&&v.toLowerCase()!=='lima')||'';
         setAddress([street,number].filter(Boolean).join(' '));setDistrict(districtName);
-        if(!street||!number||!districtName)setGpsError('Dirección aproximada. Completa los datos que faltan y verifica el punto de entrega.');
+        if(!street||!number||!districtName)setGpsError('Completa los datos que faltan.');
       }catch{if(generation===locationGeneration.current)setGpsError('No pudimos encontrar tu dirección automáticamente. Puedes completarla manualmente.');}
       finally{if(generation===locationGeneration.current)setLocating(false);}
-    },err=>{if(generation!==locationGeneration.current)return;setLocating(false);setGpsError(err.code===1?'Permite el acceso a tu ubicación en el navegador y vuelve a intentar.':'No pudimos obtener tu ubicación. Activa el GPS y vuelve a intentar.');},
+    },err=>{if(generation!==locationGeneration.current)return;setLocating(false);setGpsError(err.code===1?'Permite el acceso a tu ubicación en el navegador y vuelve a intentar.':'No pudimos obtener tu ubicación. Activa la ubicación de tu celular y vuelve a intentar.');},
     {enableHighAccuracy:true,timeout:20000,maximumAge:0});
   };
   const confirmDeliveryLocation=()=>{
@@ -511,15 +511,16 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <p style={{margin:0}}>Por el momento no podemos atender pedidos por delivery. Puedes consultar la opción de recojo en tienda.</p>
               <button type="button" onClick={()=>{locationGeneration.current++;setLocating(false);setGpsPoint(null);setCoords(null);setGpsError('');setError('');setMode('pickup');}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,minHeight:48,borderRadius:10,background:'#e92314',color:'#fff',border:0,fontWeight:700}}><Store size={20}/> Cambiar a recojo</button>
             </div>:<div className="b3-ci-buyflow-fields">
-              <div style={{display:'grid',gap:10,padding:14,borderRadius:14,border:'1px solid '+(coords?'#38794e':'#ef3020'),background:coords?'#14221a':'#211716'}}>
-                <div style={{display:'flex',gap:10,alignItems:'center'}}><MapPin size={26} color={coords?'#4ade80':'#ff4938'}/><div><strong>{coords?'Ubicación confirmada':gpsPoint?'Ubicación GPS obtenida':'Confirma tu ubicación'}</strong><p style={{margin:'5px 0',fontSize:13}}>{coords?'Tu dirección y punto GPS están confirmados por ti.':gpsPoint?'Completa la dirección y el distrito y confirma que corresponden al punto de entrega.':'Usa el GPS desde el lugar donde recibirás el pedido para calcular el costo de delivery.'}</p></div></div>
-                <button type="button" onClick={locate} disabled={locating} style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8,minHeight:48,borderRadius:10,background:coords?'transparent':'#e92314',color:'#fff',border:'1px solid '+(coords?'#38794e':'#e92314'),fontWeight:700}}>
-                  {locating?<span className="b3-ci-wait-spinner" aria-hidden="true"/>:<LocateFixed size={19}/>}
-                  {locating?'Obteniendo ubicación…':gpsPoint?'Cambiar ubicación GPS':'Usar mi ubicación GPS'}
+              <div style={{display:'grid',gap:8,padding:12,borderRadius:12,border:'1px solid '+(gpsPoint?'#38794e':'#ef3020'),background:gpsPoint?'#14221a':'#211716'}}>
+                <div style={{display:'flex',gap:8,alignItems:'center'}}>{gpsPoint?<CheckCircle2 size={20} color="#4ade80"/>:<MapPin size={20} color="#ff4938"/>}<strong>{coords?'Dirección confirmada':gpsPoint?'Ubicación encontrada':'¿Dónde entregamos tu pedido?'}</strong></div>
+                <small>{coords?'Todo listo para continuar.':gpsPoint?'Revisa que tu dirección sea correcta.':'Completa tu dirección automáticamente.'}</small>
+                <button type="button" onClick={locate} disabled={locating} style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8,minHeight:44,borderRadius:10,background:gpsPoint?'transparent':'#e92314',color:'#fff',border:'1px solid '+(gpsPoint?'#38794e':'#e92314'),fontWeight:700}}>
+                  {locating?<span className="b3-ci-wait-spinner" aria-hidden="true"/>:<LocateFixed size={18}/>}
+                  {locating?'Buscando tu dirección…':gpsPoint?'Cambiar ubicación':'Usar mi ubicación actual'}
                 </button>
-                {reverseKey&&<small>Al usar GPS, tus coordenadas se consultan con <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> y datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> para sugerir tu dirección.</small>}
-                {gpsError&&<small role="alert" style={{color:'#ff7768'}}>{gpsError}</small>}
-                {gpsPoint&&<small>Precisión aproximada: {Math.round(gpsPoint.accuracy)} m. <a style={{color:'#fff',textDecoration:'underline'}} href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(gpsPoint.latitude+','+gpsPoint.longitude)} target="_blank" rel="noopener noreferrer">Ver punto en el mapa</a></small>}
+                {gpsError&&<small role="status" style={{color:gpsPoint?'#ccc':'#ff7768'}}>{gpsError}</small>}
+                {gpsPoint&&<a style={{fontSize:12,color:'#ccc',textDecoration:'underline'}} href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(gpsPoint.latitude+','+gpsPoint.longitude)} target="_blank" rel="noopener noreferrer">Ver ubicación en el mapa</a>}
+                {reverseKey&&<details style={{fontSize:11,color:'#aaa'}}><summary>Información de ubicación</summary>Al usar tu ubicación, tus coordenadas se consultan con <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> y datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> para sugerir tu dirección.</details>}
               </div>
               <label>Dirección *<input autoComplete="street-address" value={address} aria-invalid={deliveryAttempted&&address.trim().length<6}
                 onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/>
@@ -528,8 +529,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/>
                 {deliveryAttempted&&district.trim().length<2&&<small role="alert" style={{color:'#ff4938'}}>Ingresa tu distrito.</small>}</label>
               <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
-              {gpsPoint&&!coords&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating} style={{border:'1px solid #ff4938',borderRadius:10,minHeight:44,color:'#ff4938'}}>Confirmar dirección y ubicación</button>}
-              <p style={{fontSize:13}}>La tarifa se calcula según el punto GPS. Verifica que corresponda a la dirección escrita.</p>
+              {gpsPoint&&!coords&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}}>Confirmar dirección</button>}
             </div>):<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
