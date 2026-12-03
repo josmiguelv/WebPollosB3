@@ -1,0 +1,7 @@
+# Reglas de mantenimiento — Pollos B3 Web
+
+Alcance: este repositorio exclusivamente. Android, Integrador, Administrador y TU VERSO solo lectura salvo autorización separada. No modificar DNS, variables, credenciales ni bases de datos. No inventar productos, precios, horarios, contratos o estados.
+
+Antes de editar: leer README y docs/OPERACION_VIGENTE_20261203.md, MAPA_COMPONENTES, CONTRATOS_API y MAQUINA_ESTADOS; comprobar rama, SHA y último despliegue Railway. Trabajar en QA, cambios pequeños y reversibles, conservar diseño oscuro, animaciones, modalidades y contratos. No duplicar polling ni almacenamiento. No eliminar recursos o rutas sin comprobar consumidores y pruebas. Mantener compatibilidad de sesiones y pedidos anteriores.
+
+Validar npm run check:static, npm run check, npm run build y pruebas de regresión pertinentes. No relajar pruebas para ocultar errores. Confirmar SUCCESS del SHA en Railway antes de iniciar otro cambio. Si falla, diagnosticar y detener nuevas tareas. No crear pedidos/pagos reales sin coordinación. No declarar pruebas no ejecutadas. Producción solo previa autorización expresa y punto de recuperación. Actualizar documentación en el mismo cambio cuando cambien contratos o lógica; evitar duplicación. No subir datos privados, tokens, archivos de configuración reales ni comprobantes. Registrar limitaciones y decisiones. Para cambios exclusivamente documentales autorizados se permite main sin alterar código funcional; verificar despliegue automático.
