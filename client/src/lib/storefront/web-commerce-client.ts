@@ -368,7 +368,7 @@ export async function beginImmediatePayment(s:B3WebSession):Promise<B3WebSession
  return saveWebSession(s);
 }
 function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
- const destination=s.mode==='delivery'?[s.address,s.district].filter(Boolean).join(', '):
+ const destination=s.mode==='delivery'?[s.address,s.district,s.reference?.trim()? 'Referencia: '+s.reference.trim():undefined].filter(Boolean).join(', '):
   'Recojo en tienda';
  const rows=[
   {variable:'Solicitud',value:publicOrderCode(s)||''},
