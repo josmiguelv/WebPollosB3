@@ -98,7 +98,11 @@ export function normalizeMobileConfig(
     const weeklyHours = readWeeklyHours(raw.weeklyHours ?? raw.openingHours ?? raw.opening_hours);
     const open = typeof raw.isOpen === 'boolean' ? raw.isOpen : undefined;
     const pricing = cleanText(raw.deliveryPricingMode ?? raw.delivery_pricing_mode);
+    const preparation=(value:unknown)=>{const n=decimal(value);return n!==undefined&&Number.isInteger(n)&&n>0&&n<=240?n:undefined;};
     stores.push({
+      deliveryPreparationMinutes:preparation(raw.deliveryPreparationMinutes),
+      pickupPreparationMinutes:preparation(raw.pickupPreparationMinutes??raw.pickup_preparation_minutes),
+      reservationPreparationMinutes:preparation(object(raw.reservationSettings)?.preparationMinutes),
       id, name, address,
       available: raw.active === true,
       hoursConfigured: raw.hoursConfigured === true,
