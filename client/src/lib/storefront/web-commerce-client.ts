@@ -212,7 +212,21 @@ export function prepareImmediateWebOrder(input:{
   ...field,value:field.value.replace(/[\r\n]+/g,' · ').trim(),
  }));
  if(note&&!input.scheduled)prepared.form.fields.push({variable:'Observaciones',value:note});
+ prepared.form.fields=orderAgentFields(prepared.form.fields);
  return saveWebSession(prepared);
+}
+// Stable ordering: preserve product lines and all original field values.
+function orderAgentFields<T extends {variable:string}>(fields:T[]):T[]{
+ const priority=(label:string)=>{
+  const name=label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  if(['solicitud','n.º de pedido'].includes(name))return 0;
+  if(['direccion','direccion y referencia','tienda de recojo','sede de recojo','referencia'].includes(name))return 1;
+  if(['modalidad','fecha','fecha y hora'].includes(name))return 2;
+  if(name==='observaciones')return 3;
+  if(['subtotal','delivery','total','paga con','vuelto'].includes(name))return 5+['subtotal','delivery','total','paga con','vuelto'].indexOf(name);
+  return 4;
+ };
+ return [...fields].sort((a,b)=>priority(a.variable)-priority(b.variable));
 }
 async function postForm(s:B3WebSession,form:B3WebSession['form'],key:string,receipt=false){
  if(!s.interactionId||!form)throw Error('Interacción pendiente de confirmación.');
@@ -430,6 +444,7 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
   ...(!isCash?{imageUrl:input.imageUrl}: {}),
   fields:paymentFields(s,total,isCash?input.cashAmount:undefined),
  };
+ form.fields=orderAgentFields(form.fields);
  if(!s.paymentFormKey)s.paymentFormKey=uid();
  s.paymentMethod=input.method;
  s.paymentForm=form;
