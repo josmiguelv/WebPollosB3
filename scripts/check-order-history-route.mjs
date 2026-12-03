@@ -40,3 +40,6 @@ assert.ok(popup.includes('orderKey={selected}')&&checkout.includes('readWebOrder
 const purchaseCss=fs.readFileSync('client/src/pages/carta-compra.css','utf8');
 const trackingStyle=purchaseCss.match(/\.b3-website--menu \.b3-ci-focus-orders\{([^}]+)\}/)?.[1]||'';
 assert.ok(trackingStyle.includes('background:#143b2c;color:#e6fff0')&&trackingStyle.includes('appearance:none'),'El botón de seguimiento debe tener fondo y texto de alto contraste explícitos');
+
+const entry=fs.readFileSync('client/src/main.tsx','utf8');
+assert.ok(entry.includes("!['/carta','/pedidos'].includes(window.location.pathname.replace("),'El arranque conserva acceso directo a pedidos incluso con barra final');
