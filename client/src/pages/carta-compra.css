@@ -429,3 +429,6 @@
 .b3-pay-qr-dialog{width:min(94vw,540px);max-width:94vw;box-sizing:border-box;}
 .b3-pay-qr-dialog > img{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:62dvh!important;object-fit:contain!important;margin:0 auto!important;}
 .b3-chat-new-notice{color:#ff6262!important;font-weight:700;text-align:center;margin:8px 0 0;}
+
+.b3-website--menu .b3-ci-focus-secondary.b3-ci-cancel-action{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;padding:12px 16px;border:1px solid #e54b42;border-radius:12px;background:#261717;color:#ff7770;font-weight:700;box-sizing:border-box;}
+.b3-website--menu .b3-ci-cancel-action:disabled{opacity:.5;cursor:not-allowed;}
