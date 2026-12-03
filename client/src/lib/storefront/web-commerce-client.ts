@@ -27,7 +27,7 @@ export type B3WebSession = {
  subtotal:number;deliveryFeePen:number;mode:B3Mode;paymentMethods:B3Method[];
  address?:string;district?:string;reference?:string;note?:string;date?:string;time?:string;
  customer:{firstName:string;lastName:string;phone:string;email?:string};
- messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string}>;
+ messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string;imageUrl?:string}>;
  form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
  paymentForm?:{title:string;subtitle:string;imageUrl?:string;fields:Array<{variable:string;value:string}>};
  fingerprint:string;
@@ -364,7 +364,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
  }else if(['PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(s.stage)&&s.paymentFormSent){
   const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id)&&m.id!==s.approvalMessageId);
   const decided=response.messagesAvailable===true?agentDecision(newer):null;
-  if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
+  if(decided?.kind==='ACCEPTED'){s.stage='CONFIRMED';s.paymentMessageId=decided.message.id;}
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
  }
  return savePolledWebOrder(s);
@@ -527,7 +527,8 @@ export async function sendWebOrderImage(s:B3WebSession,file:File,key:string):Pro
  if(response.interactionId!==s.interactionId||response.delivered!==true||response.type!=='IMAGE'||typeof response.messageId!=='string'||typeof response.imageId!=='string')throw Error('No se confirmó el envío de la imagen.');
  const current=readWebOrder(s.createKey);
  if(current?.interactionId===s.interactionId)Object.assign(s,current);
- if(!(s.outgoing||[]).some(m=>m.id===key))s.outgoing=[...(s.outgoing||[]),{id:key,text:'Imagen adjunta',createdAt:new Date().toISOString()}].slice(-100);
+ const media=typeof response.imageUrl==='string'&&/^https:\/\/integrador\.integra-b2g\.com\/api\/v1\/mobile\/chat-images\/[0-9a-f-]{36}\?s=[0-9a-f]{64}$/i.test(response.imageUrl)?response.imageUrl:undefined;
+ if(!(s.outgoing||[]).some(m=>m.id===key))s.outgoing=[...(s.outgoing||[]),{id:key,text:'Imagen adjunta',createdAt:new Date().toISOString(),imageUrl:media}].slice(-100);
  return saveWebSession(s);
 }
 const deliveredClosesInFlight=new Map<string,Promise<B3WebSession>>();
