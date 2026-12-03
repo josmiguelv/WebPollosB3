@@ -101,7 +101,6 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const demoInCart=cart.some(item=>item.productId.startsWith('demo-'));
   useEffect(()=>{
     if(step!=='delivery')return;
-    checkoutPollingKeys.add(session.createKey);
     let active=true,checking=false;
     const controller=new AbortController();
     const refresh=async()=>{
