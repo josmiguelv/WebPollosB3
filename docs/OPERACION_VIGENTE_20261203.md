@@ -1,7 +1,7 @@
 # Pollos B3 Web/PWA — operación vigente, 03/12/2026
 
 ## Estado y alcance
-Versión package.json 1.3.8. Producción main b42772616c7405ff5d136e2a609fac452e91598c, Railway SUCCESS (561ef056-091a-4aa4-a4e5-a0b874a91134). QA aprobado visualmente b8ac081e9504f1179506d1a44ac75217a0021f33. Este registro acredita despliegue, no certificación exhaustiva E2E. Solo WebPollosB3; Android, Integrador y TU VERSO son dependencias externas de solo lectura para mantenimiento. No modificar DNS, variables o servicios externos sin autorización.
+Versión package.json 1.3.8. Producción main 55a22b042a263665f8ffd07f429610585c4491ee, Railway SUCCESS (f5d10b4b-2c26-4e97-bb7d-0b8f7aa3ea65), 03/12/2026 10:51:31 America/Lima. QA efcb3596af97c84eacd46c4367c487f23172eaf4, 12 pruebas funcionales aprobadas por el usuario. Este registro acredita despliegue, no certificación exhaustiva E2E. Solo WebPollosB3; Android, Integrador y TU VERSO son dependencias externas de solo lectura para mantenimiento. No modificar DNS, variables o servicios externos sin autorización.
 
 ## Arquitectura
 React 19, TypeScript 5.9, Vite 7, Framer Motion 12, Lucide; Node 22 Alpine compila, Nginx 1.27 sirve SPA en 8080. /healthz verifica contenedor, no salud comercial. El navegador consulta Integrador (integrador.integra-b2g.com), que comunica con TU VERSO. No se exponen credenciales administrativas. Proxy mismo origen /b3-mobile-config, /b3-mobile-api y /b3-mobile-images. AppId com.integrab2g.pollosb3. Catálogo, precios, disponibilidad, medios, horarios y modalidades provienen de configuración publicada; el carrito no es autoridad de precio.
@@ -33,7 +33,7 @@ QA: qa/b3-cleanup-progressive-20261202, https://pollos-b3-web-qa-production.up.r
 - Registrar fecha, SHA, entorno, resultado, evidencia y limitaciones. SUCCESS de Docker no sustituye pruebas de navegador ni agente.
 
 ## Auditoría y pendientes
-No hay medición de Lighthouse, tráfico o memoria en esta revisión. Priorizar medición antes de cambios de caché, multimedia, dependencias o polling. Revisar concurrencia de refresco manual/global, retención de IndexedDB, actualización de branding no versionado en SW y crecimiento de caché. Docker no declara actualmente ARG de redes sociales aunque el frontend lee VITE_B3_INSTAGRAM_URL/TIKTOK_URL/FACEBOOK_URL; corregir en QA sin inventar enlaces. No cambiar contrato ni eliminar recursos sin pruebas. Documentos anteriores son históricos cuando contradicen este estado.
+No hay medición de Lighthouse, tráfico o memoria en esta revisión. Priorizar medición antes de cambios de caché, multimedia, dependencias o polling. Revisar concurrencia de refresco manual/global, retención de IndexedDB, actualización de branding no versionado en SW y crecimiento de caché. Docker declara ARG/ENV de redes sociales desde d254ffc; no inventar enlaces ni afirmar valores efectivos no inspeccionados. No cambiar contrato ni eliminar recursos sin pruebas. Documentos anteriores son históricos cuando contradicen este estado.
 
 ## Optimización QA 03/12
 31f1242 y 5cf71d5: reloj de historial condicionado a plazos, sincronización de historial, lectura única por ciclo y eliminación de claves obsoletas. Ambos SUCCESS en Railway QA. Cambio siguiente: exclusión mutua por createKey entre refresco manual y global, liberada en finally; se omite consulta si checkout posee la clave. No cancela solicitudes ya iniciadas al abrir checkout; esa carrera requiere prueba adicional. Sin medición de ahorro ni certificación E2E.
@@ -43,7 +43,7 @@ No hay medición de Lighthouse, tráfico o memoria en esta revisión. Priorizar 
 
 ## Cierre de auditoría de código (QA)
 1b8bcb1 SUCCESS en Railway, deployment 23a2e287-3ea5-4bff-b920-93bec0a52d7a. Cinco optimizaciones compiladas. Árbol Git revisado: no existe package-lock.json; Docker Node 22 ejecuta npm install, no npm ci. Riesgo: resolución variable de dependencias transitivas. React, React DOM, Framer Motion y Lucide tienen uso directo en UI. No cambiar versiones ni retirar paquetes sin lockfile generado por npm y pruebas. Próximo paso reproducible en checkout QA: npm install --package-lock-only; npm ci; npm audit; npm run check:static; npm run check; npm run build; revisar diff y adaptar Docker/CI a npm ci en un commit separado. No generar lockfile manualmente.
-Validación pendiente en navegador: compra inmediata delivery/recojo, reserva, aprobación/rechazo, pago y comprobante, chat bidireccional con imágenes tras recarga, entrega/encuesta, PWA offline/online y actualización, reproducción visible de videos. No realizar pedidos reales sin coordinación. Medir transferencia, memoria, LCP y solicitudes antes/después; no afirmar porcentajes sin medición. Producción sin cambios.
+Validación pendiente en navegador: compra inmediata delivery/recojo, reserva, aprobación/rechazo, pago y comprobante, chat bidireccional con imágenes tras recarga, entrega/encuesta, PWA offline/online y actualización, reproducción visible de videos. No realizar pedidos reales sin coordinación. Medir transferencia, memoria, LCP y solicitudes antes/después; no afirmar porcentajes sin medición. En esta fase histórica producción permaneció sin cambios; posteriormente publicada mediante PR #8.
 
 ## Actualización de depuración QA — 03/12/2026
 
@@ -55,7 +55,18 @@ Validación pendiente en navegador: compra inmediata delivery/recojo, reserva, a
 | `b301a9e` | Preservar acceso directo a /pedidos en arranque piloto | SUCCESS |
 | `a29a33b` | Retiro de 10 reglas CSS de hero referencial | SUCCESS |
 
-Alcance exclusivamente Web QA. Producción, Android, Integrador, Administrador y TU VERSO sin cambios. La revisión posterior del archivo de configuración oficial, revisión 64, confirmó 12 productos con video habilitado y ninguna referencia a public/menu. Se eliminaron las 14 fotografías locales y sus estilos exclusivos en `46c184a` (1.614.420 bytes de recursos estáticos). Railway QA: SUCCESS, despliegue `1d78e4de-b5ad-4a93-a4fc-680d58da3242`. No se verificaron individualmente los pedidos históricos; conservar el commit anterior como recuperación. No se ha medido ahorro de tráfico por visita. Se conservan rutas comerciales alternativas porque el flag de piloto todavía las habilita. La certificación de navegador y PWA sigue pendiente; SUCCESS acredita compilación y pruebas de Docker, no una prueba integral real. No publicar sin autorización.
+Fase inicialmente Web QA, posteriormente promovida a producción mediante PR #8. Android, Integrador, Administrador y TU VERSO sin cambios. La revisión posterior del archivo de configuración oficial, revisión 64, confirmó 12 productos con video habilitado y ninguna referencia a public/menu. Se eliminaron las 14 fotografías locales y sus estilos exclusivos en `46c184a` (1.614.420 bytes de recursos estáticos). Railway QA: SUCCESS, despliegue `1d78e4de-b5ad-4a93-a4fc-680d58da3242`. No se verificaron individualmente los pedidos históricos; conservar el commit anterior como recuperación. No se ha medido ahorro de tráfico por visita. Se conservan rutas comerciales alternativas porque el flag de piloto todavía las habilita. El usuario aprobó las 12 pruebas funcionales, incluida PWA. El script Chromium independiente sigue sin ejecutarse; SUCCESS acredita compilación y pruebas de Docker. No publicar sin autorización.
 
 ### Cierre técnico de limpieza
-Etapas 1–8 ejecutadas en QA con conservación de rutas alternativas y recursos oficiales. Pendiente etapa 9: prueba Chromium, PWA, historial y flujos de compra autorizados. No declarar certificación integral ni publicar producción hasta aprobar estas pruebas.
+Etapas 1–8 ejecutadas en QA con conservación de rutas alternativas y recursos oficiales. Etapa 9 aceptada manualmente por el usuario. Publicación autorizada y completada. Chromium independiente y comprobación individual de pedidos históricos pendientes.
+
+## Publicación estable — 03/12/2026
+- PR #8 fusionado: https://github.com/josmiguelv/WebPollosB3/pull/8 (27 commits, 47 archivos).
+- SHA productivo `55a22b042a263665f8ffd07f429610585c4491ee`; SHA QA `efcb3596af97c84eacd46c4367c487f23172eaf4`; ambos árboles idénticos `2a30577e976380f151f1ea1f45d46c57277e3438`.
+- Railway producción `f5d10b4b-2c26-4e97-bb7d-0b8f7aa3ea65`: SUCCESS confirmado 10:51:31 Perú. URL https://www.pollosb3.com/carta.
+- Recuperación: SHA `b42772616c7405ff5d136e2a609fac452e91598c`, despliegue `561ef056-091a-4aa4-a4e5-a0b874a91134`. Rollback solo autorizado.
+- Aceptación: 12/12 pruebas manuales reportadas por el usuario en QA; sin ejecución independiente de Chromium ni smoke test productivo desde el asistente. No se crearon pedidos reales para verificar publicación.
+- Catálogo oficial observado revisión 64: 12 productos, 12 videos habilitados, sin referencias a /menu/; 14 fotografías retiradas, 1.614.420 bytes menos de recursos estáticos. No equivale a ahorro medido de tráfico. No se verificaron pedidos históricos individualmente.
+- Optimización: polling condicionado y exclusión por clave, lectura agrupada IndexedDB, caché PWA con exclusión Range/Authorization, retiro de datos demo y CSS exclusivo, acceso directo /pedidos, observaciones programadas. Mantener contratos y recursos oficiales.
+- Pendientes no bloqueantes de la aceptación manual: lockfile reproducible, auditoría de dependencias, medición LCP/tráfico/memoria, Chromium independiente, retención de chat y carreras de polling. No cambiar versiones ni contratos sin QA.
+- Alcance solo Web. Android, Integrador, Administrador, TU VERSO, DNS, variables Railway y bases de datos sin modificaciones en esta publicación.

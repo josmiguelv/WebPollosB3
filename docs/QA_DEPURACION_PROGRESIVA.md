@@ -37,7 +37,7 @@ La prueba intercepta la API con datos sintéticos, bloquea escrituras y solicitu
 4. Validar nuevamente en navegador; publicar solo tras autorización y pruebas.
 
 ## Estado
-Fase 1 preparada en GitHub. No se ha ejecutado el build ni el navegador de esta rama desde el entorno del asistente. No modificar servicios Railway ni main en esta etapa.
+Registro histórico de fase 1; las fases posteriores y la publicación están documentadas al final.
 
 ## Actualización de depuración QA — 03/12/2026
 
@@ -52,7 +52,18 @@ Fase 1 preparada en GitHub. No se ha ejecutado el build ni el navegador de esta 
 Alcance exclusivamente Web QA. Producción, Android, Integrador, Administrador y TU VERSO sin cambios. La revisión posterior del archivo de configuración oficial, revisión 64, confirmó 12 productos con video habilitado y ninguna referencia a public/menu. Se eliminaron las 14 fotografías locales y sus estilos exclusivos en `46c184a` (1.614.420 bytes de recursos estáticos). Railway QA: SUCCESS, despliegue `1d78e4de-b5ad-4a93-a4fc-680d58da3242`. No se verificaron individualmente los pedidos históricos; conservar el commit anterior como recuperación. No se ha medido ahorro de tráfico por visita. Se conservan rutas comerciales alternativas porque el flag de piloto todavía las habilita. La certificación de navegador y PWA sigue pendiente; SUCCESS acredita compilación y pruebas de Docker, no una prueba integral real. No publicar sin autorización.
 
 ### Cierre técnico de limpieza
-Etapas 1–8 ejecutadas en QA con conservación de rutas alternativas y recursos oficiales. Pendiente etapa 9: prueba Chromium, PWA, historial y flujos de compra autorizados. No declarar certificación integral ni publicar producción hasta aprobar estas pruebas.
+Etapas 1–8 ejecutadas en QA con conservación de rutas alternativas y recursos oficiales. Etapa 9 aceptada manualmente por el usuario; Chromium independiente pendiente.
 
 ## Aceptación funcional del usuario — 03/12/2026
-El usuario confirma expresamente las 12 pruebas funcionales de QA: splash, multimedia, orden de precios, recomendados y carrito, recojo, delivery, pagos, observaciones y referencias, chat e imágenes, historial y estados, encuesta e instalación PWA. Aceptación manual reportada por el usuario; no equivale a ejecución independiente del script Chromium ni a auditoría individual de pedidos históricos. Producción pendiente de autorización explícita.
+El usuario confirma expresamente las 12 pruebas funcionales de QA: splash, multimedia, orden de precios, recomendados y carrito, recojo, delivery, pagos, observaciones y referencias, chat e imágenes, historial y estados, encuesta e instalación PWA. Aceptación manual reportada por el usuario; no equivale a ejecución independiente del script Chromium ni a auditoría individual de pedidos históricos. Producción autorizada posteriormente y publicada mediante PR #8.
+
+## Publicación estable — 03/12/2026
+- PR #8 fusionado: https://github.com/josmiguelv/WebPollosB3/pull/8 (27 commits, 47 archivos).
+- SHA productivo `55a22b042a263665f8ffd07f429610585c4491ee`; SHA QA `efcb3596af97c84eacd46c4367c487f23172eaf4`; ambos árboles idénticos `2a30577e976380f151f1ea1f45d46c57277e3438`.
+- Railway producción `f5d10b4b-2c26-4e97-bb7d-0b8f7aa3ea65`: SUCCESS confirmado 10:51:31 Perú. URL https://www.pollosb3.com/carta.
+- Recuperación: SHA `b42772616c7405ff5d136e2a609fac452e91598c`, despliegue `561ef056-091a-4aa4-a4e5-a0b874a91134`. Rollback solo autorizado.
+- Aceptación: 12/12 pruebas manuales reportadas por el usuario en QA; sin ejecución independiente de Chromium ni smoke test productivo desde el asistente. No se crearon pedidos reales para verificar publicación.
+- Catálogo oficial observado revisión 64: 12 productos, 12 videos habilitados, sin referencias a /menu/; 14 fotografías retiradas, 1.614.420 bytes menos de recursos estáticos. No equivale a ahorro medido de tráfico. No se verificaron pedidos históricos individualmente.
+- Optimización: polling condicionado y exclusión por clave, lectura agrupada IndexedDB, caché PWA con exclusión Range/Authorization, retiro de datos demo y CSS exclusivo, acceso directo /pedidos, observaciones programadas. Mantener contratos y recursos oficiales.
+- Pendientes no bloqueantes de la aceptación manual: lockfile reproducible, auditoría de dependencias, medición LCP/tráfico/memoria, Chromium independiente, retención de chat y carreras de polling. No cambiar versiones ni contratos sin QA.
+- Alcance solo Web. Android, Integrador, Administrador, TU VERSO, DNS, variables Railway y bases de datos sin modificaciones en esta publicación.
