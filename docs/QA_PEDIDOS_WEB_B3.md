@@ -1,3 +1,5 @@
+> **Actualización 03/12/2026:** consultar [operación vigente](OPERACION_VIGENTE_20261203.md) para arquitectura, contratos actuales, QA y producción. El contenido siguiente conserva antecedentes históricos; las afirmaciones de integración pendiente, publicación inicial y ramas antiguas no describen necesariamente el estado actual. No usar instrucciones históricas para cambiar flags o contratos productivos.
+
 # Pollos B3 — probar compras WEB desde Windows
 
 Este procedimiento activa el checkout solamente en Vite local, y sustituye los artículos visuales de demostración por los productos publicados del Integrador. No modifica Android, TU VERSO ni el Administrador.
