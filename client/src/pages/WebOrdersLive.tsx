@@ -75,14 +75,18 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
   }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'No se pudo actualizar el pedido.');}
   finally{refreshing.current=false;if(mounted.current){setBusy(false);onBusyChange?.(false);}}
  };
- const refreshRef=useRef(refresh);refreshRef.current=refresh;
  useEffect(()=>{
-  if(!compact)return;
   const sync=()=>{setCurrent(readWebSession());setHistory(readWebOrderHistory());onCountChange?.(listWebOrders().filter(isTrackableOrder).length);};
   window.addEventListener(WEB_ORDERS_CHANGED,sync);sync();
+  return ()=>window.removeEventListener(WEB_ORDERS_CHANGED,sync);
+ },[onCountChange]);
+ const hasDeadline=compact&&[...(current?[current]:[]),...history].some(s=>isTrackableOrder(s)&&deadlineFor(s)!==null);
+ useEffect(()=>{
+  if(!hasDeadline)return;
+  setClock(Date.now());
   const tick=window.setInterval(()=>setClock(Date.now()),1000);
-  return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,sync);window.clearInterval(tick);};
- },[compact]);
+  return ()=>window.clearInterval(tick);
+ },[hasDeadline]);
  const all=[
   ...(current?[current]:[]),
   ...history.filter(h=>h.createKey!==current?.createKey),
