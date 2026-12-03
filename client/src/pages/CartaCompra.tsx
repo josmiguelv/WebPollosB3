@@ -27,7 +27,6 @@ import { deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { B3StateIllustration } from './B3StateIllustration';
 import { PaymentArtwork } from './PaymentArtwork';
 import { cashBreakdown } from '@/lib/storefront/payment-ui';
-import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 import './carta-compra.css';
 
 
