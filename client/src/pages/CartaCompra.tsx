@@ -31,6 +31,15 @@ import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 import './carta-compra.css';
 
 
+function ConfirmedPreparation({order,store}:{order:{mode:string;date?:string;time?:string};store?:B3Store}){
+ const scheduled=Boolean(order.date&&order.time);
+ const at=scheduled?Date.parse(order.date+'T'+order.time+':00-05:00'):NaN;
+ const fmt=(ms:number)=>new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',hour:'numeric',minute:'2-digit',hour12:true}).format(ms);
+ const minutes=scheduled?store?.reservationPreparationMinutes:order.mode==='pickup'?store?.pickupPreparationMinutes:store?.deliveryPreparationMinutes;
+ return <div style={{display:'grid',gap:8,padding:16,borderRadius:14,background:'#242424',width:'100%',boxSizing:'border-box',textAlign:'center'}}>
+ {scheduled&&Number.isFinite(at)?<><span>{order.mode==='pickup'?'Horario programado de recojo':'Horario programado de entrega'}</span><strong>{new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(at)}</strong><strong style={{fontSize:22,color:'#ff4949'}}>{fmt(at-900000)} – {fmt(at+900000)}</strong><small>15 minutos antes o después de la hora seleccionada.</small>{order.mode==='pickup'&&minutes&&<small>Preparación configurada: {minutes} minutos.</small>}</>:scheduled?<small>Consulta el horario programado con la sede.</small>:<><span>Tiempo estimado de preparación</span>{minutes?<strong style={{fontSize:26,color:'#ff4949'}}>{minutes} minutos</strong>:<small>Pendiente de confirmación por la sede.</small>}{order.mode==='delivery'?<small>Antes de salir de tienda. No incluye el tiempo de traslado a tu domicilio.</small>:<small>Tiempo de preparación en tienda. Consulta el avance en Mis pedidos.</small>}</>}
+ </div>;
+}
 export function PickupDirections({store}:{store?:B3Store}){
   if(!store)return null;
   const {latitude,longitude,address}=store;
@@ -723,6 +732,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
                 <p>{session?.paymentMethod==='cash'?'Tu pedido ha sido confirmado por el local. Pagarás en efectivo al recibirlo o recogerlo.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
+              {session&&<ConfirmedPreparation order={session} store={storeCheck.stores.find(x=>x.id===session.storeId)??data?.stores.find(x=>x.id===session.storeId)}/>}
               {session?.mode==='pickup'&&<PickupDirections store={data?.stores.find(x=>x.id===session.storeId)??storeCheck.stores.find(x=>x.id===session.storeId)}/>}
                </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
