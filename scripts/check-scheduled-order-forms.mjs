@@ -9,7 +9,7 @@ assert.equal(publicOrderCode({reservationId:'12345678-1234-4123-8123-123456789ab
 assert.equal(publicOrderCode({}),null);
 assert.equal(publicOrderCode({interactionId:'invalid'}),null);
 assert.ok(fs.readFileSync('client/src/pages/WebOrdersLive.tsx','utf8').includes('publicOrderCode(s)'));
-assert.ok(fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8').includes('publicOrderCode(session)'));
+assert.ok(!fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8').includes('publicOrderCode(session)'), 'No mostrar el código de solicitud en checkout; conservarlo en Mis pedidos y FORM');
 const receipt='https://integrador.integra-b2g.com/api/v1/mobile/payment-receipts/images/12345678-1234-4123-8123-123456789abc?s='+'a'.repeat(64);
 const base={kind:'immediate',date:'2026-12-03',time:'15:30',interactionId:'12345678-1234-4123-8123-123456789abc',customer:{firstName:'QA',lastName:'Prueba',phone:'+51900000000'},items:[{name:'Producto QA',quantity:2,line:4000}],subtotal:40,paymentMethods:['cash','yape','plin']};
 assert.equal(scheduledDate(base.date,base.time),'03/12/2026 · 3:30 p. m.');
