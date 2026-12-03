@@ -378,6 +378,7 @@ function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
   {variable:'Dirección',value:destination},
   {variable:'Total',value:'S/ '+total.toFixed(2)},
  ];
+ if(s.note?.trim())rows.push({variable:'Observaciones',value:s.note.trim()});
  if(rows.some(r=>!r.value||r.value.length>500))
   throw Error('El detalle del pago es demasiado largo para el formulario.');
  if(cashAmount!==undefined){
