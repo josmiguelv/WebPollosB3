@@ -94,7 +94,7 @@ export async function quoteWebReservation(input:{
 export function prepareWebReservation(input:{
  data:B3Catalog;cart:CartItem[];quote:ReservationQuote;mode:B3Mode;
  address?:string;district?:string;reference?:string;coords?:{latitude:number;longitude:number}|null;
- name:string;phone:string;email?:string;
+ name:string;phone:string;email?:string;note?:string;
 }):B3WebSession{
  enabled();
  if(input.mode==='delivery'&&!input.coords)throw Error('Debes confirmar el punto de delivery.');
@@ -107,7 +107,7 @@ export function prepareWebReservation(input:{
   quote:{...input.quote,agentCheckedAt:Date.now()},
   scheduled:{date:input.quote.date,time:input.quote.time},
   address:input.address,district:input.district,reference:input.reference,
-  name:input.name,phone:input.phone,email:input.email,
+  name:input.name,phone:input.phone,email:input.email,note:input.note,
  });
 }
 // A reservation already has its own payment window. It must never invoke

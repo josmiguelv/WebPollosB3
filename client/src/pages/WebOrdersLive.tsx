@@ -1,3 +1,4 @@
+import { checkoutPollingKeys, historyPollingKeys, notifyPollingOwnership } from './GlobalOrderTracking';
 import { B3DeliveredSurvey } from './B3DeliveredSurvey';
 import { WEB_ORDERS_CHANGED, deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { useEffect, useRef, useState } from 'react';
@@ -58,14 +59,17 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
    for(const order of active){
     if(!mounted.current)break;
     if(!order.interactionId&&!order.reservationId)continue;
+    if(checkoutPollingKeys.has(order.createKey)||historyPollingKeys.has(order.createKey))continue;
+    historyPollingKeys.add(order.createKey);
     try{
      const result=order.kind==='reservation'?await pollWebReservation(order):await pollImmediateWebOrder(order);
+     if(checkoutPollingKeys.has(order.createKey))continue;
      if(result.kind==='immediate'&&result.stage==='CONFIRMED'&&!result.communicationClosed&&
         result.messages?.some(m=>['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim()))){
       try{await closeDeliveredWebOrder(result);}catch{failed=true;}
      }
      if(result.kind==='immediate'&&result.stage==='PAYMENT_PENDING')await readWebPaymentWindow(result);
-    }catch{failed=true;}
+    }catch{failed=true;}finally{historyPollingKeys.delete(order.createKey);notifyPollingOwnership();}
    }
    if(mounted.current){
     setCurrent(readWebSession());setHistory(readWebOrderHistory());
@@ -75,14 +79,18 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
   }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'No se pudo actualizar el pedido.');}
   finally{refreshing.current=false;if(mounted.current){setBusy(false);onBusyChange?.(false);}}
  };
- const refreshRef=useRef(refresh);refreshRef.current=refresh;
  useEffect(()=>{
-  if(!compact)return;
   const sync=()=>{setCurrent(readWebSession());setHistory(readWebOrderHistory());onCountChange?.(listWebOrders().filter(isTrackableOrder).length);};
   window.addEventListener(WEB_ORDERS_CHANGED,sync);sync();
+  return ()=>window.removeEventListener(WEB_ORDERS_CHANGED,sync);
+ },[onCountChange]);
+ const hasDeadline=compact&&[...(current?[current]:[]),...history].some(s=>isTrackableOrder(s)&&deadlineFor(s)!==null);
+ useEffect(()=>{
+  if(!hasDeadline)return;
+  setClock(Date.now());
   const tick=window.setInterval(()=>setClock(Date.now()),1000);
-  return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,sync);window.clearInterval(tick);};
- },[compact]);
+  return ()=>window.clearInterval(tick);
+ },[hasDeadline]);
  const all=[
   ...(current?[current]:[]),
   ...history.filter(h=>h.createKey!==current?.createKey),

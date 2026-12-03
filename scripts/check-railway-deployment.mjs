@@ -8,7 +8,7 @@ const env=fs.readFileSync('.env.example','utf8');
 for(const part of [
  'FROM node:22-alpine AS build','RUN npm run check:static && npm run check && npm run build',
  'ARG VITE_B3_WEB_ORDER_ENABLED=false','ARG VITE_B3_USE_SAME_ORIGIN_PROXY=true',
- 'ARG VITE_B3_ENABLE_DESIGN_PREVIEW=false','COPY --from=build /app/dist/',
+ 'COPY --from=build /app/dist/',
  'EXPOSE 8080','127.0.0.1:8080/healthz'
 ]) assert.ok(docker.includes(part),'Dockerfile de Railway incompleto: '+part);
 assert.ok(/listen\s+0\.0\.0\.0:8080;/.test(nginx),'Puerto Railway incorrecto');
@@ -23,4 +23,5 @@ assert.ok(nginx.includes('proxy_set_header Authorization "";'),
 assert.ok(nginx.includes('proxy_set_header Cookie "";'),'No enviar cookies al upstream');
 assert.ok(env.includes('VITE_B3_WEB_ORDER_ENABLED=false'),'Pedidos deshabilitados por defecto');
 assert.ok(fs.existsSync('client/public/manifest.webmanifest'),'Falta PWA');
+assert.ok(!docker.includes('VITE_B3_ENABLE_DESIGN_PREVIEW')&&!env.includes('VITE_B3_ENABLE_DESIGN_PREVIEW'),'Sin configuración de demostración');
 console.log('PASS: contenedor Railway, puerto, API segura, salud, SPA y PWA');

@@ -1,3 +1,5 @@
+> **Actualización 03/12/2026:** consultar [operación vigente](OPERACION_VIGENTE_20261203.md) para arquitectura, contratos actuales, QA y producción. El contenido siguiente conserva antecedentes históricos; las afirmaciones de integración pendiente, publicación inicial y ramas antiguas no describen necesariamente el estado actual. No usar instrucciones históricas para cambiar flags o contratos productivos.
+
 # QA de depuración progresiva — Pollos B3
 Fecha: 2026-12-02. Base estable: 8e0056b67af29630e5f77b8de0f70a2d7a3850c0.
 Rama: qa/b3-cleanup-progressive-20261202.
@@ -13,7 +15,6 @@ cd WebPollosB3-QA
 npm install
 npm run check:static
 npm run check
-$env:VITE_B3_ENABLE_DESIGN_PREVIEW="false"
 $env:VITE_B3_CARTA_PILOT="true"
 $env:VITE_B3_WEB_ORDER_ENABLED="false"
 $env:VITE_B3_QA_COMMERCE="false"
@@ -37,3 +38,21 @@ La prueba intercepta la API con datos sintéticos, bloquea escrituras y solicitu
 
 ## Estado
 Fase 1 preparada en GitHub. No se ha ejecutado el build ni el navegador de esta rama desde el entorno del asistente. No modificar servicios Railway ni main en esta etapa.
+
+## Actualización de depuración QA — 03/12/2026
+
+| Commit | Cambio | Railway QA |
+|---|---|---|
+| `b8a39ea` | Observaciones de pedidos programados: transmisión desde UI a preparación y formularios | SUCCESS; usuario confirma funcionamiento |
+| `de19496` | Retiro de catálogo, precios y fotos externas de demostración; destacado según catálogo publicado | SUCCESS |
+| `ee4cd6c` | Retiro de flag de preview, función obsoleta y túnel fijo; mantener controles de pedidos | SUCCESS |
+| `b301a9e` | Preservar acceso directo a /pedidos en arranque piloto | SUCCESS |
+| `a29a33b` | Retiro de 10 reglas CSS de hero referencial | SUCCESS |
+
+Alcance exclusivamente Web QA. Producción, Android, Integrador, Administrador y TU VERSO sin cambios. La revisión posterior del archivo de configuración oficial, revisión 64, confirmó 12 productos con video habilitado y ninguna referencia a public/menu. Se eliminaron las 14 fotografías locales y sus estilos exclusivos en `46c184a` (1.614.420 bytes de recursos estáticos). Railway QA: SUCCESS, despliegue `1d78e4de-b5ad-4a93-a4fc-680d58da3242`. No se verificaron individualmente los pedidos históricos; conservar el commit anterior como recuperación. No se ha medido ahorro de tráfico por visita. Se conservan rutas comerciales alternativas porque el flag de piloto todavía las habilita. La certificación de navegador y PWA sigue pendiente; SUCCESS acredita compilación y pruebas de Docker, no una prueba integral real. No publicar sin autorización.
+
+### Cierre técnico de limpieza
+Etapas 1–8 ejecutadas en QA con conservación de rutas alternativas y recursos oficiales. Pendiente etapa 9: prueba Chromium, PWA, historial y flujos de compra autorizados. No declarar certificación integral ni publicar producción hasta aprobar estas pruebas.
+
+## Aceptación funcional del usuario — 03/12/2026
+El usuario confirma expresamente las 12 pruebas funcionales de QA: splash, multimedia, orden de precios, recomendados y carrito, recojo, delivery, pagos, observaciones y referencias, chat e imágenes, historial y estados, encuesta e instalación PWA. Aceptación manual reportada por el usuario; no equivale a ejecución independiente del script Chromium ni a auditoría individual de pedidos históricos. Producción pendiente de autorización explícita.

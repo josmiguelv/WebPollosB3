@@ -16,10 +16,10 @@ export default defineConfig(({ mode }) => {
     throw new Error('VITE_B3_API_BASE_URL debe ser un enlace HTTPS sin credenciales.');
   }
   const origin = apiUrl.origin;
-  // Autorizar únicamente el túnel público actual de la Carta, no todos los hosts.
+  // No conservar túneles temporales en el código ni autorizar todos los hosts.
   // Al cambiar el túnel, Vite también permite añadir el nuevo dominio mediante
   // __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS (definido antes de arrancar Vite).
-  const allowedHosts = ['earthquake-represents-hiv-valentine.trycloudflare.com'];
+  const allowedHosts: string[] = [];
   const mobileProxy = {
     '/b3-mobile-config': {
       target: origin, changeOrigin: true, secure: true,

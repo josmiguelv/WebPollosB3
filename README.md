@@ -1,3 +1,5 @@
+> **Actualización 03/12/2026:** consultar [operación vigente](docs/OPERACION_VIGENTE_20261203.md) para arquitectura, contratos actuales, QA y producción. El contenido siguiente conserva antecedentes históricos; las afirmaciones de integración pendiente, publicación inicial y ramas antiguas no describen necesariamente el estado actual. No usar instrucciones históricas para cambiar flags o contratos productivos.
+
 > **Rama de depuración (fase 1):** se retira el video editorial de demostración y sus recursos estáticos. Las secciones históricas sobre esos archivos describen versiones anteriores, no instrucciones vigentes. Producción permanece intacta. Ver `docs/QA_DEPURACION_PROGRESIVA.md`.
 
 ## Despliegue Railway — listo para configurar

@@ -1,4 +1,4 @@
-import {cacheChatImage,readChatImage} from './chat-image-cache';
+import {cacheChatImage,readChatImages} from './chat-image-cache';
 import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking';
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
@@ -117,9 +117,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   useEffect(()=>{
     let active=true;const urls:Record<string,string>={};setLocalChatImages({});
     const orderKey=session?.createKey;
-    if(chatOpen&&orderKey)void Promise.all(outgoingImageKeys.split(',').filter(Boolean).map(async id=>{
-      try{const blob=await readChatImage(orderKey+':'+id);if(active&&blob instanceof Blob)urls[id]=URL.createObjectURL(blob);}catch{/* cache unavailable */}
-    })).then(()=>{if(active)setLocalChatImages({...urls});});
+    if(chatOpen&&orderKey){
+      const ids=outgoingImageKeys.split(',').filter(Boolean);
+      void readChatImages(ids.map(id=>orderKey+':'+id)).then(images=>{
+        if(!active)return;
+        for(const id of new Set(ids)){const blob=images.get(orderKey+':'+id);if(blob)urls[id]=URL.createObjectURL(blob);}
+        setLocalChatImages({...urls});
+      }).catch(()=>{/* cache unavailable */});
+    }
     return ()=>{active=false;Object.values(urls).forEach(url=>URL.revokeObjectURL(url));};
   },[chatOpen,session?.createKey,outgoingImageKeys,imageRevision]);
   const scrollChatBottom=()=>{const el=chatListRef.current;if(el)el.scrollTop=el.scrollHeight;};
@@ -437,7 +442,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     }else{
       if(latestFingerprint.current!==fingerprint)throw Error('Tu pedido cambió. Revisa el total antes de enviarlo.');
       prepared=prepareWebReservation({data,cart,quote:fresh,mode,address,district,reference,
-        coords,name:person.name,phone:person.phone,email:person.email});
+        coords,name:person.name,phone:person.phone,email:person.email,note:person.note});
       displaySession(prepared);
       setSubmitPhase('Enviando reserva al local…');
       displaySession(await submitImmediateWebOrder(prepared));

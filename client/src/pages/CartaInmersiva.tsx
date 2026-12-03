@@ -39,7 +39,6 @@ function minPrice(product: B3Product): number | null {
  * El MP4 distribuido NO tiene pista de audio. Pausar al salir de la vista,
  * al girar la tarjeta y cuando se oculta la pestaña.
  */
-const STEAM_COMBO_ID = 'demo-combo-entero-medio';
 export function SilentSteamProductVideo({ poster, active, url }: { poster?: string; active: boolean; url: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
@@ -252,9 +251,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const categories = data?.categories ?? [];
   const matching = useMemo(() => products.filter(product => `${product.name} ${product.description}`.toLocaleLowerCase('es-PE').includes(query.trim().toLocaleLowerCase('es-PE'))).sort((a,b) => (minPrice(a) ?? Number.MAX_VALUE) - (minPrice(b) ?? Number.MAX_VALUE)), [products, query]);
   // La Carta piloto abre con el último video facilitado por el cliente.
-  // Solo la demo usa esta preferencia: los productos oficiales conservan su orden.
-  const lead = products.find(p => p.id === STEAM_COMBO_ID && p.available && minPrice(p) !== null)
-    ?? products.find(p => p.featured && p.available && minPrice(p) !== null)
+  const lead = products.find(p => p.featured && p.available && minPrice(p) !== null)
     ?? products.find(p => p.available && minPrice(p) !== null);
   // Recomendados muestra exclusivamente los combos publicados. Se conserva
   // el nombre exacto del catálogo administrado, sin renombrar ni crear productos.

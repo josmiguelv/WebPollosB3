@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, Heart, Instagram, MapPin, Menu, MessageCircle, Minus, Navigation, Plus, RotateCcw, Search, Share2, ShoppingBag, Sparkles, Store, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react';
-import { B3Catalog, B3Product, B3Story, designFixtures, editorialStories, loadPublicCatalog, soles, referenceMedia } from '@/lib/storefront/catalog';
+import { B3Catalog, B3Product, B3Story, editorialStories, loadPublicCatalog, soles } from '@/lib/storefront/catalog';
 import { applyMobileConfig, mergeProductsAdditively } from '@/lib/storefront/mobile-config-adapter';
 import { loadMobileConfig, cacheMobileProducts } from '@/lib/storefront/mobile-config';
 import { SpinCanvas } from '@/features/menu/SpinCanvas';
@@ -16,7 +16,6 @@ import { CartaInmersiva } from './CartaInmersiva';
 import { WEB_ORDERS_CHANGED, readWebOrderHistory, clearFinishedWebSession, acknowledgeCartSettlement } from '@/lib/storefront/web-commerce-client';
 import { reconcilePurchasedCart } from '@/lib/storefront/cart-settlement';
 import { RecommendedComboModal } from './RecommendedComboModal';
-import { showDemoCatalog } from '@/lib/storefront/web-qa-config';
 
 type Notice = { title: string; text: string } | null;
 export type CartItem = { key: string; productId: string; name: string; variant: string; unit: number; extras: string[]; qty: number; isCombo?: boolean };
@@ -27,11 +26,10 @@ const labelFor = (s: string) => s.toUpperCase();
 const panelIn = { initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 15 }, transition: { duration: .34 } };
 
 function usePublicStore() {
-  const preview = showDemoCatalog();
   const blank: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
   // A previous device cache is not proof that a product is still published.
   // The official menu is displayed only after a valid live response.
-  const [value, setValue] = useState<B3Catalog>(() => preview ? designFixtures : blank);
+  const [value, setValue] = useState<B3Catalog>(() => blank);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
   useEffect(() => {
@@ -44,7 +42,7 @@ function usePublicStore() {
         loadMobileConfig(abort.signal),
       ]);
       if (abort.signal.aborted) return;
-      let next: B3Catalog = preview ? designFixtures : { products: [], categories: [], stories: [], stores: [] };
+      let next: B3Catalog = { products: [], categories: [], stories: [], stores: [] };
       if (catalog.status === 'fulfilled' && catalog.value) {
         const existing = catalog.value;
         next = mergeProductsAdditively(
@@ -68,7 +66,7 @@ function usePublicStore() {
     };
     void synchronize();
     return () => abort.abort();
-  }, [preview]);
+  }, []);
   const demo = value.products.some(product => product.id.startsWith('demo-'));
   return { data: value, demo, connected, error };
 }
@@ -239,14 +237,13 @@ function Intro({ onDone, pilot = false }: { onDone: () => void; pilot?: boolean 
     </>}
   </motion.div>;
 }
-function Hero({ onOrder, preview }: { onOrder: () => void; preview: boolean }) {
+function Hero({ onOrder }: { onOrder: () => void }) {
   const [slide, setSlide] = useState(0);
   const pointer = useRef<number | null>(null);
   const reduced = useReducedMotion();
   useEffect(() => { if (reduced) return; const timer = window.setInterval(() => setSlide(s => (s + 1) % heroSlides.length), 5800); return () => clearInterval(timer); }, [reduced]);
   const move = (delta: number) => setSlide(s => (s + delta + heroSlides.length) % heroSlides.length);
   const item = heroSlides[slide];
-  const previewShot = [referenceMedia.brasa, referenceMedia.fuego, referenceMedia.combo][slide];
   return <section className="b3-hero" id="inicio" aria-label="Bienvenidos a Pollos B3" onTouchStart={event => { pointer.current = event.touches[0].clientX; }} onTouchEnd={event => { if (pointer.current === null) return; const diff = event.changedTouches[0].clientX - pointer.current; if (Math.abs(diff) > 55) move(diff < 0 ? 1 : -1); pointer.current = null; }}>
     <div className="hero-static-grain" aria-hidden="true"/>
     <div className="hero-inner">
@@ -261,8 +258,7 @@ function Hero({ onOrder, preview }: { onOrder: () => void; preview: boolean }) {
         <div className="hero-actions-modern"><SiteLink className="b3-pill b3-pill--red" to="/carta">EXPLORAR LA CARTA <ArrowUpRight size={18}/></SiteLink><button className="b3-pill b3-pill--outline" onClick={onOrder}>¿CÓMO VAS A PEDIR? <ArrowRight size={17}/></button></div>
         <div className="hero-slide-controls"><span className="hero-count">0{slide + 1} <i/> 0{heroSlides.length}</span><div className="hero-pagination" aria-label="Diapositivas">{heroSlides.map((s, idx) => <button key={s.top} type="button" aria-label={`Ver presentación ${idx + 1}`} aria-current={idx === slide ? 'true' : undefined} onClick={() => setSlide(idx)} className={idx === slide ? 'active' : ''}/>)}</div><div className="hero-arrows"><button onClick={() => move(-1)} aria-label="Anterior"><ArrowLeft size={17}/></button><button onClick={() => move(1)} aria-label="Siguiente"><ArrowRight size={17}/></button></div></div>
       </div>
-      <div className={`hero-brand-stage${preview ? ' hero-brand-stage--reference' : ''}`} aria-label="Identidad oficial de Pollos B3">
-        {preview && <AnimatePresence mode="wait" initial={false}><motion.div key={slide} className="hero-preview-shot" initial={reduced ? false : { opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} exit={reduced ? undefined : { opacity: 0, scale: .97 }} transition={{duration:reduced ? 0 : .55}}><img src={previewShot.url} alt={previewShot.alt} loading="eager" decoding="async" onError={e=>{e.currentTarget.style.display='none';}}/><span>FOTOGRAFÍA REFERENCIAL · NO ES POLLOS B3</span></motion.div></AnimatePresence>}
+      <div className="hero-brand-stage" aria-label="Identidad oficial de Pollos B3">
         <div className="stage-halo stage-halo--outer"/><div className="stage-halo stage-halo--inner"/><div className="stage-red-ring"/>
         <span className="stage-side-text">UN SABOR QUE SE VIVE</span>
         <BrandImage className="hero-brand-image"/>
@@ -667,7 +663,7 @@ export default function Home() {
     {demo&&<div className="design-preview-banner"><Sparkles size={15}/> VISTA DE DISEÑO — CATÁLOGO Y PRECIOS DE MUESTRA. SIN PEDIDOS REALES.</div>}
     <AnimatePresence mode="wait" initial={false}><motion.main id="main-content" key={route} initial={reducedAnimations ? false : {opacity:0,y:10}} animate={{opacity:1,y:0}} exit={reducedAnimations ? undefined : {opacity:0,y:-6}} transition={{duration:reducedAnimations?0:.2}}>
       {route==='/' && <>
-        <Hero onOrder={()=>setLocationOpen(true)} preview={demo}/>
+        <Hero onOrder={()=>setLocationOpen(true)}/>
         <div className="marquee-band" aria-label="Experiencia Pollos B3"><div>EL SABOR NOS REÚNE <span>✳</span> HAZLO A TU MANERA <span>✳</span> EL SABOR NOS REÚNE <span>✳</span> HAZLO A TU MANERA <span>✳</span></div></div>
         <Stories stories={(data?.stories.length?data.stories:editorialStories)} onProduct={openById} demo={demo}/>
         <FeaturedIntro products={data?.products||[]} onOpen={openById}/>

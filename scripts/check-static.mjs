@@ -81,6 +81,6 @@ assert.ok(home.includes('loadMobileConfig(abort.signal)'), 'La web consulta la A
 assert.ok(home.includes('applyMobileConfig(next, mobile.value)'), 'Los locales se reemplazan y los productos se fusionan');
 
 const viteTunnelSource = fs.readFileSync('vite.config.ts', 'utf8');
-assert.ok(viteTunnelSource.includes("const allowedHosts = ['earthquake-represents-hiv-valentine.trycloudflare.com']"), 'Cloudflare: host de Carta autorizado');
+assert.ok(viteTunnelSource.includes("const allowedHosts: string[] = []"), 'Cloudflare: sin túnel temporal fijo');
 assert.ok(viteTunnelSource.includes('strictPort: true, allowedHosts, proxy: mobileProxy'), 'El servidor Vite acepta solo el tunel autorizado');
 assert.ok(!viteTunnelSource.includes('allowedHosts: true'), 'No exponer Vite a cualquier host');

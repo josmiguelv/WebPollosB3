@@ -2,8 +2,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { registerB3Pwa } from './lib/pwa/register-pwa';
-// Solo durante el piloto: redirigir cualquier entrada directamente a la Carta.
-if (import.meta.env.VITE_B3_CARTA_PILOT !== 'false' && window.location.pathname !== '/carta') {
+// Durante el piloto conservar el acceso directo al historial de pedidos.
+if (import.meta.env.VITE_B3_CARTA_PILOT !== 'false' && !['/carta','/pedidos'].includes(window.location.pathname.replace(/\/+$/, ''))) {
   window.history.replaceState({}, '', '/carta' + window.location.search + window.location.hash);
 }
 const root = document.getElementById('root');

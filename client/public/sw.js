@@ -22,6 +22,7 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET')return;
+ if(request.headers.has('Range')||request.headers.has('Authorization'))return;
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
  if(API_PREFIXES.some(prefix=>url.pathname===prefix||url.pathname.startsWith(prefix+'/')))return;
@@ -33,7 +34,7 @@ self.addEventListener('fetch',event=>{
     const response=await fetch(request);
     if(response.ok&&response.type==='basic'){
      const cache=await caches.open(SHELL_CACHE);
-     await cache.put('/carta',response.clone());
+     await cache.put('/carta',response.clone()).catch(()=>{});
     }
     return response;
    }catch{
@@ -48,15 +49,16 @@ self.addEventListener('fetch',event=>{
  // Assets are immutable when hashed by Vite; standard static branding is updated online.
  const isAsset=url.pathname.startsWith('/assets/')||
   url.pathname.startsWith('/brand/')||url.pathname.startsWith('/menu/');
- if(!isAsset)return;
+ if(!isAsset||url.search)return;
  event.respondWith((async()=>{
   const cached=await caches.match(request);
-  if(cached)return cached;
-  const response=await fetch(request);
-  if(response.ok&&response.type==='basic'&&!url.search){
-   const cache=await caches.open(ASSET_CACHE);
-   await cache.put(request,response.clone());
-  }
-  return response;
+  if(cached&&url.pathname.startsWith('/assets/'))return cached;
+  try{
+   const response=await fetch(request);
+   if(response.ok&&response.type==='basic'&&response.status===200){
+    try{const cache=await caches.open(ASSET_CACHE);await cache.put(request,response.clone());}catch{/* storage quota must not block public assets */}
+   }
+   return response;
+  }catch(error){if(cached)return cached;throw error;}
  })());
 });
