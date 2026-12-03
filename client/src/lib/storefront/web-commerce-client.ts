@@ -523,7 +523,7 @@ export function deliveryProgress(s:B3WebSession){
  for(const m of s.messages||[]){
   const t=m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim();
   if(['en preparacion','preparacion','preparando','pedido en preparacion'].includes(t))progress=Math.max(progress,2);
-  if(['en despacho','despacho','despachado','en camino','listo para recojo','pedido listo para recojo','salio a reparto','pedido en despacho'].includes(t))progress=Math.max(progress,2.5);
+  if(['en despacho','despacho','despachado','en camino','listo para recoger','pedido listo para recoger','listo para recojo','pedido listo para recojo','salio a reparto','pedido en despacho'].includes(t))progress=Math.max(progress,2.5);
  }
  return progress;
 }
