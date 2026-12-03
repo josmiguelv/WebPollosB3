@@ -364,7 +364,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
         <button type="button" aria-label="Información de Pollos B3" aria-haspopup="dialog" aria-expanded={infoOpen} title="Información" onClick={()=>setInfoOpen(true)}><Info size={21}/></button>
       </div>
     </header>
-    {infoOpen&&<B3BusinessInfo stores={demo?[]:data.stores} onClose={()=>setInfoOpen(false)}/>}
+    {infoOpen&&<B3BusinessInfo stores={demo?[]:(data?.stores??[])} onClose={()=>setInfoOpen(false)}/>}
     <AnimatePresence initial={false}>{searchOpen && <motion.div className="b3-ci-search-bar" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}><Search size={20}/><input ref={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar en la carta de Pollos B3" aria-label="Buscar en la carta"/>{query && <button aria-label="Limpiar búsqueda" onClick={() => setQuery('')}><X size={18}/></button>}</motion.div>}</AnimatePresence>
 
     <div className="b3-ci-content">
