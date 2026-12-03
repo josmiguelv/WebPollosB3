@@ -1,4 +1,4 @@
-import {checkoutPollingKeys} from './GlobalOrderTracking';
+import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking';
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -241,7 +241,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(!session||!enabled||!session.interactionId&&!session.reservationId&&session.kind==='immediate')return;
     if(['REJECTED','EXPIRED','CANCELLED','DELIVERED'].includes(session.stage))return;
     const pollingKey=session.createKey;
-    checkoutPollingKeys.add(pollingKey);
+    checkoutPollingKeys.add(pollingKey);notifyPollingOwnership();
     let active=true,checking=false;
     const check=async()=>{
       if(checking||inFlight.current)return;checking=true;
@@ -277,7 +277,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     };
     void check();
     const timer=window.setInterval(()=>{void check();},5000);
-    return ()=>{active=false;checkoutPollingKeys.delete(pollingKey);window.clearInterval(timer);};
+    return ()=>{active=false;checkoutPollingKeys.delete(pollingKey);notifyPollingOwnership();window.clearInterval(timer);};
   },[session?.createKey,session?.stage,enabled,data?.orderAcceptance?.enabled]);
   const run=async(work:()=>Promise<void>)=>{
     if(inFlight.current){setNotice('Ya se está procesando una operación. Revisa el estado del pedido antes de volver a enviarlo.');return;}
