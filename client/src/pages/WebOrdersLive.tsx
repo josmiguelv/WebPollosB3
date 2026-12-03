@@ -1,5 +1,5 @@
 import { B3DeliveredSurvey } from './B3DeliveredSurvey';
-import { deliveryProgress } from '@/lib/storefront/web-commerce-client';
+import { WEB_ORDERS_CHANGED, deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, RefreshCw, ShieldCheck, ShoppingBag, Clock3, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
@@ -78,10 +78,10 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
  const refreshRef=useRef(refresh);refreshRef.current=refresh;
  useEffect(()=>{
   if(!compact)return;
-  void refreshRef.current();
-  const poll=window.setInterval(()=>{if(document.visibilityState==='visible')void refreshRef.current();},15000);
+  const sync=()=>{setCurrent(readWebSession());setHistory(readWebOrderHistory());onCountChange?.(listWebOrders().filter(isTrackableOrder).length);};
+  window.addEventListener(WEB_ORDERS_CHANGED,sync);sync();
   const tick=window.setInterval(()=>setClock(Date.now()),1000);
-  return ()=>{window.clearInterval(poll);window.clearInterval(tick);};
+  return ()=>{window.removeEventListener(WEB_ORDERS_CHANGED,sync);window.clearInterval(tick);};
  },[compact]);
  const all=[
   ...(current?[current]:[]),
@@ -126,7 +126,7 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
     {compact&&s.kind==='immediate'&&!['REJECTED','CANCELLED','EXPIRED'].includes(s.stage)&&<ol className="b3-tracking-progress" aria-label="Progreso del pedido">{progress.map(x=><li key={x.label} data-done={x.done}><span aria-hidden="true">{x.done?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><span>{x.label}<small>{x.done?'Confirmado':'Pendiente'}</small></span></li>)}</ol>}
     {s.stage==='DELIVERED'&&<B3DeliveredSurvey key={s.createKey} order={s}/>}
     {compact&&!live&&<p className="b3-tracking-caption">Último estado guardado</p>}
-    {compact&&trackable&&onResume&&<div className="b3-tracking-actions"><button type="button" disabled={busy} onClick={()=>onResume(s.createKey,false)}>{['APPROVED','PAYMENT_PENDING'].includes(s.stage)?'Continuar al pago':'Ver seguimiento'} <ArrowRight size={16}/></button>{s.kind==='immediate'&&!!s.interactionId&&['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage)&&<button type="button" disabled={busy} onClick={()=>onResume(s.createKey,true)}><MessageCircle size={16}/> Chatear con el local</button>}</div>}
+    {compact&&trackable&&onResume&&<div className="b3-tracking-actions"><button type="button" disabled={busy} onClick={()=>onResume(s.createKey,false)}>{['APPROVED','PAYMENT_PENDING'].includes(s.stage)?'Continuar al pago':'Ver detalles del pedido'} <ArrowRight size={16}/></button>{s.kind==='immediate'&&!!s.interactionId&&['APPROVED','PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage)&&<button type="button" disabled={busy} onClick={()=>onResume(s.createKey,true)}><MessageCircle size={16}/> Chatear con el local</button>}</div>}
     {!compact&&s.stage==='DELIVERED'&&<SiteLink className="commercial-button commercial-button--red b3-reorder-button"
       to="/carta" onClick={()=>{
         try{sessionStorage.setItem('b3-web-reorder-intent-v1',JSON.stringify({
@@ -140,6 +140,6 @@ export function WebOrdersLive({compact=false,storeName,onResume,onCountChange,on
    </div>
    <strong>{soles(s.subtotal+s.deliveryFeePen)}</strong>
   </article>;})}
-  <p className={compact?"b3-tracking-caption":"commercial-micro"}>{compact?"El historial se conserva en esta sesión. Los pedidos activos se actualizan mientras este seguimiento está abierto.":"El historial se conserva únicamente durante esta sesión del navegador; para recuperarlo en otro dispositivo hace falta una autenticación web autorizada por el backend."}</p>
+  <p className={compact?"b3-tracking-caption":"commercial-micro"}>{compact?"El historial se conserva en esta sesión. Los pedidos activos se actualizan mientras navegas por la carta.":"El historial se conserva únicamente durante esta sesión del navegador; para recuperarlo en otro dispositivo hace falta una autenticación web autorizada por el backend."}</p>
  </div>;
 }
