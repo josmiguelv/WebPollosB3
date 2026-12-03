@@ -13,9 +13,9 @@ if(typeof window!=='undefined'){
 }
 const officialWeb='https://pollosb3.com/carta';
 
-export function B3CustomerActions(){
+export function B3CustomerActions({installOnly=false}:{installOnly?:boolean}={}){
  const [installHelp,setInstallHelp]=useState(false);
- const [installed,setInstalled]=useState(false);
+ const [installed,setInstalled]=useState(()=>window.matchMedia('(display-mode: standalone)').matches||Boolean((navigator as Navigator & {standalone?:boolean}).standalone));
  const install=async()=>{
   if(deferredPrompt){
    const prompt=deferredPrompt;
@@ -33,17 +33,18 @@ export function B3CustomerActions(){
   window.open('https://wa.me/?text='+encodeURIComponent(payload.text+' '+payload.url),
     '_blank','noopener,noreferrer');
  };
+ if(installed)return null;
  return <section className="b3-ci-return-actions" aria-label="Vuelve a disfrutar Pollos B3">
-  <strong>¿Volvemos a vernos?</strong>
-  <p>Ten la Carta a mano para la próxima vez. También puedes compartirla voluntariamente por WhatsApp.</p>
+  <strong>¡Lleva Pollos B3 contigo!</strong>
+  <p>Instala nuestra aplicación y pide más rápido la próxima vez.</p>
   <div className="b3-ci-return-buttons">
    <button type="button" onClick={()=>void install()}><Download size={18}/> {installed?'Aplicación añadida':'Instalar Pollos B3'}</button>
-   <button type="button" onClick={()=>void share()}><Share2 size={18}/> Compartir Carta</button>
+   {!installOnly&&<><button type="button" onClick={()=>void share()}><Share2 size={18}/> Compartir Carta</button>
    <a href={'https://wa.me/?text='+encodeURIComponent('Conoce la carta de Pollos B3 '+officialWeb)}
-     target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/> Enviar por WhatsApp</a>
+     target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/> Enviar por WhatsApp</a></>}
   </div>
   {installHelp&&<p role="status">Para instalar: en Android abre el menú de Chrome y elige «Instalar aplicación».
    En iPhone abre Safari → Compartir → «Añadir a pantalla de inicio».</p>}
-  <small>No enviamos mensajes automáticos ni registramos suscripciones sin consentimiento y una integración autorizada.</small>
+  {!installOnly&&<small>No enviamos mensajes automáticos ni registramos suscripciones sin consentimiento y una integración autorizada.</small>}
  </section>;
 }

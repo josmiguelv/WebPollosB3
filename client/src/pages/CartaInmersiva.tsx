@@ -248,7 +248,7 @@ export function CartaInmersiva({ data, demo, error, onOpen, onRecommendedOpen, o
   const reduced = useReducedMotion();
   const products = data?.products ?? [];
   const categories = data?.categories ?? [];
-  const matching = useMemo(() => products.filter(product => `${product.name} ${product.description}`.toLocaleLowerCase('es-PE').includes(query.trim().toLocaleLowerCase('es-PE'))), [products, query]);
+  const matching = useMemo(() => products.filter(product => `${product.name} ${product.description}`.toLocaleLowerCase('es-PE').includes(query.trim().toLocaleLowerCase('es-PE'))).sort((a,b) => (minPrice(a) ?? Number.MAX_VALUE) - (minPrice(b) ?? Number.MAX_VALUE)), [products, query]);
   // La Carta piloto abre con el último video facilitado por el cliente.
   // Solo la demo usa esta preferencia: los productos oficiales conservan su orden.
   const lead = products.find(p => p.id === STEAM_COMBO_ID && p.available && minPrice(p) !== null)

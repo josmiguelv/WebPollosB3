@@ -1,6 +1,9 @@
+import {cacheChatImage,readChatImage} from './chat-image-cache';
+import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking';
+import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink, LocateFixed, MapPin, Camera, Image, ArrowUp } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, confirmImmediateAgentBeforeCreate, checkStoreAgent, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
@@ -10,7 +13,7 @@ import type { B3Store } from '@/lib/storefront/catalog';
 import {
   readCheckoutSession, readWebOrder, clearFinishedWebSession, prepareImmediateWebOrder, submitImmediateWebOrder,
   pollImmediateWebOrder, beginImmediatePayment, uploadWebReceipt, sendImmediatePayment,
-  readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, closeDeliveredWebOrder,
+  readWebPaymentWindow, cancelWebOrder, sendWebOrderMessage, sendWebOrderImage, closeDeliveredWebOrder,
   retryUncertainPaymentForm,
   type B3WebSession, type B3Method,
 } from '@/lib/storefront/web-commerce-client';
@@ -20,14 +23,23 @@ import {
 } from '@/lib/storefront/web-reservations-client';
 import type { B3Catalog } from '@/lib/storefront/catalog';
 import type { CartItem, Delivery } from './Home';
-import { B3CustomerActions } from './B3CustomerActions';
+import { B3DeliveredSurvey } from './B3DeliveredSurvey';
+import { deliveryProgress } from '@/lib/storefront/web-commerce-client';
 import { B3StateIllustration } from './B3StateIllustration';
 import { PaymentArtwork } from './PaymentArtwork';
 import { cashBreakdown } from '@/lib/storefront/payment-ui';
-import { publicOrderCode } from '@/lib/storefront/scheduled-order-forms';
 import './carta-compra.css';
 
 
+function ConfirmedPreparation({order,store}:{order:{mode:string;date?:string;time?:string};store?:B3Store}){
+ const scheduled=Boolean(order.date&&order.time);
+ const at=scheduled?Date.parse(order.date+'T'+order.time+':00-05:00'):NaN;
+ const fmt=(ms:number)=>new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',hour:'numeric',minute:'2-digit',hour12:true}).format(ms);
+ const minutes=scheduled?store?.reservationPreparationMinutes:order.mode==='pickup'?store?.pickupPreparationMinutes:store?.deliveryPreparationMinutes;
+ return <div style={{display:'grid',gap:8,padding:16,borderRadius:14,background:'#242424',width:'100%',boxSizing:'border-box',textAlign:'center'}}>
+ {scheduled&&Number.isFinite(at)?<><span>{order.mode==='pickup'?'Horario programado de recojo':'Horario programado de entrega'}</span><strong>{new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(at)}</strong><strong style={{fontSize:22,color:'#ff4949'}}>{fmt(at-900000)} – {fmt(at+900000)}</strong><small>15 minutos antes o después de la hora seleccionada.</small>{order.mode==='pickup'&&minutes&&<small>Preparación configurada: {minutes} minutos.</small>}</>:scheduled?<small>Consulta el horario programado con la sede.</small>:<><span>Tiempo estimado de preparación</span>{minutes?<strong style={{fontSize:26,color:'#ff4949'}}>{minutes} minutos</strong>:<small>Pendiente de confirmación por la sede.</small>}{order.mode==='delivery'?<small>Antes de salir de tienda. No incluye el tiempo de traslado a tu domicilio.</small>:<small>Tiempo de preparación en tienda. Consulta el avance en Mis pedidos.</small>}</>}
+ </div>;
+}
 export function PickupDirections({store}:{store?:B3Store}){
   if(!store)return null;
   const {latitude,longitude,address}=store;
@@ -58,7 +70,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [district,setDistrict]=useState('');
   const [reference,setReference]=useState('');
   const [storeId,setStoreId]=useState(delivery.storeId);
-  const [coords,setCoords]=useState<{latitude:number;longitude:number}|null>(delivery.coords??null);
+  const [coords,setCoords]=useState<{latitude:number;longitude:number}|null>(null);
   const [person,setPerson]=useState({name:'',phone:'',email:'',note:''});
   const [quote,setQuote]=useState<CheckoutQuote|null>(null);
   const [reservationQuote,setReservationQuote]=useState<ReservationQuote|null>(null);
@@ -67,13 +79,61 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [method,setMethod]=useState<B3Method|null>(null);
   const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
   const [chatOpen,setChatOpen]=useState(initialChat);
+  const [unread,setUnread]=useState(0);
+  const seenChat=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
+  const audioRef=useRef<AudioContext|null>(null);
+  useEffect(()=>{
+    const unlock=()=>{try{const ctx=audioRef.current??new AudioContext();audioRef.current=ctx;void ctx.resume().catch(()=>{});}catch{}};
+    window.addEventListener('pointerdown',unlock,{once:true});
+    return()=>{window.removeEventListener('pointerdown',unlock);void audioRef.current?.close().catch(()=>{});audioRef.current=null;};
+  },[]);
+  useEffect(()=>{
+    const key=session?.createKey||'';
+    const ids=(session?.messages||[]).map(m=>m.id);
+    const seen=seenChat.current;
+    if(seen.key!==key){seenChat.current={key,ids:new Set(ids)};setUnread(0);return;}
+    const fresh=ids.filter(id=>!seen.ids.has(id));
+    fresh.forEach(id=>seen.ids.add(id));
+    if(chatOpen){setUnread(0);return;}
+    if(!fresh.length||!key||session?.communicationClosed)return;
+    setUnread(n=>n+fresh.length);
+    if(document.visibilityState!=='visible')return;
+    try{navigator.vibrate?.(120);}catch{}
+    try{const ctx=audioRef.current;if(ctx?.state==='running'){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=740;gain.gain.setValueAtTime(.045,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.18);}}catch{}
+  },[session?.createKey,session?.messages,session?.communicationClosed,chatOpen]);
   const [cashAmount,setCashAmount]=useState('');
   const [cashExact,setCashExact]=useState(true);
   const [receipt,setReceipt]=useState<File|null>(null);
   const [receiptPreview,setReceiptPreview]=useState<string|null>(null);
   const [message,setMessage]=useState('');
+  const [chatImage,setChatImage]=useState<{file:File;key:string;preview:string;orderKey:string}|null>(null);
+  const [chatImageError,setChatImageError]=useState('');
+  const [localChatImages,setLocalChatImages]=useState<Record<string,string>>({});
+  const chatListRef=useRef<HTMLDivElement>(null);
+  const chatAtBottom=useRef(true);
+  const localImageRevision=useRef(0);
+  const [imageRevision,setImageRevision]=useState(0);
+  const outgoingImageKeys=(session?.outgoing||[]).filter(m=>m.text==='Imagen adjunta').map(m=>m.id).join(',');
+  useEffect(()=>{
+    let active=true;const urls:Record<string,string>={};setLocalChatImages({});
+    const orderKey=session?.createKey;
+    if(chatOpen&&orderKey)void Promise.all(outgoingImageKeys.split(',').filter(Boolean).map(async id=>{
+      try{const blob=await readChatImage(orderKey+':'+id);if(active&&blob instanceof Blob)urls[id]=URL.createObjectURL(blob);}catch{/* cache unavailable */}
+    })).then(()=>{if(active)setLocalChatImages({...urls});});
+    return ()=>{active=false;Object.values(urls).forEach(url=>URL.revokeObjectURL(url));};
+  },[chatOpen,session?.createKey,outgoingImageKeys,imageRevision]);
+  const scrollChatBottom=()=>{const el=chatListRef.current;if(el)el.scrollTop=el.scrollHeight;};
+  useEffect(()=>{if(chatOpen){chatAtBottom.current=true;const frame=requestAnimationFrame(scrollChatBottom);return ()=>cancelAnimationFrame(frame);}},[chatOpen,session?.createKey]);
+  useEffect(()=>{if(chatOpen&&chatAtBottom.current){const frame=requestAnimationFrame(scrollChatBottom);return ()=>cancelAnimationFrame(frame);}},[chatOpen,session?.messages,session?.outgoing,localChatImages]);
+  const [attachmentMenu,setAttachmentMenu]=useState(false);
+  useEffect(()=>{if(!chatOpen)setAttachmentMenu(false);},[chatOpen]);
+  useEffect(()=>()=>{if(chatImage)URL.revokeObjectURL(chatImage.preview);},[chatImage]);
+  useEffect(()=>{setChatImage(null);setChatImageError('');},[session?.createKey]);
   const [clock,setClock]=useState(Date.now());
   const [locating,setLocating]=useState(false);
+  const [gpsPoint,setGpsPoint]=useState<{latitude:number;longitude:number;accuracy:number}|null>(null);
+  const [gpsError,setGpsError]=useState('');
+  const [deliveryAttempted,setDeliveryAttempted]=useState(false);
   const locationGeneration=useRef(0);
   const [storeCheck,setStoreCheck]=useState<{loading:boolean;stores:B3Store[];agents:Record<string,boolean>;message:string}>({loading:true,stores:[],agents:{},message:''});
   const [busy,setBusy]=useState(false);
@@ -131,7 +191,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     storeReceptionPhase(s)==='EARLY'?'Atención anticipada':'Disponible';
   const fingerprint=JSON.stringify({
     cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),
-    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,person,
+    revision:data?.revision,mode,address,district,reference,coords,storeId,schedule,date,time,
   });
   const latestFingerprint=useRef(fingerprint);
   latestFingerprint.current=fingerprint;
@@ -151,8 +211,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const cash=cashBreakdown(paymentTotal,cashExact,cashAmount);
   const reservationPaymentBlocked=session?.kind==='reservation';
   const validReceipt=!!receipt&&['image/jpeg','image/png','image/webp'].includes(receipt.type)&&receipt.size>0&&receipt.size<=4*1024*1024;
-  const validDestination=!storeCheck.loading&&validSchedule&&(mode==='pickup'?!!store:
-    availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
+  const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule&&(mode==='pickup'?!!store:
+    availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords&&!!activeQuote);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
   const [contactAttempted,setContactAttempted]=useState(false);
   const nameError=!person.name.trim()?'Ingresa tu nombre y apellido.':
@@ -174,7 +234,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   if(mode==='delivery'){
     if(address.trim().length<6)validationIssues.push('Completa la dirección de entrega.');
     if(district.trim().length<2)validationIssues.push('Completa el distrito.');
-    if(!coords)validationIssues.push('Confirma la ubicación GPS desde el paso Entrega.');
+    if(!coords)validationIssues.push('Confirma tu dirección desde el paso Entrega.');
   }
   if(schedule==='later'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
     validationIssues.push('Selecciona la fecha y hora del pedido programado.');
@@ -234,6 +294,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   useEffect(()=>{
     if(!session||!enabled||!session.interactionId&&!session.reservationId&&session.kind==='immediate')return;
     if(['REJECTED','EXPIRED','CANCELLED','DELIVERED'].includes(session.stage))return;
+    const pollingKey=session.createKey;
+    checkoutPollingKeys.add(pollingKey);notifyPollingOwnership();
     let active=true,checking=false;
     const check=async()=>{
       if(checking||inFlight.current)return;checking=true;
@@ -269,7 +331,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     };
     void check();
     const timer=window.setInterval(()=>{void check();},5000);
-    return ()=>{active=false;window.clearInterval(timer);};
+    return ()=>{active=false;checkoutPollingKeys.delete(pollingKey);notifyPollingOwnership();window.clearInterval(timer);};
   },[session?.createKey,session?.stage,enabled,data?.orderAcceptance?.enabled]);
   const run=async(work:()=>Promise<void>)=>{
     if(inFlight.current){setNotice('Ya se está procesando una operación. Revisa el estado del pedido antes de volver a enviarlo.');return;}
@@ -281,15 +343,54 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       const saved=session?readWebOrder(session.createKey):readCheckoutSession();if(saved)displaySession(saved);
     }finally{inFlight.current=false;setBusy(false);}
   };
+  const reverseKey=String(import.meta.env.VITE_B3_GEOAPIFY_KEY||'').trim();
   const locate=()=>{
-    if(!navigator.geolocation){setError('Tu navegador no admite ubicación.');return;}
+    if(mode!=='delivery'||storeCheck.loading||!availableDelivery||storeCheck.message)return;
+    if(!navigator.geolocation){setGpsError('No podemos obtener tu ubicación desde este navegador.');return;}
     const generation=++locationGeneration.current;
-    setLocating(true);setError('');
-    navigator.geolocation.getCurrentPosition(pos=>{
+    setLocating(true);setError('');setGpsError('');setCoords(null);setGpsPoint(null);
+    navigator.geolocation.getCurrentPosition(async pos=>{
       if(generation!==locationGeneration.current)return;
-      setCoords({latitude:pos.coords.latitude,longitude:pos.coords.longitude});setLocating(false);
-    },()=>{if(generation!==locationGeneration.current)return;setLocating(false);setError('Debes permitir la ubicación en el punto de entrega para validar el reparto.');},
-    {enableHighAccuracy:true,timeout:12000,maximumAge:0});
+      setLocating(false);
+      if(!Number.isFinite(pos.coords.latitude)||!Number.isFinite(pos.coords.longitude)||!Number.isFinite(pos.coords.accuracy)||pos.coords.accuracy>100){
+        setGpsError('No pudimos localizarte con precisión. Intenta nuevamente desde el lugar de entrega.');return;
+      }
+      setGpsPoint({latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy});
+      setAddress('');setDistrict('');
+      if(!reverseKey){setGpsError('Completa tu dirección y distrito.');return;}
+      setLocating(true);
+      try{
+        const result=await reverseDeliveryAddress(pos.coords.latitude,pos.coords.longitude,reverseKey);
+        if(generation!==locationGeneration.current)return;
+        if(!result||result.country_code!=='pe')throw Error('address unavailable');
+        const street=typeof result.street==='string'?result.street:'';
+        const number=typeof result.housenumber==='string'?result.housenumber:'';
+        const districtName=[result.district,result.city,result.suburb].find(v=>typeof v==='string'&&v.trim()&&v.toLowerCase()!=='lima')||'';
+        setAddress([street,number].filter(Boolean).join(' '));setDistrict(districtName);
+        if(!street||!number||!districtName)setGpsError('Completa los datos que faltan.');
+      }catch{if(generation===locationGeneration.current)setGpsError('No pudimos encontrar tu dirección automáticamente. Puedes completarla manualmente.');}
+      finally{if(generation===locationGeneration.current)setLocating(false);}
+    },err=>{if(generation!==locationGeneration.current)return;setLocating(false);setGpsError(err.code===1?'Permite el acceso a tu ubicación en el navegador y vuelve a intentar.':'No pudimos obtener tu ubicación. Activa la ubicación de tu celular y vuelve a intentar.');},
+    {enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  };
+  const confirmDeliveryLocation=()=>{
+    setDeliveryAttempted(true);
+    if(!availableDelivery||storeCheck.loading||storeCheck.message||!gpsPoint||locating||address.trim().length<6||district.trim().length<2)return;
+    if(!data||!validSchedule)return;
+    const point={latitude:gpsPoint.latitude,longitude:gpsPoint.longitude};
+    const key=JSON.stringify({cart:cart.map(x=>[x.key,x.productId,x.qty,x.unit,x.extras]),revision:data.revision,mode,address,district,reference,coords:point,storeId,schedule,date,time});
+    const original=latestFingerprint.current;
+    setGpsError('');
+    void run(async()=>{
+      const fresh=schedule==='later'
+        ?await quoteWebReservation({data,cart,mode,date,time,storeId,coords:point,address,district,reference})
+        :await validateWebCheckout({data,cart,mode,storeId,latitude:point.latitude,longitude:point.longitude});
+      if(latestFingerprint.current!==original)throw Error('Tu dirección cambió. Confírmala nuevamente.');
+      setCoords(point);
+      if('agentCheckedAt' in fresh){setQuote(fresh);setReservationQuote(null);}
+      else{setReservationQuote(fresh);setQuote(null);}
+      setValidatedKey(key);
+    });
   };
   // Quotation has no commercial side effects. Calculate it automatically
   // on the way to the review screen and repeat it before the first CREATE.
@@ -376,9 +477,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       throw Error('Antes de cancelar debemos recuperar la respuesta de creación para evitar una solicitud huérfana.');
     displaySession(await cancelWebOrder(session));
   });
+  const sendImage=()=>run(async()=>{
+    if(!session||!chatImage||chatImage.orderKey!==session.createKey)return;
+    try{const updated=await sendWebOrderImage(session,chatImage.file,chatImage.key);chatAtBottom.current=true;try{await cacheChatImage(session.createKey+':'+chatImage.key,chatImage.file);}catch{/* remote delivery already confirmed */}displaySession(updated);setImageRevision(++localImageRevision.current);setChatImage(null);setChatImageError('');}
+    catch(e){setChatImageError(e instanceof Error?e.message:'No se pudo enviar la imagen. Reintenta.');}
+  });
   const chat=()=>run(async()=>{
     if(!session||!message.trim())return;
-    displaySession(await sendWebOrderMessage(session,message));setMessage('');
+    chatAtBottom.current=true;displaySession(await sendWebOrderMessage(session,message));setMessage('');
   });
   const next=()=>{
     if(inFlight.current)return;
@@ -414,8 +520,20 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     if(index===0)onClose();else setStep(steps[index-1]);
   };
   const allMessages=[
-    ...(session?.messages||[]).map(x=>({id:x.id,text:x.text,createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
-    ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:undefined as string|undefined})),
+    ...(session?.messages||[]).map(x=>({id:x.id,text:(()=>{
+      const cmd=x.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim();
+      if(['aceptar','acepto','aceptado','aceptada'].includes(cmd)){
+        if(x.id===session?.approvalMessageId)return '¡Hola! Gracias por elegir Pollos B3. 🍗 Tu solicitud ha sido aceptada. Ya puedes continuar con el proceso de pago.';
+        if(x.id===session?.paymentMessageId||(session?.paymentFormSent&&['CONFIRMED','DELIVERED'].includes(session.stage)&&session.paymentBaseline&&!session.paymentBaseline.includes(x.id)))return '¡Excelente! Tu pedido ha sido confirmado. Gracias por tu preferencia.';
+      }
+      if(['rechazar','rechazado','rechazada'].includes(cmd))return 'Lo sentimos, tu pedido ha sido rechazado. Esperamos poder atenderte pronto.';
+      if(['en preparacion','preparacion','preparando','pedido en preparacion'].includes(cmd))return '🍗 Estamos preparando tu pedido.';
+      if(['en camino','en despacho','despacho','despachado','salio a reparto','pedido en despacho'].includes(cmd))return session?.mode==='pickup'?'🍗 Tu pedido está listo para recoger.':'🛵 ¡Tu pedido está en camino!';
+      if(['listo para recoger','pedido listo para recoger','listo para recojo','pedido listo para recojo'].includes(cmd))return '🍗 ¡Tu pedido está listo para recoger!';
+      if(['entregado','pedido entregado'].includes(cmd))return '¡Gracias por elegir Pollos B3! Esperamos que disfrutes tu pedido.';
+      return x.text;
+    })(),createdAt:x.createdAt,agent:true,imageUrl:x.imageUrl})),
+    ...(session?.outgoing||[]).map(x=>({...x,agent:false,imageUrl:localChatImages[x.id]||x.imageUrl})),
   ].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   useEffect(()=>{
     if(!trackingOverlay)window.scrollTo({top:0,behavior:'instant'});
@@ -475,18 +593,33 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <label>Hora<input type="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
               </>}
             </div>
-            {storeCheck.loading?<p role="status">Consultando disponibilidad de las sedes…</p>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:mode==='delivery'&&!availableDelivery?<p role="status">No hay una sede con agente disponible para delivery en este momento.</p>:null}
-            {mode==='delivery'?<div className="b3-ci-buyflow-fields">
-              <label>Dirección<input autoComplete="street-address" value={address}
-                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/></label>
-              <label>Distrito<input autoComplete="address-level2" value={district}
-                onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/></label>
-              <button type="button" className="b3-ci-buyflow-clear" onClick={locate} disabled={locating}>
-                {locating?'Consultando ubicación…':coords?'✓ Ubicación confirmada · Cambiar':'Usar GPS en el punto de entrega'}
-              </button>
-              <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
-              <p>Las coordenadas son necesarias para calcular la cobertura de delivery.</p>
+            {storeCheck.loading?<p role="status">Consultando disponibilidad de las sedes…</p>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:null}
+            {mode==='delivery'?(storeCheck.loading||storeCheck.message?null:!availableDelivery?<div role="status" style={{display:'grid',gap:12,padding:16,border:'1px solid #ef3020',borderRadius:14,background:'#211716'}}>
+              <strong style={{display:'flex',alignItems:'center',gap:10}}><Truck size={24} color="#ff4938"/> Delivery no disponible</strong>
+              <p style={{margin:0}}>Por el momento no podemos atender pedidos por delivery. Puedes consultar la opción de recojo en tienda.</p>
+              <button type="button" onClick={()=>{locationGeneration.current++;setLocating(false);setGpsPoint(null);setCoords(null);setGpsError('');setError('');setMode('pickup');}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,minHeight:48,borderRadius:10,background:'#e92314',color:'#fff',border:0,fontWeight:700}}><Store size={20}/> Cambiar a recojo</button>
             </div>:<div className="b3-ci-buyflow-fields">
+              <div style={{display:'grid',gap:8,padding:12,borderRadius:12,border:'1px solid '+(gpsPoint?'#38794e':'#ef3020'),background:gpsPoint?'#14221a':'#211716'}}>
+                <div style={{display:'flex',gap:8,alignItems:'center'}}>{gpsPoint?<CheckCircle2 size={20} color="#4ade80"/>:<MapPin size={20} color="#ff4938"/>}<strong>{coords?'Dirección confirmada':gpsPoint?'Ubicación encontrada':'¿Dónde entregamos tu pedido?'}</strong></div>
+                <small>{coords?'Todo listo para continuar.':gpsPoint?'Revisa que tu dirección sea correcta.':'Completa tu dirección automáticamente.'}</small>
+                <button type="button" onClick={locate} disabled={locating} style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8,minHeight:44,borderRadius:10,background:gpsPoint?'transparent':'#e92314',color:'#fff',border:'1px solid '+(gpsPoint?'#38794e':'#e92314'),fontWeight:700}}>
+                  {locating?<span className="b3-ci-wait-spinner" aria-hidden="true"/>:<LocateFixed size={18}/>}
+                  {locating?'Buscando tu dirección…':gpsPoint?'Cambiar ubicación':'Usar mi ubicación actual'}
+                </button>
+                {gpsError&&<small role="status" style={{color:gpsPoint?'#ccc':'#ff7768'}}>{gpsError}</small>}
+                {gpsPoint&&<a style={{fontSize:12,color:'#ccc',textDecoration:'underline'}} href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(gpsPoint.latitude+','+gpsPoint.longitude)} target="_blank" rel="noopener noreferrer">Ver ubicación en el mapa</a>}
+                {reverseKey&&<details style={{fontSize:11,color:'#aaa'}}><summary>Información de ubicación</summary>Al usar tu ubicación, tus coordenadas se consultan con <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> y datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> para sugerir tu dirección.</details>}
+              </div>
+              <label>Dirección *<input autoComplete="street-address" value={address} aria-invalid={deliveryAttempted&&address.trim().length<6}
+                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/>
+                {deliveryAttempted&&address.trim().length<6&&<small role="alert" style={{color:'#ff4938'}}>Completa la calle y número de entrega.</small>}</label>
+              <label>Distrito *<input autoComplete="address-level2" value={district} aria-invalid={deliveryAttempted&&district.trim().length<2}
+                onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/>
+                {deliveryAttempted&&district.trim().length<2&&<small role="alert" style={{color:'#ff4938'}}>Ingresa tu distrito.</small>}</label>
+              <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
+              {activeQuote&&<div className="b3-ci-buyflow-fields" role="status"><strong>Delivery disponible · {activeQuote.storeName||'Local confirmado'}</strong><span>Reparto: {soles(activeQuote.deliveryFeePen)}</span><strong>Total: {soles(total+activeQuote.deliveryFeePen)}</strong></div>}
+              {gpsPoint&&!activeQuote&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating||busy} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}} >{busy?'Calculando delivery…':'Confirmar dirección'}</button>}
+            </div>):<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
                 {stores.map(s=><option key={s.id} value={s.id} disabled={storeCheck.loading||!eligible(s)}>{s.name} — {storeStatus(s)}</option>)}
@@ -566,8 +699,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   </div>}
                   {busy&&submitPhase&&<p>{submitPhase}</p>}
                 </div>
-                {pending&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={cancel}>
-                  Cancelar solicitud</button>}
+                {pending&&<button type="button" className="b3-ci-focus-secondary b3-ci-cancel-action" disabled={busy} onClick={()=>{if(window.confirm("¿Deseas cancelar tu solicitud?"))void cancel();}}>
+                  <X size={19}/> Cancelar solicitud</button>}
               </>}
               {paymentScreen==='opening'&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
@@ -577,7 +710,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='payment'&&session&&paymentPanel==='methods'&&<>
                 <h2 className="b3-ci-focus-title">Elige cómo pagar</h2>
                 <p className="b3-ci-focus-subtitle">Selecciona un método para ver sus instrucciones.</p>
-                {reservationPaymentBlocked&&<div className="b3-ci-buyflow-error" role="alert"><strong>Segundo formulario pendiente de integración</strong><p>El local aceptó la solicitud, pero aún no se puede enviar la confirmación del método de pago. No realices pagos. Cancela la reserva de prueba cuando termines.</p><button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button></div>}
+                {reservationPaymentBlocked&&<div className="b3-ci-buyflow-error" role="alert"><strong>Segundo formulario pendiente de integración</strong><p>El local aceptó la solicitud, pero aún no se puede enviar la confirmación del método de pago. No realices pagos. Cancela la reserva de prueba cuando termines.</p><button type="button" className="b3-ci-focus-secondary b3-ci-cancel-action" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}><X size={19}/> Cancelar reserva</button></div>}
                 <div className="b3-ci-buyflow-methods b3-ci-focus-methods">
                   {methods.map(m=><button key={m} type="button" disabled={m==='card'||busy}
                     className={method===m?'selected':''} aria-pressed={method===m}
@@ -631,7 +764,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                     </div>}
                   </div>}
                 </>)}
-                {session.kind==='reservation'&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button>}
+                {session.kind==='reservation'&&<button type="button" className="b3-ci-focus-secondary b3-ci-cancel-action" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}><X size={19}/> Cancelar reserva</button>}
                 {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
                   Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
@@ -645,8 +778,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
                   session.kind==='reservation'?
                   'El servidor registró un estado pendiente. No hay evidencia de un segundo formulario entregado al agente. Consulta con la sede antes de pagar.':
-                  session.paymentMethod==='cash'?'El local está confirmando tu pedido. Pagarás en efectivo al recibirlo o recogerlo.':'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
-                {session.paymentMethod!=='cash'&&<p>No necesitas adjuntar otro comprobante mientras se verifica.</p>}
+                  session.paymentMethod==='cash'?'El local está confirmando tu pedido. Pagarás en efectivo al recibirlo o recogerlo.':'Estamos verificando tu pago.'}</p>
               </div>}
               {paymentScreen==='reservationRegistered'&&session&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol"><Clock3 size={40}/></div>
@@ -655,11 +787,13 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <p>Consulta con el agente antes de pagar o preparar otra solicitud.</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
+              {paymentScreen==='success'&&session&&<p role="status">{deliveryProgress(session)>=2.5?(session.mode==='pickup'?'Listo para recoger':'En camino'):deliveryProgress(session)>=2?'En preparación':'Pedido confirmado'}</p>}
               {paymentScreen==='success'&&<div className="b3-ci-focus-hero">
                 {session?.paymentMethod==='cash'?<B3StateIllustration state="order_confirmed"/>:<B3StateIllustration state="payment_confirmed"/>}
                 <h2>{session?.paymentMethod==='cash'?'¡Pedido confirmado!':session?.date?'¡Reserva confirmada!':'¡Pago validado!'}</h2>
                 <p>{session?.paymentMethod==='cash'?'Tu pedido ha sido confirmado por el local. Pagarás en efectivo al recibirlo o recogerlo.':session?.date?'El agente confirmó tu comprobante y tu pedido programado. Consulta su estado en Mis pedidos.':'El local confirmó el pago y tu pedido continúa en atención. Te avisaremos del estado de entrega cuando el agente lo confirme.'}</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
+              {session&&<ConfirmedPreparation order={session} store={storeCheck.stores.find(x=>x.id===session.storeId)??data?.stores.find(x=>x.id===session.storeId)}/>}
               {session?.mode==='pickup'&&<PickupDirections store={data?.stores.find(x=>x.id===session.storeId)??storeCheck.stores.find(x=>x.id===session.storeId)}/>}
                </div>}
               {paymentScreen==='delivered'&&session&&<div className="b3-ci-focus-hero">
@@ -668,7 +802,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <p>El local confirmó la entrega. ¡Gracias por elegir Pollos B3!</p>
                 <button type="button" className="b3-ci-focus-orders" disabled={busy} onClick={onTracking||onClose}>Seguimiento de mi pedido <ArrowRight size={18}/></button>
               </div>}
-              {paymentScreen==='delivered'&&<B3CustomerActions/>}
+              {paymentScreen==='delivered'&&session&&<B3DeliveredSurvey key={session.createKey} order={session}/>}
               {paymentScreen==='stopped'&&session&&<div className="b3-ci-focus-hero">
                 {productsUnconfirmed?<B3StateIllustration state="products_unconfirmed"/>:
                   session.stage==='CANCELLED'?<B3StateIllustration state="request_cancelled"/>:
@@ -676,10 +810,10 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>{productsUnconfirmed?'No pudimos confirmar tu pedido':stableStatus[session.stage]}</h2>
                 <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
               </div>}
-              {session&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
-              {canChat&&<button type="button" className="b3-ci-focus-chat-open" onClick={()=>setChatOpen(true)}>
+              {canChat&&unread>0&&<p className="b3-chat-new-notice" role="status">¡El agente te ha enviado un mensaje!</p>}
+              {canChat&&<button type="button" className={"b3-ci-focus-chat-open"+(unread?" has-unread":"")} onClick={()=>{setUnread(0);setChatOpen(true);}}>
                 <MessageCircle size={19}/> Conversar con el agente
-                {session?.messages?.length?<span>{session.messages.length} mensajes</span>:null}
+                {unread>0?<span role="status" className="b3-chat-unread">{unread} {unread===1?"nuevo":"nuevos"}</span>:null}
               </button>}
               {notice&&<p role="status" className="b3-ci-focus-notice">{notice}</p>}
               {error&&<div role="alert" className="b3-ci-buyflow-error">
@@ -692,12 +826,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       </AnimatePresence>
     </div>
     <footer className="b3-ci-buyflow-footer">
-      <div><span>{step==='payment'?'Total del pedido':'Subtotal'}</span>
+      <div><span>{step==='payment'||activeQuote?'Total del pedido':'Subtotal'}</span>
         <strong>{step==='payment'&&!session&&!activeQuote&&mode==='delivery'?'Por confirmar':soles(session?session.subtotal+session.deliveryFeePen:
           activeQuote?total+activeQuote.deliveryFeePen:total)}</strong></div>
       {step==='payment'?
         !session?(
-          <button type="button" disabled={busy||!enabled||!readyToValidate||demoInCart} onClick={submit}>
+          <button type="button" disabled={busy||!enabled||!readyToValidate||demoInCart||(mode==='delivery'&&!activeQuote)} onClick={submit}>
             {busy?(submitPhase||'Comprobando…'):!enabled?'Compra no habilitada':readyToValidate?'Enviar pedido':'Completa tus datos'} <ArrowRight size={18}/>
           </button>):
         paymentScreen==='approval'?(
@@ -750,20 +884,35 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         <header><strong>Conversación con el agente</strong>
           <button type="button" aria-label="Cerrar chat" onClick={()=>setChatOpen(false)}><X size={22}/></button>
         </header>
-        <div className="b3-ci-chat-messages" aria-live="polite">
+        <div className="b3-ci-chat-messages" ref={chatListRef} onScroll={e=>{const el=e.currentTarget;chatAtBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} aria-live="polite">
           {allMessages.length?allMessages.map(m=><div key={m.id} className={m.agent?'agent':'customer'}>
             <strong>{m.agent?'Agente B3':'Tú'}</strong>
-            <p>{m.text}</p>
+            {(!m.imageUrl||m.text!=='Imagen adjunta')&&<p>{m.text}</p>}
             {m.imageUrl&&<a href={m.imageUrl} target="_blank" rel="noopener noreferrer"
               className="b3-ci-buyflow-chat-media">
-              <img src={m.imageUrl} alt="Imagen compartida por el agente" loading="lazy"/>
+              <img src={m.imageUrl} alt="Imagen compartida en la conversación" onLoad={()=>{if(chatAtBottom.current)scrollChatBottom();}}/>
               <span>Ampliar imagen</span></a>}
+            <small className="b3-chat-time">{new Date(m.createdAt).toLocaleTimeString("es-PE",{hour:"numeric",minute:"2-digit",timeZone:"America/Lima"})}</small>
           </div>):<p>El chat estará disponible durante la atención del pedido.</p>}
         </div>
-        <div className="b3-ci-chat-compose">
-          <label>Mensaje<input value={message} maxLength={8000} autoComplete="off"
-            onChange={e=>setMessage(e.target.value)} placeholder="Escribe al agente"/></label>
-          <button type="button" disabled={busy||!message.trim()} onClick={chat}>Enviar</button>
+        {chatImageError&&<p role="alert" style={{color:'#ff7770',padding:'0 12px'}}>{chatImageError}</p>}
+        <div className="b3-ci-chat-compose b3-chat-composer-v2">
+          {chatImage&&<div className="b3-chat-thumbnail"><img src={chatImage.preview} alt="Vista previa"/><button type="button" aria-label="Retirar imagen" disabled={busy} onClick={()=>{setChatImage(null);setChatImageError('');}}><X size={16}/></button></div>}
+          <textarea aria-label="Mensaje" value={message} maxLength={8000} rows={1} placeholder="Escribe un mensaje..." onChange={e=>setMessage(e.target.value)} onInput={e=>{const el=e.currentTarget;el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}}/>
+          <div className="b3-chat-toolbar">
+            <div className="b3-chat-attachment-wrap">
+              <button type="button" className="b3-chat-plus" aria-label="Adjuntar imagen" aria-expanded={attachmentMenu} disabled={busy||!!chatImage} onClick={()=>setAttachmentMenu(v=>!v)}>{attachmentMenu?<X size={24}/>:<Plus size={24}/>}</button>
+              {attachmentMenu&&<div className="b3-chat-attachment-menu">
+                {(['camera','photos'] as const).map(source=><label key={source}>{source==='camera'?<Camera size={22}/>:<Image size={22}/>} {source==='camera'?'Cámara':'Fotos'}<input type="file" accept="image/jpeg,image/png,image/webp" capture={source==='camera'?'environment':undefined} onChange={e=>{
+                  const file=e.target.files?.[0];e.target.value='';setAttachmentMenu(false);
+                  if(!file||!session)return;
+                  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024){setChatImageError('Selecciona JPG, PNG o WebP de hasta 5 MB.');return;}
+                  setChatImageError('');setChatImage({file,key:crypto.randomUUID(),preview:URL.createObjectURL(file),orderKey:session.createKey});
+                }}/></label>)}
+              </div>}
+            </div>
+            <button type="button" className="b3-chat-send-round" aria-label={chatImage?'Enviar imagen':'Enviar mensaje'} disabled={busy||(!chatImage&&!message.trim())} onClick={chatImage?sendImage:chat}>{busy?<span className="b3-chat-send-spinner"/>:<ArrowUp size={24}/>}</button>
+          </div>
         </div>
       </section>
     </div>}

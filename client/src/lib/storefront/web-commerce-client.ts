@@ -27,7 +27,7 @@ export type B3WebSession = {
  subtotal:number;deliveryFeePen:number;mode:B3Mode;paymentMethods:B3Method[];
  address?:string;district?:string;reference?:string;note?:string;date?:string;time?:string;
  customer:{firstName:string;lastName:string;phone:string;email?:string};
- messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string}>;
+ messages?:B3AgentMessage[];outgoing?:Array<{id:string;text:string;createdAt:string;imageUrl?:string}>;
  form?:{title:string;subtitle:string;fields:Array<{variable:string;value:string}>};
  paymentForm?:{title:string;subtitle:string;imageUrl?:string;fields:Array<{variable:string;value:string}>};
  fingerprint:string;
@@ -118,12 +118,13 @@ export function clearFinishedWebSession(){
 export function hasActiveWebSession(){return !!readCheckoutSession();}
 async function request(path:string,opts:{
  method?:'GET'|'POST';body?:unknown;accessKey?:string;idempotencyKey?:string;
- signal?:AbortSignal;raw?:Blob;contentType?:string;
+ signal?:AbortSignal;raw?:Blob;contentType?:string;chatImage?:boolean;
 }={}):Promise<Record<string,unknown>>{
  const headers:Record<string,string>={Accept:'application/json'};
  if(opts.accessKey)headers['X-Order-Access-Key']=opts.accessKey;
  if(opts.idempotencyKey)headers['Idempotency-Key']=opts.idempotencyKey;
  if(opts.body!==undefined)headers['Content-Type']='application/json';
+ if(opts.chatImage)headers['X-Chat-Image-Text']='Imagen adjunta';
  if(opts.raw)headers['Content-Type']=opts.contentType||opts.raw.type;
  let result:Response;
  try{
@@ -212,7 +213,21 @@ export function prepareImmediateWebOrder(input:{
   ...field,value:field.value.replace(/[\r\n]+/g,' · ').trim(),
  }));
  if(note&&!input.scheduled)prepared.form.fields.push({variable:'Observaciones',value:note});
+ prepared.form.fields=orderAgentFields(prepared.form.fields);
  return saveWebSession(prepared);
+}
+// Stable ordering: preserve product lines and all original field values.
+function orderAgentFields<T extends {variable:string}>(fields:T[]):T[]{
+ const priority=(label:string)=>{
+  const name=label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  if(['solicitud','n.º de pedido'].includes(name))return 0;
+  if(['direccion','direccion y referencia','tienda de recojo','sede de recojo','referencia'].includes(name))return 1;
+  if(['modalidad','fecha','fecha y hora'].includes(name))return 2;
+  if(name==='observaciones')return 3;
+  if(['subtotal','delivery','total','paga con','vuelto'].includes(name))return 5+['subtotal','delivery','total','paga con','vuelto'].indexOf(name);
+  return 4;
+ };
+ return [...fields].sort((a,b)=>priority(a.variable)-priority(b.variable));
 }
 async function postForm(s:B3WebSession,form:B3WebSession['form'],key:string,receipt=false){
  if(!s.interactionId||!form)throw Error('Interacción pendiente de confirmación.');
@@ -349,7 +364,7 @@ export async function pollImmediateWebOrder(s:B3WebSession,approvalBypass=false)
  }else if(['PAYMENT_PENDING','PAYMENT_UNCERTAIN','AWAITING_VERIFICATION'].includes(s.stage)&&s.paymentFormSent){
   const newer=messages.filter(m=>!s.paymentBaseline?.includes(m.id)&&m.id!==s.approvalMessageId);
   const decided=response.messagesAvailable===true?agentDecision(newer):null;
-  if(decided?.kind==='ACCEPTED')s.stage='CONFIRMED';
+  if(decided?.kind==='ACCEPTED'){s.stage='CONFIRMED';s.paymentMessageId=decided.message.id;}
   if(decided?.kind==='REJECTED')s.stage='REJECTED';
  }
  return savePolledWebOrder(s);
@@ -368,7 +383,7 @@ export async function beginImmediatePayment(s:B3WebSession):Promise<B3WebSession
  return saveWebSession(s);
 }
 function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
- const destination=s.mode==='delivery'?[s.address,s.district].filter(Boolean).join(', '):
+ const destination=s.mode==='delivery'?[s.address,s.district,s.reference?.trim()? 'Referencia: '+s.reference.trim():undefined].filter(Boolean).join(', '):
   'Recojo en tienda';
  const rows=[
   {variable:'Solicitud',value:publicOrderCode(s)||''},
@@ -378,6 +393,7 @@ function paymentFields(s:B3WebSession,total:number,cashAmount?:number){
   {variable:'Dirección',value:destination},
   {variable:'Total',value:'S/ '+total.toFixed(2)},
  ];
+ if(s.note?.trim())rows.push({variable:'Observaciones',value:s.note.trim()});
  if(rows.some(r=>!r.value||r.value.length>500))
   throw Error('El detalle del pago es demasiado largo para el formulario.');
  if(cashAmount!==undefined){
@@ -429,6 +445,7 @@ export async function sendImmediatePayment(s:B3WebSession,input:{
   ...(!isCash?{imageUrl:input.imageUrl}: {}),
   fields:paymentFields(s,total,isCash?input.cashAmount:undefined),
  };
+ form.fields=orderAgentFields(form.fields);
  if(!s.paymentFormKey)s.paymentFormKey=uid();
  s.paymentMethod=input.method;
  s.paymentForm=form;
@@ -501,17 +518,56 @@ export async function sendWebOrderMessage(s:B3WebSession,text:string):Promise<B3
  s.outgoing=[...(s.outgoing||[]),{id:key,text:bodyText,createdAt:new Date().toISOString()}].slice(-100);
  return saveWebSession(s);
 }
+export async function sendWebOrderImage(s:B3WebSession,file:File,key:string):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||!s.interactionId||s.communicationClosed||!['APPROVED','PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage))throw Error('El chat no está habilitado.');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024)throw Error('Selecciona una imagen JPG, PNG o WebP de hasta 5 MB.');
+ const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
+ const response=await request('/interactions/'+s.interactionId+'/chat-image?'+params,{method:'POST',raw:file,contentType:'application/octet-stream',chatImage:true,accessKey:s.accessKey,idempotencyKey:key,signal:AbortSignal.timeout(55000)});
+ if(response.interactionId!==s.interactionId||response.delivered!==true||response.type!=='IMAGE'||typeof response.messageId!=='string'||typeof response.imageId!=='string')throw Error('No se confirmó el envío de la imagen.');
+ const current=readWebOrder(s.createKey);
+ if(current?.interactionId===s.interactionId)Object.assign(s,current);
+ const media=typeof response.imageUrl==='string'&&/^https:\/\/integrador\.integra-b2g\.com\/api\/v1\/mobile\/chat-images\/[0-9a-f-]{36}\?s=[0-9a-f]{64}$/i.test(response.imageUrl)?response.imageUrl:undefined;
+ if(!(s.outgoing||[]).some(m=>m.id===key))s.outgoing=[...(s.outgoing||[]),{id:key,text:'Imagen adjunta',createdAt:new Date().toISOString(),imageUrl:media}].slice(-100);
+ return saveWebSession(s);
+}
+const deliveredClosesInFlight=new Map<string,Promise<B3WebSession>>();
 export async function closeDeliveredWebOrder(s:B3WebSession):Promise<B3WebSession>{
  if(!s.interactionId||s.kind!=='immediate'||s.stage!=='CONFIRMED')throw Error('El pedido no está confirmado.');
+ const latest=readWebOrder(s.createKey);
+ if(latest?.interactionId===s.interactionId&&latest.stage==='DELIVERED'&&latest.communicationClosed)return Object.assign(s,latest);
  const delivered=(s.messages||[]).some(m=>['entregado','pedido entregado'].includes(
-  m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-   .trim().toLowerCase().replace(/[.!]+$/,'').trim()));
+  m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim()));
  if(!delivered)throw Error('El agente todavía no confirmó la entrega.');
- await request('/interactions/'+s.interactionId+'/communication-close',{
-  method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
-  accessKey:s.accessKey});
- s.communicationClosed=true;
- // Only a successful backend ORDER_DELIVERED close confirms actual delivery.
- s.stage='DELIVERED';
- return saveWebSession(s);
+ const id=s.interactionId;
+ const existing=deliveredClosesInFlight.get(id);
+ if(existing)return Object.assign(s,await existing);
+ const pending=(async()=>{
+  const result=await request('/interactions/'+id+'/communication-close',{
+   method:'POST',body:{appId:s.appId,storeId:s.storeId,reason:'ORDER_DELIVERED'},
+   accessKey:s.accessKey,signal:AbortSignal.timeout(12000)});
+  if(result.interactionId!==id||result.communicationStatus!=='CLOSED')throw Error('Cierre de entrega pendiente de confirmación.');
+  const current=readWebOrder(s.createKey);
+  Object.assign(s,current?.interactionId===id?current:s,{communicationClosed:true,stage:'DELIVERED'});
+  return saveWebSession(s);
+ })();
+ deliveredClosesInFlight.set(id,pending);
+ try{return await pending;}finally{deliveredClosesInFlight.delete(id);}
+}
+
+export function deliveryProgress(s:B3WebSession){
+ if(s.stage==='DELIVERED')return 3;
+ if(s.stage!=='CONFIRMED')return 0;
+ let progress=1;
+ for(const m of s.messages||[]){
+  const t=m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim();
+  if(['en preparacion','preparacion','preparando','pedido en preparacion'].includes(t))progress=Math.max(progress,2);
+  if(['en despacho','despacho','despachado','en camino','listo para recoger','pedido listo para recoger','listo para recojo','pedido listo para recojo','salio a reparto','pedido en despacho'].includes(t))progress=Math.max(progress,2.5);
+ }
+ return progress;
+}
+export async function submitDeliveredSurvey(s:B3WebSession,rating:number,tags:string[],comment:string){
+ if(s.stage!=='DELIVERED'||!s.communicationClosed||!s.interactionId)throw Error('La entrega aún no está confirmada.');
+ const result=await request('/orders/'+s.interactionId+'/survey',{method:'POST',accessKey:s.accessKey,idempotencyKey:s.createKey,body:{appId:s.appId,storeId:s.storeId,rating,tags,comment}});
+ if(result.stored!==true||result.interactionId!==s.interactionId)throw Error('No se confirmó el registro de tu encuesta.');
 }
