@@ -2,7 +2,7 @@ import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking'
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink, LocateFixed, MapPin, Paperclip } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, CreditCard, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Store, Truck, UploadCloud, X, Navigation, ExternalLink, LocateFixed, MapPin, Camera, Image, ArrowUp } from 'lucide-react';
 import { soles } from '@/lib/storefront/catalog';
 import { validateWebCheckout, confirmImmediateAgentBeforeCreate, checkStoreAgent, type CheckoutQuote } from '@/lib/storefront/web-checkout-validation';
 import { isWebOrderingEnabled } from '@/lib/storefront/web-qa-config';
@@ -107,6 +107,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [message,setMessage]=useState('');
   const [chatImage,setChatImage]=useState<{file:File;key:string;preview:string;orderKey:string}|null>(null);
   const [chatImageError,setChatImageError]=useState('');
+  const [attachmentMenu,setAttachmentMenu]=useState(false);
+  useEffect(()=>{if(!chatOpen)setAttachmentMenu(false);},[chatOpen]);
   useEffect(()=>()=>{if(chatImage)URL.revokeObjectURL(chatImage.preview);},[chatImage]);
   useEffect(()=>{setChatImage(null);setChatImageError('');},[session?.createKey]);
   const [clock,setClock]=useState(Date.now());
@@ -876,21 +878,23 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           </div>):<p>El chat estará disponible durante la atención del pedido.</p>}
         </div>
         {chatImageError&&<p role="alert" style={{color:'#ff7770',padding:'0 12px'}}>{chatImageError}</p>}
-        {chatImage&&<div className="b3-chat-preview">
-          <img src={chatImage.preview} alt="Vista previa" style={{maxHeight:160,maxWidth:'100%',objectFit:'contain'}}/>
-          <button type="button" disabled={busy} onClick={sendImage}>{busy?'Enviando…':'Enviar imagen'}</button>
-          <button type="button" disabled={busy} onClick={()=>{setChatImage(null);setChatImageError('');}}>Descartar imagen</button>
-        </div>}
-        <div className="b3-ci-chat-compose">
-          <label className="b3-chat-clip" aria-label="Adjuntar imagen"><Paperclip size={22}/><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!!chatImage} style={{position:'absolute',width:1,height:1,opacity:0}} onChange={e=>{
-            const file=e.target.files?.[0];e.target.value='';
-            if(!file||!session)return;
-            if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024){setChatImageError('Selecciona JPG, PNG o WebP de hasta 5 MB.');return;}
-            setChatImageError('');setChatImage({file,key:crypto.randomUUID(),preview:URL.createObjectURL(file),orderKey:session.createKey});
-          }}/></label>
-          <label className="b3-chat-text"><input aria-label="Mensaje" value={message} maxLength={8000} autoComplete="off"
-            onChange={e=>setMessage(e.target.value)} placeholder="Escribe al agente"/></label>
-          <button type="button" disabled={busy||!message.trim()} onClick={chat}>Enviar</button>
+        <div className="b3-ci-chat-compose b3-chat-composer-v2">
+          {chatImage&&<div className="b3-chat-thumbnail"><img src={chatImage.preview} alt="Vista previa"/><button type="button" aria-label="Retirar imagen" disabled={busy} onClick={()=>{setChatImage(null);setChatImageError('');}}><X size={16}/></button></div>}
+          <textarea aria-label="Mensaje" value={message} maxLength={8000} rows={1} placeholder="Escribe un mensaje..." onChange={e=>setMessage(e.target.value)} onInput={e=>{const el=e.currentTarget;el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}}/>
+          <div className="b3-chat-toolbar">
+            <div className="b3-chat-attachment-wrap">
+              <button type="button" className="b3-chat-plus" aria-label="Adjuntar imagen" aria-expanded={attachmentMenu} disabled={busy||!!chatImage} onClick={()=>setAttachmentMenu(v=>!v)}>{attachmentMenu?<X size={24}/>:<Plus size={24}/>}</button>
+              {attachmentMenu&&<div className="b3-chat-attachment-menu">
+                {(['camera','photos'] as const).map(source=><label key={source}>{source==='camera'?<Camera size={22}/>:<Image size={22}/>} {source==='camera'?'Cámara':'Fotos'}<input type="file" accept="image/jpeg,image/png,image/webp" capture={source==='camera'?'environment':undefined} onChange={e=>{
+                  const file=e.target.files?.[0];e.target.value='';setAttachmentMenu(false);
+                  if(!file||!session)return;
+                  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024){setChatImageError('Selecciona JPG, PNG o WebP de hasta 5 MB.');return;}
+                  setChatImageError('');setChatImage({file,key:crypto.randomUUID(),preview:URL.createObjectURL(file),orderKey:session.createKey});
+                }}/></label>)}
+              </div>}
+            </div>
+            <button type="button" className="b3-chat-send-round" aria-label={chatImage?'Enviar imagen':'Enviar mensaje'} disabled={busy||(!chatImage&&!message.trim())} onClick={chatImage?sendImage:chat}>{busy?<span className="b3-chat-send-spinner"/>:<ArrowUp size={24}/>}</button>
+          </div>
         </div>
       </section>
     </div>}
