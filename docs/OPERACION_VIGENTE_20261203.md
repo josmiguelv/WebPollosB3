@@ -37,3 +37,6 @@ No hay medición de Lighthouse, tráfico o memoria en esta revisión. Priorizar 
 
 ## Optimización QA 03/12
 31f1242 y 5cf71d5: reloj de historial condicionado a plazos, sincronización de historial, lectura única por ciclo y eliminación de claves obsoletas. Ambos SUCCESS en Railway QA. Cambio siguiente: exclusión mutua por createKey entre refresco manual y global, liberada en finally; se omite consulta si checkout posee la clave. No cancela solicitudes ya iniciadas al abrir checkout; esa carrera requiere prueba adicional. Sin medición de ahorro ni certificación E2E.
+
+### PWA y multimedia
+0f2057b y 4f79b56 SUCCESS QA. SW omite Range, Authorization y assets con query; assets compilados cache-first, branding/menu red primero con fallback, errores de escritura no bloquean entrega. No se fuerza activación del worker. Carta ya utiliza IntersectionObserver, preload none, lazy y decoding async. No modificar reproducción ni arte sin medición. Chat: lectura agrupada en una transacción IndexedDB por apertura/revisión, URLs revocadas al desmontar; sin borrar imágenes ni alterar formato persistido. Retención pendiente de contrato remoto. Dependencias declaradas: cuatro runtime (React, React DOM, Framer Motion, Lucide), seis dev; no eliminar ni actualizar versiones sin auditoría de imports, lockfile y pruebas. No hay métricas de ahorro verificadas.
