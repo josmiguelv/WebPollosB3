@@ -738,8 +738,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   'No se confirmó la recepción del formulario. Podemos reintentar la misma solicitud sin duplicar el pago.':
                   session.kind==='reservation'?
                   'El servidor registró un estado pendiente. No hay evidencia de un segundo formulario entregado al agente. Consulta con la sede antes de pagar.':
-                  session.paymentMethod==='cash'?'El local está confirmando tu pedido. Pagarás en efectivo al recibirlo o recogerlo.':'El agente está verificando tu pago. Todavía no se ha confirmado el pedido.'}</p>
-                {session.paymentMethod!=='cash'&&<p>No necesitas adjuntar otro comprobante mientras se verifica.</p>}
+                  session.paymentMethod==='cash'?'El local está confirmando tu pedido. Pagarás en efectivo al recibirlo o recogerlo.':'Estamos verificando tu pago.'}</p>
               </div>}
               {paymentScreen==='reservationRegistered'&&session&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol"><Clock3 size={40}/></div>
@@ -771,7 +770,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>{productsUnconfirmed?'No pudimos confirmar tu pedido':stableStatus[session.stage]}</h2>
                 <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
               </div>}
-              {session&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
+              {session&&paymentScreen!=='verification'&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
+              {canChat&&unread>0&&<p className="b3-chat-new-notice" role="status">¡El agente te ha enviado un mensaje!</p>}
               {canChat&&<button type="button" className={"b3-ci-focus-chat-open"+(unread?" has-unread":"")} onClick={()=>{setUnread(0);setChatOpen(true);}}>
                 <MessageCircle size={19}/> Conversar con el agente
                 {unread>0?<span role="status" className="b3-chat-unread">{unread} {unread===1?"nuevo":"nuevos"}</span>:null}
