@@ -240,6 +240,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   useEffect(()=>{
     if(!session||!enabled||!session.interactionId&&!session.reservationId&&session.kind==='immediate')return;
     if(['REJECTED','EXPIRED','CANCELLED','DELIVERED'].includes(session.stage))return;
+    const pollingKey=session.createKey;
+    checkoutPollingKeys.add(pollingKey);
     let active=true,checking=false;
     const check=async()=>{
       if(checking||inFlight.current)return;checking=true;
@@ -275,7 +277,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     };
     void check();
     const timer=window.setInterval(()=>{void check();},5000);
-    return ()=>{active=false;checkoutPollingKeys.delete(session.createKey);window.clearInterval(timer);};
+    return ()=>{active=false;checkoutPollingKeys.delete(pollingKey);window.clearInterval(timer);};
   },[session?.createKey,session?.stage,enabled,data?.orderAcceptance?.enabled]);
   const run=async(work:()=>Promise<void>)=>{
     if(inFlight.current){setNotice('Ya se está procesando una operación. Revisa el estado del pedido antes de volver a enviarlo.');return;}
