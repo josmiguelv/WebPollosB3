@@ -659,8 +659,8 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   </div>}
                   {busy&&submitPhase&&<p>{submitPhase}</p>}
                 </div>
-                {pending&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={cancel}>
-                  Cancelar solicitud</button>}
+                {pending&&<button type="button" className="b3-ci-focus-secondary b3-ci-cancel-action" disabled={busy} onClick={()=>{if(window.confirm("¿Deseas cancelar tu solicitud?"))void cancel();}}>
+                  <X size={19}/> Cancelar solicitud</button>}
               </>}
               {paymentScreen==='opening'&&<div className="b3-ci-focus-hero">
                 <div className="b3-ci-focus-symbol is-approved"><CheckCircle2 size={40}/></div>
@@ -670,7 +670,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {paymentScreen==='payment'&&session&&paymentPanel==='methods'&&<>
                 <h2 className="b3-ci-focus-title">Elige cómo pagar</h2>
                 <p className="b3-ci-focus-subtitle">Selecciona un método para ver sus instrucciones.</p>
-                {reservationPaymentBlocked&&<div className="b3-ci-buyflow-error" role="alert"><strong>Segundo formulario pendiente de integración</strong><p>El local aceptó la solicitud, pero aún no se puede enviar la confirmación del método de pago. No realices pagos. Cancela la reserva de prueba cuando termines.</p><button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button></div>}
+                {reservationPaymentBlocked&&<div className="b3-ci-buyflow-error" role="alert"><strong>Segundo formulario pendiente de integración</strong><p>El local aceptó la solicitud, pero aún no se puede enviar la confirmación del método de pago. No realices pagos. Cancela la reserva de prueba cuando termines.</p><button type="button" className="b3-ci-focus-secondary b3-ci-cancel-action" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}><X size={19}/> Cancelar reserva</button></div>}
                 <div className="b3-ci-buyflow-methods b3-ci-focus-methods">
                   {methods.map(m=><button key={m} type="button" disabled={m==='card'||busy}
                     className={method===m?'selected':''} aria-pressed={method===m}
@@ -724,7 +724,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                     </div>}
                   </div>}
                 </>)}
-                {session.kind==='reservation'&&<button type="button" className="b3-ci-focus-secondary" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}>Cancelar reserva</button>}
+                {session.kind==='reservation'&&<button type="button" className="b3-ci-focus-secondary b3-ci-cancel-action" disabled={busy} onClick={()=>{if(window.confirm('¿Cancelar esta reserva?'))cancel();}}><X size={19}/> Cancelar reserva</button>}
                 {paymentRemaining!==null&&<p className="b3-ci-focus-time"><Clock3 size={16}/>
                   Tiempo restante: {Math.floor(paymentRemaining/60)}:{String(paymentRemaining%60).padStart(2,'0')}</p>}
               </>}
@@ -770,7 +770,6 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <h2>{productsUnconfirmed?'No pudimos confirmar tu pedido':stableStatus[session.stage]}</h2>
                 <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
               </div>}
-              {session&&paymentScreen!=='verification'&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
               {canChat&&unread>0&&<p className="b3-chat-new-notice" role="status">¡El agente te ha enviado un mensaje!</p>}
               {canChat&&<button type="button" className={"b3-ci-focus-chat-open"+(unread?" has-unread":"")} onClick={()=>{setUnread(0);setChatOpen(true);}}>
                 <MessageCircle size={19}/> Conversar con el agente
