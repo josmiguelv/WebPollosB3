@@ -1,3 +1,5 @@
+> **Actualización 03/12/2026:** consultar [operación vigente](OPERACION_VIGENTE_20261203.md) para arquitectura, contratos actuales, QA y producción. El contenido siguiente conserva antecedentes históricos; las afirmaciones de integración pendiente, publicación inicial y ramas antiguas no describen necesariamente el estado actual. No usar instrucciones históricas para cambiar flags o contratos productivos.
+
 # Pagos de reservas: bloqueo de contrato verificado (2026-12-02)
 Integrador desplegado en Railway: commit 704d2567f14bba97e2cc532995cd1c845c873187 (rama feat/integrador-catalog-videos-optin-20261201). Consultado solo lectura. Android también documenta este bloqueo en docs/reservation-api-contract-gaps-20261126.md.
 
