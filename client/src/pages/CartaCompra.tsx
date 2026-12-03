@@ -79,6 +79,28 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const [method,setMethod]=useState<B3Method|null>(null);
   const [paymentPanel,setPaymentPanel]=useState<'methods'|'details'>('methods');
   const [chatOpen,setChatOpen]=useState(initialChat);
+  const [unread,setUnread]=useState(0);
+  const seenChat=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
+  const audioRef=useRef<AudioContext|null>(null);
+  useEffect(()=>{
+    const unlock=()=>{try{const ctx=audioRef.current??new AudioContext();audioRef.current=ctx;void ctx.resume().catch(()=>{});}catch{}};
+    window.addEventListener('pointerdown',unlock,{once:true});
+    return()=>{window.removeEventListener('pointerdown',unlock);void audioRef.current?.close().catch(()=>{});audioRef.current=null;};
+  },[]);
+  useEffect(()=>{
+    const key=session?.createKey||'';
+    const ids=(session?.messages||[]).map(m=>m.id);
+    const seen=seenChat.current;
+    if(seen.key!==key){seenChat.current={key,ids:new Set(ids)};setUnread(0);return;}
+    const fresh=ids.filter(id=>!seen.ids.has(id));
+    fresh.forEach(id=>seen.ids.add(id));
+    if(chatOpen){setUnread(0);return;}
+    if(!fresh.length||!key||session?.communicationClosed)return;
+    setUnread(n=>n+fresh.length);
+    if(document.visibilityState!=='visible')return;
+    try{navigator.vibrate?.(120);}catch{}
+    try{const ctx=audioRef.current;if(ctx?.state==='running'){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=740;gain.gain.setValueAtTime(.045,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.18);}}catch{}
+  },[session?.createKey,session?.messages,session?.communicationClosed,chatOpen]);
   const [cashAmount,setCashAmount]=useState('');
   const [cashExact,setCashExact]=useState(true);
   const [receipt,setReceipt]=useState<File|null>(null);
@@ -750,9 +772,9 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <p>{productsUnconfirmed?'Lo sentimos, en esta ocasión no podemos atender tu pedido. Te invitamos a revisar nuestra carta y elegir otras opciones.':'Esta solicitud ha terminado. Puedes preparar otro pedido.'}</p>
               </div>}
               {session&&<small className="b3-ci-focus-order-id">{storeName} · {publicOrderCode(session)||'Solicitud en proceso'}</small>}
-              {canChat&&<button type="button" className="b3-ci-focus-chat-open" onClick={()=>setChatOpen(true)}>
+              {canChat&&<button type="button" className={"b3-ci-focus-chat-open"+(unread?" has-unread":"")} onClick={()=>{setUnread(0);setChatOpen(true);}}>
                 <MessageCircle size={19}/> Conversar con el agente
-                {session?.messages?.length?<span>{session.messages.length} mensajes</span>:null}
+                {unread>0?<span role="status" className="b3-chat-unread">{unread} {unread===1?"nuevo":"nuevos"}</span>:null}
               </button>}
               {notice&&<p role="status" className="b3-ci-focus-notice">{notice}</p>}
               {error&&<div role="alert" className="b3-ci-buyflow-error">
