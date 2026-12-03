@@ -425,3 +425,7 @@
 .b3-ci-focus-chat-open.has-unread .b3-chat-unread{background:#fff;color:#a91d14!important;border-radius:999px;padding:4px 9px;font-weight:800;white-space:nowrap;}
 @keyframes b3-chat-pulse{50%{box-shadow:0 0 0 5px rgba(255,75,55,.24);}}
 @media(prefers-reduced-motion:reduce){.b3-ci-focus-chat-open.has-unread{animation:none;}}
+
+.b3-pay-qr-dialog{width:min(94vw,540px);max-width:94vw;box-sizing:border-box;}
+.b3-pay-qr-dialog > img{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:62dvh!important;object-fit:contain!important;margin:0 auto!important;}
+.b3-chat-new-notice{color:#ff6262!important;font-weight:700;text-align:center;margin:8px 0 0;}
