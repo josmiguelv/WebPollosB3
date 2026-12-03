@@ -53,3 +53,6 @@ Alcance exclusivamente Web QA. Producción, Android, Integrador, Administrador y
 
 ### Cierre técnico de limpieza
 Etapas 1–8 ejecutadas en QA con conservación de rutas alternativas y recursos oficiales. Pendiente etapa 9: prueba Chromium, PWA, historial y flujos de compra autorizados. No declarar certificación integral ni publicar producción hasta aprobar estas pruebas.
+
+## Aceptación funcional del usuario — 03/12/2026
+El usuario confirma expresamente las 12 pruebas funcionales de QA: splash, multimedia, orden de precios, recomendados y carrito, recojo, delivery, pagos, observaciones y referencias, chat e imágenes, historial y estados, encuesta e instalación PWA. Aceptación manual reportada por el usuario; no equivale a ejecución independiente del script Chromium ni a auditoría individual de pedidos históricos. Producción pendiente de autorización explícita.
