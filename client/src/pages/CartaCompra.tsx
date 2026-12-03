@@ -154,7 +154,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   const cash=cashBreakdown(paymentTotal,cashExact,cashAmount);
   const reservationPaymentBlocked=session?.kind==='reservation';
   const validReceipt=!!receipt&&['image/jpeg','image/png','image/webp'].includes(receipt.type)&&receipt.size>0&&receipt.size<=4*1024*1024;
-  const validDestination=!storeCheck.loading&&validSchedule&&(mode==='pickup'?!!store:
+  const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule&&(mode==='pickup'?!!store:
     availableDelivery&&address.trim().length>=6&&district.trim().length>=2&&!!coords);
   const contactParts=person.name.trim().replace(/\s+/g,' ').split(' ');
   const [contactAttempted,setContactAttempted]=useState(false);
@@ -285,6 +285,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     }finally{inFlight.current=false;setBusy(false);}
   };
   const locate=()=>{
+    if(mode!=='delivery'||storeCheck.loading||!availableDelivery||storeCheck.message)return;
     if(!navigator.geolocation){setGpsError('Tu navegador no admite ubicación GPS.');return;}
     const generation=++locationGeneration.current;
     setLocating(true);setError('');setGpsError('');setCoords(null);setGpsPoint(null);
@@ -300,7 +301,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
   };
   const confirmDeliveryLocation=()=>{
     setDeliveryAttempted(true);
-    if(!gpsPoint||locating||address.trim().length<6||district.trim().length<2)return;
+    if(!availableDelivery||storeCheck.loading||storeCheck.message||!gpsPoint||locating||address.trim().length<6||district.trim().length<2)return;
     setCoords({latitude:gpsPoint.latitude,longitude:gpsPoint.longitude});
     setError('');setGpsError('');
   };
@@ -488,8 +489,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 <label>Hora<input type="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
               </>}
             </div>
-            {storeCheck.loading?<p role="status">Consultando disponibilidad de las sedes…</p>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:mode==='delivery'&&!availableDelivery?<p role="status">Por el momento no podemos atender pedidos por delivery. Puedes consultar la opción de recojo en tienda.</p>:null}
-            {mode==='delivery'?<div className="b3-ci-buyflow-fields">
+            {storeCheck.loading?<p role="status">Consultando disponibilidad de las sedes…</p>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:null}
+            {mode==='delivery'?(storeCheck.loading||storeCheck.message?null:!availableDelivery?<div role="status" style={{display:'grid',gap:12,padding:16,border:'1px solid #ef3020',borderRadius:14,background:'#211716'}}>
+              <strong style={{display:'flex',alignItems:'center',gap:10}}><Truck size={24} color="#ff4938"/> Delivery no disponible</strong>
+              <p style={{margin:0}}>Por el momento no podemos atender pedidos por delivery. Puedes consultar la opción de recojo en tienda.</p>
+              <button type="button" onClick={()=>{locationGeneration.current++;setLocating(false);setGpsPoint(null);setCoords(null);setGpsError('');setError('');setMode('pickup');}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,minHeight:48,borderRadius:10,background:'#e92314',color:'#fff',border:0,fontWeight:700}}><Store size={20}/> Cambiar a recojo</button>
+            </div>:<div className="b3-ci-buyflow-fields">
               <div style={{display:'grid',gap:10,padding:14,borderRadius:14,border:'1px solid '+(coords?'#38794e':'#ef3020'),background:coords?'#14221a':'#211716'}}>
                 <div style={{display:'flex',gap:10,alignItems:'center'}}><MapPin size={26} color={coords?'#4ade80':'#ff4938'}/><div><strong>{coords?'Ubicación confirmada':gpsPoint?'Ubicación GPS obtenida':'Confirma tu ubicación'}</strong><p style={{margin:'5px 0',fontSize:13}}>{coords?'Tu dirección y punto GPS están confirmados por ti.':gpsPoint?'Completa la dirección y el distrito y confirma que corresponden al punto de entrega.':'Usa el GPS desde el lugar donde recibirás el pedido para calcular el costo de delivery.'}</p></div></div>
                 <button type="button" onClick={locate} disabled={locating} style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8,minHeight:48,borderRadius:10,background:coords?'transparent':'#e92314',color:'#fff',border:'1px solid '+(coords?'#38794e':'#e92314'),fontWeight:700}}>
@@ -508,7 +513,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
               {gpsPoint&&!coords&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating} style={{border:'1px solid #ff4938',borderRadius:10,minHeight:44,color:'#ff4938'}}>Confirmar dirección y ubicación</button>}
               <p style={{fontSize:13}}>La tarifa se calcula según el punto GPS. Verifica que corresponda a la dirección escrita.</p>
-            </div>:<div className="b3-ci-buyflow-fields">
+            </div>):<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
                 {stores.map(s=><option key={s.id} value={s.id} disabled={storeCheck.loading||!eligible(s)}>{s.name} — {storeStatus(s)}</option>)}
