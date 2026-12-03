@@ -14,7 +14,7 @@ const updated=pattern.test(current)?current.replace(pattern,entry):current.repla
 fs.writeFileSync(file,updated,{encoding:'utf8',mode:0o600});
 if(mode==='enable'){
  console.log('Pollos B3 QA activado para npm run dev (solo Vite).');
- console.log('Se ocultan los artículos demo y se usan productos oficiales del Integrador.');
+ console.log('Se usan únicamente productos oficiales del Integrador.');
  console.log('ATENCIÓN: crear pedidos enviará solicitudes reales. Usa autorización y un agente de pruebas.');
 }else console.log('Pollos B3 QA desactivado. Reinicia npm run dev.');
 console.log('Reinicia el servidor Vite para que tome la configuración.');
