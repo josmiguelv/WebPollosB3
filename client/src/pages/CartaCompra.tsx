@@ -284,18 +284,36 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       const saved=session?readWebOrder(session.createKey):readCheckoutSession();if(saved)displaySession(saved);
     }finally{inFlight.current=false;setBusy(false);}
   };
+  const reverseKey=String(import.meta.env.VITE_B3_GEOAPIFY_KEY||'').trim();
   const locate=()=>{
     if(mode!=='delivery'||storeCheck.loading||!availableDelivery||storeCheck.message)return;
     if(!navigator.geolocation){setGpsError('Tu navegador no admite ubicación GPS.');return;}
     const generation=++locationGeneration.current;
     setLocating(true);setError('');setGpsError('');setCoords(null);setGpsPoint(null);
-    navigator.geolocation.getCurrentPosition(pos=>{
+    navigator.geolocation.getCurrentPosition(async pos=>{
       if(generation!==locationGeneration.current)return;
       setLocating(false);
       if(!Number.isFinite(pos.coords.latitude)||!Number.isFinite(pos.coords.longitude)||!Number.isFinite(pos.coords.accuracy)||pos.coords.accuracy>100){
         setGpsError('La ubicación es poco precisa. Activa la ubicación precisa y vuelve a intentar desde el punto de entrega.');return;
       }
       setGpsPoint({latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy});
+      setAddress('');setDistrict('');
+      if(!reverseKey){setGpsError('GPS obtenido. La búsqueda automática aún no está habilitada; completa tu dirección y distrito.');return;}
+      setLocating(true);
+      try{
+        const query=new URLSearchParams({lat:String(pos.coords.latitude),lon:String(pos.coords.longitude),format:'json',lang:'es',limit:'1',apiKey:reverseKey});
+        const response=await fetch('https://api.geoapify.com/v1/geocode/reverse?'+query,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'strict-origin-when-cross-origin'});
+        if(!response.ok)throw Error('reverse unavailable');
+        const result=(await response.json()).results?.[0];
+        if(generation!==locationGeneration.current)return;
+        if(!result||result.country_code!=='pe')throw Error('address unavailable');
+        const street=typeof result.street==='string'?result.street:'';
+        const number=typeof result.housenumber==='string'?result.housenumber:'';
+        const districtName=[result.district,result.city,result.suburb].find(v=>typeof v==='string'&&v.trim()&&v.toLowerCase()!=='lima')||'';
+        setAddress([street,number].filter(Boolean).join(' '));setDistrict(districtName);
+        if(!street||!number||!districtName)setGpsError('Dirección aproximada. Completa los datos que faltan y verifica el punto de entrega.');
+      }catch{if(generation===locationGeneration.current)setGpsError('No pudimos encontrar tu dirección automáticamente. Puedes completarla manualmente.');}
+      finally{if(generation===locationGeneration.current)setLocating(false);}
     },err=>{if(generation!==locationGeneration.current)return;setLocating(false);setGpsError(err.code===1?'Permite el acceso a tu ubicación en el navegador y vuelve a intentar.':'No pudimos obtener tu ubicación. Activa el GPS y vuelve a intentar.');},
     {enableHighAccuracy:true,timeout:20000,maximumAge:0});
   };
@@ -501,14 +519,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   {locating?<span className="b3-ci-wait-spinner" aria-hidden="true"/>:<LocateFixed size={19}/>}
                   {locating?'Obteniendo ubicación…':gpsPoint?'Cambiar ubicación GPS':'Usar mi ubicación GPS'}
                 </button>
+                {reverseKey&&<small>Al usar GPS, tus coordenadas se consultan con <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> y datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> para sugerir tu dirección.</small>}
                 {gpsError&&<small role="alert" style={{color:'#ff7768'}}>{gpsError}</small>}
                 {gpsPoint&&<small>Precisión aproximada: {Math.round(gpsPoint.accuracy)} m. <a style={{color:'#fff',textDecoration:'underline'}} href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(gpsPoint.latitude+','+gpsPoint.longitude)} target="_blank" rel="noopener noreferrer">Ver punto en el mapa</a></small>}
               </div>
               <label>Dirección *<input autoComplete="street-address" value={address} aria-invalid={deliveryAttempted&&address.trim().length<6}
-                onChange={e=>{setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/>
                 {deliveryAttempted&&address.trim().length<6&&<small role="alert" style={{color:'#ff4938'}}>Completa la calle y número de entrega.</small>}</label>
               <label>Distrito *<input autoComplete="address-level2" value={district} aria-invalid={deliveryAttempted&&district.trim().length<2}
-                onChange={e=>{setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/>
                 {deliveryAttempted&&district.trim().length<2&&<small role="alert" style={{color:'#ff4938'}}>Ingresa tu distrito.</small>}</label>
               <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
               {gpsPoint&&!coords&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating} style={{border:'1px solid #ff4938',borderRadius:10,minHeight:44,color:'#ff4938'}}>Confirmar dirección y ubicación</button>}
