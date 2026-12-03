@@ -118,12 +118,13 @@ export function clearFinishedWebSession(){
 export function hasActiveWebSession(){return !!readCheckoutSession();}
 async function request(path:string,opts:{
  method?:'GET'|'POST';body?:unknown;accessKey?:string;idempotencyKey?:string;
- signal?:AbortSignal;raw?:Blob;contentType?:string;
+ signal?:AbortSignal;raw?:Blob;contentType?:string;chatImage?:boolean;
 }={}):Promise<Record<string,unknown>>{
  const headers:Record<string,string>={Accept:'application/json'};
  if(opts.accessKey)headers['X-Order-Access-Key']=opts.accessKey;
  if(opts.idempotencyKey)headers['Idempotency-Key']=opts.idempotencyKey;
  if(opts.body!==undefined)headers['Content-Type']='application/json';
+ if(opts.chatImage)headers['X-Chat-Image-Text']='Imagen adjunta';
  if(opts.raw)headers['Content-Type']=opts.contentType||opts.raw.type;
  let result:Response;
  try{
@@ -515,6 +516,18 @@ export async function sendWebOrderMessage(s:B3WebSession,text:string):Promise<B3
   accessKey:s.accessKey,idempotencyKey:key});
  if(response.delivered!==true||response.type!=='TEXT')throw Error('El mensaje no fue confirmado.');
  s.outgoing=[...(s.outgoing||[]),{id:key,text:bodyText,createdAt:new Date().toISOString()}].slice(-100);
+ return saveWebSession(s);
+}
+export async function sendWebOrderImage(s:B3WebSession,file:File,key:string):Promise<B3WebSession>{
+ ensureEnabled();
+ if(s.kind!=='immediate'||!s.interactionId||s.communicationClosed||!['APPROVED','PAYMENT_PENDING','AWAITING_VERIFICATION','CONFIRMED'].includes(s.stage))throw Error('El chat no está habilitado.');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<12||file.size>5*1024*1024)throw Error('Selecciona una imagen JPG, PNG o WebP de hasta 5 MB.');
+ const params=new URLSearchParams({appId:s.appId,storeId:s.storeId});
+ const response=await request('/interactions/'+s.interactionId+'/chat-image?'+params,{method:'POST',raw:file,contentType:'application/octet-stream',chatImage:true,accessKey:s.accessKey,idempotencyKey:key,signal:AbortSignal.timeout(55000)});
+ if(response.interactionId!==s.interactionId||response.delivered!==true||response.type!=='IMAGE'||typeof response.messageId!=='string'||typeof response.imageId!=='string')throw Error('No se confirmó el envío de la imagen.');
+ const current=readWebOrder(s.createKey);
+ if(current?.interactionId===s.interactionId)Object.assign(s,current);
+ if(!(s.outgoing||[]).some(m=>m.id===key))s.outgoing=[...(s.outgoing||[]),{id:key,text:'Imagen adjunta',createdAt:new Date().toISOString()}].slice(-100);
  return saveWebSession(s);
 }
 const deliveredClosesInFlight=new Map<string,Promise<B3WebSession>>();
