@@ -1,3 +1,5 @@
+> **Actualización 03/12/2026:** consultar [operación vigente](OPERACION_VIGENTE_20261203.md) para arquitectura, contratos actuales, QA y producción. El contenido siguiente conserva antecedentes históricos; las afirmaciones de integración pendiente, publicación inicial y ramas antiguas no describen necesariamente el estado actual. No usar instrucciones históricas para cambiar flags o contratos productivos.
+
 # QA de depuración progresiva — Pollos B3
 Fecha: 2026-12-02. Base estable: 8e0056b67af29630e5f77b8de0f70a2d7a3850c0.
 Rama: qa/b3-cleanup-progressive-20261202.
