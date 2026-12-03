@@ -11,7 +11,10 @@ export function GlobalOrderTracking(){
  let stopped=false,busy=false,timer:number|undefined,hide:number|undefined;
  const previous=new Map(listWebOrders().map(s=>[s.createKey,s.stage+':'+deliveryProgress(s)]));
  const sync=()=>{
-  for(const s of listWebOrders()){
+  const orders=listWebOrders();
+  const keys=new Set(orders.map(s=>s.createKey));
+  for(const key of previous.keys())if(!keys.has(key))previous.delete(key);
+  for(const s of orders){
    const next=s.stage+':'+deliveryProgress(s),old=previous.get(s.createKey);
    previous.set(s.createKey,next);
    if(old&&old!==next){
@@ -21,15 +24,16 @@ export function GlobalOrderTracking(){
     if(s.stage==='DELIVERED'&&!checkoutPollingKeys.has(s.createKey))setDelivered(s);
    }
   }
-  if(!busy){window.clearTimeout(timer);timer=undefined;if(document.visibilityState==='visible'&&listWebOrders().some(s=>isTrackableWebOrder(s)&&!!(s.interactionId||s.reservationId)&&!checkoutPollingKeys.has(s.createKey)))timer=window.setTimeout(()=>void poll(),15000);}
+  if(!busy){window.clearTimeout(timer);timer=undefined;if(document.visibilityState==='visible'&&orders.some(s=>isTrackableWebOrder(s)&&!!(s.interactionId||s.reservationId)&&!checkoutPollingKeys.has(s.createKey)))timer=window.setTimeout(()=>void poll(),15000);}
  };
  const poll=async()=>{
   if(stopped||busy||document.visibilityState!=='visible')return;
   busy=true;
   try{for(const s of listWebOrders().filter(isTrackableWebOrder)){
-   if(stopped||checkoutPollingKeys.has(s.createKey)||!(s.interactionId||s.reservationId))continue;
+   if(stopped||document.visibilityState!=='visible')break;
+   if(checkoutPollingKeys.has(s.createKey)||!(s.interactionId||s.reservationId))continue;
    try{const r=s.kind==='reservation'?await pollWebReservation(s):await pollImmediateWebOrder(s);
-   if(checkoutPollingKeys.has(s.createKey))continue;
+   if(stopped||checkoutPollingKeys.has(s.createKey))continue;
    if(r.kind==='immediate'&&r.stage==='CONFIRMED'&&!r.communicationClosed&&r.messages?.some(m=>['entregado','pedido entregado'].includes(m.text.toLocaleLowerCase('es-PE').trim().replace(/[.!]+$/,'').trim())))await closeDeliveredWebOrder(r);
    if(r.kind==='immediate'&&r.stage==='PAYMENT_PENDING')await readWebPaymentWindow(r);
    }catch{}
