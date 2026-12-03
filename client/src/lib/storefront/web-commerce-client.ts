@@ -515,3 +515,20 @@ export async function closeDeliveredWebOrder(s:B3WebSession):Promise<B3WebSessio
  s.stage='DELIVERED';
  return saveWebSession(s);
 }
+
+export function deliveryProgress(s:B3WebSession){
+ if(s.stage==='DELIVERED')return 3;
+ if(s.stage!=='CONFIRMED')return 0;
+ let progress=1;
+ for(const m of s.messages||[]){
+  const t=m.text.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!]+$/,'').trim();
+  if(['en preparacion','preparacion','preparando','pedido en preparacion'].includes(t))progress=Math.max(progress,2);
+  if(['en despacho','despacho','despachado','en camino','listo para recojo','pedido listo para recojo','salio a reparto','pedido en despacho'].includes(t))progress=Math.max(progress,2.5);
+ }
+ return progress;
+}
+export async function submitDeliveredSurvey(s:B3WebSession,rating:number,tags:string[],comment:string){
+ if(s.stage!=='DELIVERED'||!s.communicationClosed||!s.interactionId)throw Error('La entrega aún no está confirmada.');
+ const result=await request('/orders/'+s.interactionId+'/survey',{method:'POST',accessKey:s.accessKey,idempotencyKey:s.createKey,body:{appId:s.appId,storeId:s.storeId,rating,tags,comment}});
+ if(result.stored!==true||result.interactionId!==s.interactionId)throw Error('No se confirmó el registro de tu encuesta.');
+}
