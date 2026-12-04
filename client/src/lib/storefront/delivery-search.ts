@@ -1,15 +1,14 @@
 import {useEffect,useRef,useState} from 'react';
-type Suggestion={id:string;text:string};
-export function useDeliverySearch(active:boolean,input:string,onSelect:(p:{latitude:number;longitude:number;address:string;district:string})=>void){
+type Suggestion={id:string;text:string;latitude:number;longitude:number;address:string;district:string};
+export function useDeliverySearch(active:boolean,input:string,onSelect:(p:{latitude:number;longitude:number;address:string;district:string})=>void,geoKey:string,bias?:{latitude:number;longitude:number}){
  const [config,setConfig]=useState<{search:boolean;embedKey:string|null}>({search:false,embedKey:null});
  const [suggestions,setSuggestions]=useState<Suggestion[]>([]);
  const [error,setError]=useState('');
  const [loading,setLoading]=useState(false);
  const [editing,setEditing]=useState(false);
- const token=useRef<string|null>(null);
  const generation=useRef(0);
  const request=useRef<AbortController|null>(null);
- function reset(){generation.current++;request.current?.abort();token.current=null;setEditing(false);setSuggestions([]);setLoading(false);setError('');}
+ function reset(){generation.current++;request.current?.abort();setEditing(false);setSuggestions([]);setLoading(false);setError('');}
  const [configStatus,setConfigStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
  const [configRetry,setConfigRetry]=useState(0);
  const reloadConfig=()=>setConfigRetry(n=>n+1);
@@ -37,18 +36,26 @@ export function useDeliverySearch(active:boolean,input:string,onSelect:(p:{latit
  return()=>{stopped=true;clearTimeout(timer);controller?.abort();request.current?.abort();generation.current++;};
  },[active,configRetry]);
  useEffect(()=>{
- if(!active||!editing||!config.search||input.trim().length<4){setSuggestions([]);return;}
+ if(!active||!editing||!geoKey||input.trim().length<4){setSuggestions([]);setLoading(false);return;}
  const g=++generation.current,c=new AbortController();request.current?.abort();request.current=c;
- const timer=setTimeout(async()=>{setLoading(true);setError('');try{
- const r=await fetch('/api/b3-maps/autocomplete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input,token:token.current}),signal:c.signal,cache:'no-store'});
- const x=await r.json();if(g!==generation.current||c.signal.aborted)return;if(!r.ok)throw Error(x.error||'Búsqueda no disponible');
- token.current=x.token;setSuggestions(Array.isArray(x.suggestions)?x.suggestions:[]);
- }catch(e){if(g===generation.current&&!c.signal.aborted){setError(e instanceof Error?e.message:'Búsqueda no disponible');setSuggestions([]);}}finally{if(g===generation.current&&!c.signal.aborted)setLoading(false);}},700);
+ const timer=setTimeout(async()=>{setLoading(true);setError('');const timeout=setTimeout(()=>c.abort(),8000);try{
+ const params=new URLSearchParams({text:input.trim(),format:'json',lang:'es',filter:'countrycode:pe',limit:'5',apiKey:geoKey});
+ if(bias)params.set('bias','proximity:'+bias.longitude+','+bias.latitude);
+ const r=await fetch('https://api.geoapify.com/v1/geocode/autocomplete?'+params,{signal:c.signal,cache:'no-store'});
+ if(!r.ok)throw Error('No pudimos buscar direcciones. Usa tu ubicación o intenta nuevamente.');
+ const x=await r.json();if(g!==generation.current||c.signal.aborted)return;
+ const rows=Array.isArray(x.results)?x.results:[];
+ const next:Suggestion[]=rows.flatMap((p:Record<string,unknown>,i:number)=>{
+ if(p.country_code!=='pe'||typeof p.lat!=='number'||typeof p.lon!=='number'||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180||typeof p.formatted!=='string'||!['building','street','amenity'].includes(String(p.result_type)))return [];
+ const address=[p.street,p.housenumber].filter(z=>typeof z==='string'&&z.trim()).join(' ')||String(p.address_line1||p.formatted);
+ const district=[p.district,p.suburb,p.city].find(z=>typeof z==='string'&&z.trim()&&z.toLowerCase()!=='lima');
+ return [{id:String(p.place_id||i),text:p.formatted,latitude:p.lat,longitude:p.lon,address,district:typeof district==='string'?district:''}];
+ });
+ setSuggestions(next);if(!next.length)setError('No encontramos una dirección precisa. Agrega calle, número y distrito o usa tu ubicación.');
+ }catch{if(g===generation.current){setError('No pudimos buscar direcciones. Usa tu ubicación o intenta nuevamente.');setSuggestions([]);}}finally{clearTimeout(timeout);if(g===generation.current)setLoading(false);}},700);
  return()=>{clearTimeout(timer);c.abort();};
- },[active,editing,input,config.search]);
- async function select(id:string){const g=++generation.current;request.current?.abort();const c=new AbortController();request.current=c;setEditing(false);setSuggestions([]);setLoading(true);setError('');
- try{const r=await fetch('/api/b3-maps/details',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,token:token.current}),signal:c.signal,cache:'no-store'});const x=await r.json();if(g!==generation.current||c.signal.aborted)return;if(!r.ok||!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude))throw Error(x.error||'Dirección no disponible');onSelect(x);}
- catch(e){if(g===generation.current&&!c.signal.aborted)setError(e instanceof Error?e.message:'Dirección no disponible');}finally{if(g===generation.current){token.current=null;setLoading(false);}}}
- function edit(){generation.current++;request.current?.abort();setLoading(false);setSuggestions([]);setEditing(true);}
- return {config,configStatus,reloadConfig,suggestions,error,loading,select,edit,reset};
+ },[active,editing,input,geoKey,bias?.latitude,bias?.longitude]);
+ function select(id:string){const point=suggestions.find(s=>s.id===id);if(!point)return;reset();onSelect(point);}
+ function edit(){generation.current++;request.current?.abort();setLoading(false);setSuggestions([]);setError('');setEditing(true);}
+ return {config,configStatus,reloadConfig,suggestions,error,loading,select,edit,reset,searchEnabled:!!geoKey};
 }

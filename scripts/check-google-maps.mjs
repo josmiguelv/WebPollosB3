@@ -32,3 +32,6 @@ console.log('PASS: Google Maps QA offline quota persistence, Lima day/month boun
 assert.ok(hook.includes('configStatus')&&hook.includes('attempt<2')&&hook.includes('if(!r.ok)')&&hook.includes('reloadConfig'));
 assert.ok(view.includes("useDeliverySearch(step==='delivery'&&mode==='delivery',")&&view.includes('Reintentar mapa')&&view.includes('Cargando mapa…'));
 assert.ok(server.includes("Embed configuration:")&&server.includes("embedValue")&&view.includes('referrerPolicy="no-referrer-when-downgrade"'));
+
+assert.ok(hook.includes('api.geoapify.com/v1/geocode/autocomplete')&&hook.includes('filter:\'countrycode:pe\'')&&!hook.includes("fetch('/api/b3-maps/details'"));
+assert.ok(view.includes('language=es&region=pe')&&view.includes('Buscar otra dirección sin GPS')&&view.includes('accuracy:null'));

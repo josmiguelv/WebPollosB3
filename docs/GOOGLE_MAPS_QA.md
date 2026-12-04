@@ -6,3 +6,6 @@ Use dedicated b3-places-qa service account in pollos-b3-maps, least privilege, S
 
 ## Embed recovery QA
 Map config fetch no longer depends on agent availability polling; up to 3 attempts, timeout and visible status; retry button, GPS and external map fallback remain. Embed uses documented view mode with coordinate center (no pin); external link retains exact point. Runtime reports only valid-format status, never key contents. No Places activation. Real browser and Google restriction validation remain pending.
+
+## QA Geoapify manual address
+Reuse current public Geoapify key for direct autocomplete (700 ms debounce, cancel/stale protection, Peru country filter, live store proximity, max 5 results, precise types only). Results include coordinates; no additional Google Places details call. GPS stays available. Manual selection uses null accuracy. Map view in Spanish, external link only if map unavailable. Map is a centered view, not a guaranteed exact marker. Free Geoapify quota shared with existing reverse requests; browser requests do not use SQLite Google quota and provider restrictions/usage need verification before production. No real requests tested by developer.
