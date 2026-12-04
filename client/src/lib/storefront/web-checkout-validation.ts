@@ -5,6 +5,7 @@ import { POLLOS_B3_APP_ID } from './mobile-config-adapter';
 import { getB3MobileApiBase } from './api-base';
 import { loadMobileConfig } from './mobile-config';
 import { storeCanReceive, storeModeEnabled } from './store-reception';
+import { minimumWebDeliveryFee } from './delivery-minimum';
 
 export type CheckoutMode = 'delivery' | 'pickup';
 export type CheckoutQuote = {
@@ -117,7 +118,7 @@ export async function validateWebCheckout(input: {
   if(!paymentMethods.some(m=>['Yape','Plin','Efectivo'].includes(m)))throw Error('La sede no tiene medios de pago utilizables publicados.');
   return {
     storeId, storeName: typeof raw.storeName === 'string' ? raw.storeName : store.name,
-    mode: input.mode, deliveryFeePen: fee, revision: checked.revision, paymentMethods,
+    mode: input.mode, deliveryFeePen: minimumWebDeliveryFee(fee,input.mode,raw.routeDistanceKm,store.deliveryPricingMode,store.deliveryRatePerKmPen), revision: checked.revision, paymentMethods,
     agentCheckedAt: Date.now(),
   };
 }
