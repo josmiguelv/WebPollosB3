@@ -90,3 +90,7 @@ assert.ok(checkout.includes('return savePolledWebOrder(s);'),'El rechazo detecta
 assert.ok(view.includes('No pudimos confirmar tu pedido'),'Mensaje amigable del rechazo');
 
 assert.ok(view.includes('coords,name:person.name,phone:person.phone,email:person.email,note:person.note}')&&reservations.includes('email:input.email,note:input.note'), 'Observaciones llegan al pedido programado de recojo y delivery');
+
+assert.ok(view.includes("setDeliveryError(")&&view.includes('ref={deliveryErrorRef} role="alert"')&&view.includes('Estás fuera de nuestra zona de delivery'),'Respuesta visible de cobertura en entrega');
+assert.ok(view.indexOf('ref={deliveryErrorRef} role="alert"')<view.indexOf('onClick={confirmDeliveryLocation}'),'Aviso junto a confirmar dirección');
+assert.ok(view.includes("setCoords(null);setQuote(null);setReservationQuote(null);setValidatedKey('')"),'Cotización inválida no puede continuar');
