@@ -1,6 +1,30 @@
-import fs from 'node:fs';import assert from 'node:assert/strict';
+import fs from 'node:fs';import assert from 'node:assert/strict';import os from 'node:os';import path from 'node:path';
+import {openLedger,reserve,limits} from '../server/b3-maps-ledger.mjs';
+import {serviceCredentials,tokenProvider} from '../server/b3-maps-auth.mjs';
+import {generateKeyPairSync} from 'node:crypto';
 const server=fs.readFileSync('server/b3-maps.mjs','utf8');const view=fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8');const hook=fs.readFileSync('client/src/lib/storefront/delivery-search.ts','utf8');
-for(const s of ['BEGIN IMMEDIATE','RAILWAY_VOLUME_MOUNT_PATH','[250,7750]','[200,6200]','B3_GOOGLE_PLACES_ENABLED','location,formattedAddress,addressComponents'])assert.ok(server.includes(s));
+for(const x of ['RAILWAY_VOLUME_MOUNT_PATH','/proc/self/mountinfo','B3_GOOGLE_PLACES_ENABLED','location,formattedAddress,addressComponents','B3_MAPS_QA_ONLY','X-Goog-User-Project'])assert.ok(server.includes(x));
+assert.ok(!server.includes('X-Goog-Api-Key'));
 assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/place')&&view.includes('setGpsPoint(null);search.edit()'));
-assert.ok(hook.includes('},700)')&&!hook.includes('GOOGLE_PLACES_SERVER_KEY'));
-console.log('PASS: Google Maps QA wiring and fail-closed guards (static)');
+assert.ok(hook.includes('},700)')&&!hook.includes('GOOGLE_PLACES_SERVICE_ACCOUNT_JSON'));
+assert.deepEqual(limits,{autocomplete:[250,7750],details:[200,6200]});
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'b3-maps-'));const file=path.join(tmp,'ledger.sqlite');
+try{
+ let db=openLedger(file);const d=new Date('2026-12-04T20:00:00Z');
+ for(let i=0;i<250;i++)assert.equal(reserve(db,'autocomplete',d),true);
+ assert.equal(reserve(db,'autocomplete',d),false);
+ for(let i=0;i<200;i++)assert.equal(reserve(db,'details',d),true);
+ assert.equal(reserve(db,'details',d),false);
+ db.close();db=openLedger(file);assert.equal(reserve(db,'autocomplete',d),false);assert.equal(reserve(db,'details',d),false);
+ assert.equal(reserve(db,'autocomplete',new Date('2026-12-05T04:59:59Z')),false);
+ assert.equal(reserve(db,'autocomplete',new Date('2026-12-05T05:00:00Z')),true);
+ db.prepare("UPDATE usage SET n=7750 WHERE bucket='2026-12' AND kind='autocomplete'").run();
+ assert.equal(reserve(db,'autocomplete',new Date('2026-12-06T20:00:00Z')),false);
+ assert.equal(reserve(db,'autocomplete',new Date('2027-01-01T05:00:00Z')),true);db.close();
+}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const fake={type:'service_account',project_id:'pollos-b3-maps',client_email:'b3-places-qa@pollos-b3-maps.iam.gserviceaccount.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})};
+assert.equal(serviceCredentials(JSON.stringify({...fake,project_id:'other'})),null);
+let calls=0;const provider=tokenProvider(serviceCredentials(JSON.stringify(fake)),async(url,o)=>{calls++;assert.equal(url,'https://oauth2.googleapis.com/token');const payload=JSON.parse(Buffer.from(o.body.get('assertion').split('.')[1],'base64url'));assert.ok(payload.scope.includes('places.autocomplete')&&payload.scope.includes('places.details'));return {ok:true,json:async()=>({access_token:'test-only',expires_in:3600})};});
+assert.deepEqual(await Promise.all([provider(),provider()]),['test-only','test-only']);assert.equal(await provider(),'test-only');assert.equal(calls,1);
+console.log('PASS: Google Maps QA offline quota persistence, Lima day/month boundaries, OAuth scope and token reuse');
