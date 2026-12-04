@@ -7,6 +7,7 @@ import { getB3MobileApiBase } from './api-base';
 import { canReserveAt, storeModeEnabled, reservationTime } from './store-reception';
 import { loadMobileConfig } from './mobile-config';
 import { checkStoreAgent } from './web-checkout-validation';
+import { minimumWebDeliveryFee } from './delivery-minimum';
 import type { B3Mode, B3Method, B3WebSession, B3Stage } from './web-commerce-client';
 import { saveWebSession, prepareImmediateWebOrder } from './web-commerce-client';
 
@@ -89,7 +90,7 @@ export async function quoteWebReservation(input:{
     !await checkStoreAgent(store.id)||!canReserveAt(store,input.date,input.time))
    throw Error('La sede, el horario o el agente ya no están disponibles para la reserva.');
  if(!quote.paymentMethods.some(m=>m!=='card'))throw Error('No hay medios de pago utilizables para la reserva.');
- return quote;
+ return {...quote,deliveryFeePen:minimumWebDeliveryFee(quote.deliveryFeePen,input.mode,response.routeDistanceKm,store.deliveryPricingMode,store.deliveryRatePerKmPen)};
 }
 export function prepareWebReservation(input:{
  data:B3Catalog;cart:CartItem[];quote:ReservationQuote;mode:B3Mode;
