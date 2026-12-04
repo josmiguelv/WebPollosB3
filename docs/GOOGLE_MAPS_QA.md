@@ -3,3 +3,6 @@ No external calls unless explicitly enabled with private runtime key and persist
 
 ## OAuth and quota QA
 Use dedicated b3-places-qa service account in pollos-b3-maps, least privilege, Service Usage Consumer only if required; no owner/editor, no API key fallback. Store service account JSON only as private runtime variable GOOGLE_PLACES_SERVICE_ACCOUNT_JSON. OAuth short-lived tokens use two Places scopes. QA-only gate B3_MAPS_QA_ONLY=true. Keep B3_GOOGLE_PLACES_ENABLED=false until real mounted /data ledger and credentials verified. Do not independently enable production; allocate/shared quota first. Offline build tests cover SQLite persistence, day/month boundaries and simulated OAuth token. Privacy disclosure updated in QA draft; review before real traffic. No real API calls or credentials created here. Volume incurs Railway storage usage; do not provision without cost approval.
+
+## Embed recovery QA
+Map config fetch no longer depends on agent availability polling; up to 3 attempts, timeout and visible status; retry button, GPS and external map fallback remain. Embed uses documented view mode with coordinate center (no pin); external link retains exact point. Runtime reports only valid-format status, never key contents. No Places activation. Real browser and Google restriction validation remain pending.

@@ -5,7 +5,7 @@ import {generateKeyPairSync} from 'node:crypto';
 const server=fs.readFileSync('server/b3-maps.mjs','utf8');const view=fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8');const hook=fs.readFileSync('client/src/lib/storefront/delivery-search.ts','utf8');
 for(const x of ['RAILWAY_VOLUME_MOUNT_PATH','/proc/self/mountinfo','B3_GOOGLE_PLACES_ENABLED','location,formattedAddress,addressComponents','B3_MAPS_QA_ONLY','X-Goog-User-Project'])assert.ok(server.includes(x));
 assert.ok(!server.includes('X-Goog-Api-Key'));
-assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/place')&&view.includes('setGpsPoint(null);search.edit()'));
+assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/view')&&view.includes('setGpsPoint(null);search.edit()'));
 assert.ok(hook.includes('},700)')&&!hook.includes('GOOGLE_PLACES_SERVICE_ACCOUNT_JSON'));
 assert.deepEqual(limits,{autocomplete:[250,7750],details:[200,6200]});
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'b3-maps-'));const file=path.join(tmp,'ledger.sqlite');
@@ -28,3 +28,7 @@ assert.equal(serviceCredentials(JSON.stringify({...fake,project_id:'other'})),nu
 let calls=0;const provider=tokenProvider(serviceCredentials(JSON.stringify(fake)),async(url,o)=>{calls++;assert.equal(url,'https://oauth2.googleapis.com/token');const payload=JSON.parse(Buffer.from(o.body.get('assertion').split('.')[1],'base64url'));assert.ok(payload.scope.includes('places.autocomplete')&&payload.scope.includes('places.details'));return {ok:true,json:async()=>({access_token:'test-only',expires_in:3600})};});
 assert.deepEqual(await Promise.all([provider(),provider()]),['test-only','test-only']);assert.equal(await provider(),'test-only');assert.equal(calls,1);
 console.log('PASS: Google Maps QA offline quota persistence, Lima day/month boundaries, OAuth scope and token reuse');
+
+assert.ok(hook.includes('configStatus')&&hook.includes('attempt<2')&&hook.includes('if(!r.ok)')&&hook.includes('reloadConfig'));
+assert.ok(view.includes("useDeliverySearch(step==='delivery'&&mode==='delivery',")&&view.includes('Reintentar mapa')&&view.includes('Cargando mapa…'));
+assert.ok(server.includes("Embed configuration:")&&server.includes("embedValue")&&view.includes('referrerPolicy="no-referrer-when-downgrade"'));

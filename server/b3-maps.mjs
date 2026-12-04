@@ -6,7 +6,9 @@ import { randomUUID } from 'node:crypto';
 const enabled=process.env.B3_GOOGLE_PLACES_ENABLED==='true';
 const credentials=serviceCredentials(process.env.GOOGLE_PLACES_SERVICE_ACCOUNT_JSON);
 const accessToken=credentials?tokenProvider(credentials):null;
-const embed=process.env.GOOGLE_MAPS_EMBED_KEY||'';
+const embedValue=(process.env.GOOGLE_MAPS_EMBED_KEY||'').trim();
+const embed=/^AIza[0-9A-Za-z_-]{35}$/.test(embedValue)?embedValue:null;
+console.info('[B3 maps] Embed configuration:',embed?'configured':'missing or invalid format');
 const dir=process.env.B3_MAPS_DATA_DIR||'/data/b3-maps';
 let db=null;
 // A real Railway mounted volume is required even while preparing disabled QA.
