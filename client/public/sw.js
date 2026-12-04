@@ -25,6 +25,8 @@ self.addEventListener('fetch',event=>{
  if(request.headers.has('Range')||request.headers.has('Authorization'))return;
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
+ // Legal documents are independent of the SPA shell and must not poison /carta.
+ if(/^\/(?:privacidad|eliminar-cuenta)\/?$/.test(url.pathname)||url.pathname.startsWith('/legal/'))return;
  if(API_PREFIXES.some(prefix=>url.pathname===prefix||url.pathname.startsWith(prefix+'/')))return;
  // Temporary order resources and signed receipt/image URLs must never be cached.
  if(/(?:payment-receipt|interactions|reservations|order-access|auth)/i.test(url.pathname))return;
