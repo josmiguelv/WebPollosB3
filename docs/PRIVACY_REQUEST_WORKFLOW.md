@@ -1,10 +1,17 @@
-# Protocolo interno Pollos B3 — revisión 03/12/2026
-INTEGRA B2G acepta gestión operativa por confirmación del usuario. Canal soporte@integra-b2g.com. Procedimiento manual propuesto, no certificado. No ejecutar cambios en otros sistemas con esta tarea.
-1. Recibir correo real, registrar código interno, fecha, categoría, contacto y operador autorizado; no guardar PII en GitHub. Acusar recepción objetivo 1 día hábil.
-2. Verificar identidad proporcionalmente (cuenta Google, teléfono no autenticado o invitado). No pedir contraseñas, OTP ni datos bancarios. No revelar si existe una cuenta ajena.
-3. Identificar tenant/app y cuenta o pedido; revisar pedidos activos, obligaciones y alcance. Obtener autorización jurídica y técnica correspondiente. No cruzar tenants.
-4. Administrador autorizado Firebase: identificar UID, revocar acceso y eliminar cuenta de la aplicación, no Google personal; verificar inexistencia. Revisar tokens y suscripción promocional.
-5. Integrador: identificar registros por tenant/app/interacción y vínculos de imágenes, encuestas y pedidos; evaluar supresión/anonimización, integridad referencial y obligaciones. No borrar product_images por coincidencia aproximada.
-6. TU VERSO: identificar contactos, interacciones, mensajes, adjuntos y referencias; distinguir retención de conversaciones de eliminación de identidad. Escalar cualquier operación no disponible. No modificar configuración.
-7. Documentar resultado por sistema, copias, excepciones, plazo legal y respuesta al titular. Objetivo interno de tramitación 5 días hábiles después de verificación, no garantía pública. Registrar evidencia mínima en expediente seguro.
-8. Prueba con identidad sintética: envío y recepción correo, verificación, eliminación Firebase, trazado y supresión autorizada de copias, acceso revocado, no afectación de otro tenant, confirmación final. No se ha realizado la prueba integral; no certificar Google Play.
+# Protocolo de solicitudes de privacidad — Pollos B3
+
+Responsable: INTEGRA B2G (CORPORACION INTEGRAL DE SERVICIOS Y BIENES S.A.C., RUC 20614767597). Canal: soporte@integra-b2g.com. Procedimiento manual aprobado; **no certificado hasta completar la prueba controlada**.
+
+Plazos (DS 016-2024-JUS): acceso 20 días hábiles; rectificación, cancelación y oposición 10 días hábiles; prórroga única por plazo igual, justificada antes del vencimiento.
+
+1. Registrar código interno, fecha, tipo y operador (sin datos personales en GitHub).
+2. Verificar identidad de forma proporcional; nunca pedir contraseñas, OTP ni datos bancarios.
+3. Identificar: Firebase (UID por correo), TU VERSO (contacto por teléfono, solo tenant Pollos B3), Integrador (`interaction_id`).
+4. Revisar pedidos activos y retenciones por reclamo.
+5. Firebase: eliminar usuario (no afecta la cuenta personal de Google).
+6. Integrador: imágenes (`product_images`), encuestas, seguimientos/token FCM, pedidos programados y validaciones del usuario, en una transacción filtrada por tenant y app.
+7. TU VERSO: contacto, conversaciones, mensajes, formularios y archivos en `/data`, filtrado por tenant, con revisión de un segundo operador.
+8. Verificar ausencia de registros; responder al solicitante; cerrar el registro.
+
+Cuentas inactivas: aviso informativo al día 75 y eliminación con este protocolo al día 90.
+Prueba controlada: ver `Procedimientos_privacidad_PollosB3` (10 verificaciones). Pendiente de ejecución.
