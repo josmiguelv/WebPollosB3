@@ -9,3 +9,6 @@ Map config fetch no longer depends on agent availability polling; up to 3 attemp
 
 ## QA Geoapify manual address
 Reuse current public Geoapify key for direct autocomplete (700 ms debounce, cancel/stale protection, Peru country filter, live store proximity, max 5 results, precise types only). Results include coordinates; no additional Google Places details call. GPS stays available. Manual selection uses null accuracy. Map view in Spanish, external link only if map unavailable. Map is a centered view, not a guaranteed exact marker. Free Geoapify quota shared with existing reverse requests; browser requests do not use SQLite Google quota and provider restrictions/usage need verification before production. No real requests tested by developer.
+
+## Santa Anita search restriction
+Manual search text defaults to Santa Anita, Lima; returned suggestions must contain Santa Anita in a structured district/suburb/city/county field and PE country. Up to five results. This is a provider administrative-label filter, not a verified polygon boundary. GPS and Integrador coverage unchanged. Addresses missing district metadata may be excluded; test real local addresses before production.

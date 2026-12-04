@@ -35,3 +35,5 @@ assert.ok(server.includes("Embed configuration:")&&server.includes("embedValue")
 
 assert.ok(hook.includes('api.geoapify.com/v1/geocode/autocomplete')&&hook.includes('filter:\'countrycode:pe\'')&&!hook.includes("fetch('/api/b3-maps/details'"));
 assert.ok(view.includes('language=es&region=pe')&&view.includes('Buscar otra dirección sin GPS')&&view.includes('accuracy:null'));
+
+assert.ok(hook.includes('isSantaAnita(p)')&&hook.includes("names.includes('santa anita')")&&hook.includes("district:'Santa Anita'")&&hook.includes('next.slice(0,5)'));
