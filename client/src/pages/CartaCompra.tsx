@@ -1,5 +1,6 @@
 import {cacheChatImage,readChatImages} from './chat-image-cache';
 import {checkoutPollingKeys,notifyPollingOwnership} from './GlobalOrderTracking';
+import { useDeliverySearch } from '@/lib/storefront/delivery-search';
 import { reverseDeliveryAddress } from '@/lib/storefront/delivery-geocoding';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -348,10 +349,15 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       const saved=session?readWebOrder(session.createKey):readCheckoutSession();if(saved)displaySession(saved);
     }finally{inFlight.current=false;setBusy(false);}
   };
+  const search=useDeliverySearch(step==='delivery'&&mode==='delivery'&&availableDelivery&&!storeCheck.loading&&!storeCheck.message,address,p=>{
+    locationGeneration.current++;setLocating(false);setCoords(null);setValidatedKey('');setGpsError('');
+    setGpsPoint({latitude:p.latitude,longitude:p.longitude,accuracy:0});setAddress(p.address||'');setDistrict(p.district||'');
+  });
   const reverseKey=String(import.meta.env.VITE_B3_GEOAPIFY_KEY||'').trim();
   const locate=()=>{
     if(mode!=='delivery'||storeCheck.loading||!availableDelivery||storeCheck.message)return;
     if(!navigator.geolocation){setGpsError('No podemos obtener tu ubicación desde este navegador.');return;}
+    search.reset();
     const generation=++locationGeneration.current;
     setLocating(true);setError('');setGpsError('');setCoords(null);setGpsPoint(null);
     navigator.geolocation.getCurrentPosition(async pos=>{
@@ -612,18 +618,23 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                   {locating?'Buscando tu dirección…':gpsPoint?'Cambiar ubicación':'Usar mi ubicación actual'}
                 </button>
                 {gpsError&&<small role="status" style={{color:gpsPoint?'#ccc':'#ff7768'}}>{gpsError}</small>}
+                {gpsPoint&&search.config.embedKey&&<iframe title="Ubicación de entrega en Google Maps" width="100%" height="240" style={{border:0,borderRadius:10}} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" src={'https://www.google.com/maps/embed/v1/place?key='+encodeURIComponent(search.config.embedKey)+'&q='+encodeURIComponent(gpsPoint.latitude+','+gpsPoint.longitude)+'&zoom=17'}/>}
                 {gpsPoint&&<a style={{fontSize:12,color:'#ccc',textDecoration:'underline'}} href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(gpsPoint.latitude+','+gpsPoint.longitude)} target="_blank" rel="noopener noreferrer">Ver ubicación en el mapa</a>}
                 {reverseKey&&<details style={{fontSize:11,color:'#aaa'}}><summary>Información de ubicación</summary>Al usar tu ubicación, tus coordenadas se consultan con <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> y datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> para sugerir tu dirección.</details>}
               </div>
               <label>Dirección *<input autoComplete="street-address" value={address} aria-invalid={deliveryAttempted&&address.trim().length<6}
-                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);}} placeholder="Calle y número"/>
+                onChange={e=>{locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);setValidatedKey('');if(search.config.search){setGpsPoint(null);search.edit();}}} placeholder="Calle y número"/>
+                {search.config.search&&<small>Escribe y selecciona una sugerencia de Google, o usa tu ubicación.</small>}
+                {search.loading&&<small role="status">Buscando dirección…</small>}
+                {search.error&&<small role="status">{search.error}</small>}
+                {search.suggestions.length>0&&<div style={{display:'grid',gap:6}}>{search.suggestions.map(s=><button type="button" key={s.id} onClick={()=>void search.select(s.id)} style={{textAlign:'left',padding:12,border:'1px solid #555',borderRadius:8,background:'#242424',color:'#fff'}}>{s.text}</button>)}<img alt="Google Maps" src="https://maps.gstatic.com/mapfiles/api-3/images/powered-by-google-on-white3.png" style={{width:120,background:'#fff'}}/></div>}
                 {deliveryAttempted&&address.trim().length<6&&<small role="alert" style={{color:'#ff4938'}}>Completa la calle y número de entrega.</small>}</label>
               <label>Distrito *<input autoComplete="address-level2" value={district} aria-invalid={deliveryAttempted&&district.trim().length<2}
                 onChange={e=>{locationGeneration.current++;setLocating(false);setDistrict(e.target.value);setCoords(null);}} placeholder="Distrito"/>
                 {deliveryAttempted&&district.trim().length<2&&<small role="alert" style={{color:'#ff4938'}}>Ingresa tu distrito.</small>}</label>
               <label>Referencia (opcional)<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Piso, puerta o referencia"/></label>
               {activeQuote&&<div className="b3-ci-buyflow-fields" role="status"><strong>Delivery disponible · {activeQuote.storeName||'Local confirmado'}</strong><span>Reparto: {soles(activeQuote.deliveryFeePen)}</span><strong>Total: {soles(total+activeQuote.deliveryFeePen)}</strong></div>}
-              {gpsPoint&&!activeQuote&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating||busy} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}} >{busy?'Calculando delivery…':'Confirmar dirección'}</button>}
+              {gpsPoint&&!activeQuote&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating||busy||search.loading} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}} >{busy?'Calculando delivery…':'Confirmar dirección'}</button>}
             </div>):<div className="b3-ci-buyflow-fields">
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>

@@ -26,10 +26,14 @@ ENV VITE_B3_INSTAGRAM_URL=${VITE_B3_INSTAGRAM_URL} \
     VITE_B3_FACEBOOK_URL=${VITE_B3_FACEBOOK_URL}
 RUN npm run check:static && npm run check && npm run build
 
+FROM node:22-alpine AS maps-runtime
 FROM nginx:1.27-alpine
+COPY --from=maps-runtime /usr/local/bin/node /usr/local/bin/node
+COPY server/b3-maps.mjs /opt/b3-maps.mjs
+COPY scripts/start-b3-web.sh /opt/start-b3-web.sh
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/ /usr/share/nginx/html/
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "/opt/start-b3-web.sh"]
