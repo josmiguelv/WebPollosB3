@@ -5,7 +5,7 @@ import {generateKeyPairSync} from 'node:crypto';
 const server=fs.readFileSync('server/b3-maps.mjs','utf8');const view=fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8');const hook=fs.readFileSync('client/src/lib/storefront/delivery-search.ts','utf8');
 for(const x of ['RAILWAY_VOLUME_MOUNT_PATH','/proc/self/mountinfo','B3_GOOGLE_PLACES_ENABLED','location,formattedAddress,addressComponents','B3_MAPS_QA_ONLY','X-Goog-User-Project'])assert.ok(server.includes(x));
 assert.ok(!server.includes('X-Goog-Api-Key'));
-assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/view')&&view.includes('setGpsPoint(null);search.edit()'));
+assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/place')&&view.includes('setGpsPoint(null);search.edit()'));
 assert.ok(hook.includes('},700)')&&!hook.includes('GOOGLE_PLACES_SERVICE_ACCOUNT_JSON'));
 assert.deepEqual(limits,{autocomplete:[250,7750],details:[200,6200]});
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'b3-maps-'));const file=path.join(tmp,'ledger.sqlite');
@@ -40,3 +40,15 @@ assert.ok(hook.includes('isSantaAnita(p)')&&hook.includes("names.includes('santa
 
 assert.ok(view.includes("if(initial)setStoreCheck")&&view.includes("initial=false")&&view.includes("customerError(message,"));
 assert.ok(!view.includes("Buscar otra dirección sin GPS")&&!view.includes("Segundo formulario pendiente de integración"));
+
+// Exercise actual encoding using TypeScript transpilation, as in other offline tests.
+const ts=(await import('typescript')).default;
+const source=fs.readFileSync('client/src/lib/storefront/delivery-plus-code.ts','utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {deliveryPlusCode}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+assert.equal(deliveryPlusCode(0,0),'6FG22222+222');
+assert.equal(deliveryPlusCode(47.36559,8.524997).slice(0,11),'8FVC9G8F+6X');
+assert.equal(deliveryPlusCode(0,180),deliveryPlusCode(0,-180));
+assert.throws(()=>deliveryPlusCode(NaN,0));
+assert.ok(view.includes("encodeURIComponent(deliveryPlusCode(gpsPoint.latitude,gpsPoint.longitude))"));
+console.log('PASS: local Plus Code and map marker URL');

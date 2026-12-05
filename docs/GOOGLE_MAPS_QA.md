@@ -15,3 +15,6 @@ Manual search text defaults to Santa Anita, Lima; returned suggestions must cont
 
 ## QA customer copy and stable delivery screen
 Initial store availability still gates checkout. Periodic 30-second checks no longer set the blocking loading flag, so the address input and map remain mounted during a successful background refresh. Fresh availability results still govern the checkout; a confirmed unavailable store blocks delivery. Shortened visible copy; retained payment warnings, privacy and provider attribution. No contract, rate, coverage or payment changes. Runtime validation required.
+
+## QA marker
+Maps Embed place mode uses a locally encoded full 11-digit Plus Code from the selected coordinates, with the same center and zoom. No Places request or extra credential. The code identifies a cell of roughly 3–4 m near Lima; actual accuracy depends on GPS/provider and Google's rendering. Delivery calculations retain original coordinates. Verify the pin visually on both manual and GPS selection.
