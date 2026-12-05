@@ -56,3 +56,13 @@ console.log('PASS: local Plus Code and map marker URL');
 assert.ok(view.includes('readOnly={addressLocked}')&&view.includes('readOnly={districtLocked}')&&view.includes('if(addressLocked)return')&&view.includes('if(districtLocked)return'));
 assert.ok(view.includes('setResolvedFields({address:false,district:false})')&&view.includes('Añade el número de puerta en Referencia.'));
 assert.ok(view.includes('setGpsPoint(null);setCoords(null);setValidatedKey(\'\');setGpsError(\'\');setDeliveryError(\'\');setAddress(\'\');setDistrict(\'\')'));
+
+// Availability can disable commerce, never unmount the delivery address editor.
+assert.ok(view.includes("mode==='delivery'?<div className=\"b3-ci-buyflow-fields\" key=\"delivery-address-form\""));
+assert.ok(!view.includes("mode==='delivery'?(storeCheck.loading||storeCheck.message?null:"));
+assert.ok(view.includes("setStoreCheck(old=>({...old,loading:false,agents:{},message:")));
+assert.ok(view.includes("const availableDelivery=!storeCheck.message&&storeCheck.stores.some(eligible)"));
+assert.ok(view.includes("disabled={locating||busy||search.loading||storeCheck.loading||!availableDelivery}"));
+assert.ok(view.includes("const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule"));
+assert.ok(view.includes("const biasStore=(data?.stores||[]).find"));
+console.log('PASS: persistent delivery editor and fail-closed availability guard');

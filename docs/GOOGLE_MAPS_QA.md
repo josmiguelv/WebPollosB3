@@ -21,3 +21,6 @@ Maps Embed place mode uses a locally encoded full 11-digit Plus Code from the se
 
 ## QA address lock
 During GPS lookup both address and district are read-only. Resolved fields stay read-only after GPS or suggestion selection; missing or incomplete fields remain editable after lookup to avoid blocking a customer when reverse geocoding lacks data. Reference always editable, including door number. Changing address cancels the pending location lookup and clears point and quote fingerprint. No change to tariff, coverage, map or order contracts. Validate on mobile before promotion.
+
+## QA stable delivery form on polling failures
+Delivery editor now mounts independently of availability; loading/unavailable/error notice sits after the fields rather than replacing the editor. On refresh failure keep last store metadata but clear agent availability; quote confirmation and continue remain blocked, and stale availability is not displayed as available. Location search bias comes from the published catalog, not a changing agent poll. GPS lookup does not require an available agent because it is not a commercial action. No contract or pricing change. Static checks cover mount structure and guards; mobile test over two 30-second intervals still required.
