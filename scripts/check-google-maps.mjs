@@ -60,7 +60,7 @@ assert.ok(view.includes('setGpsPoint(null);setCoords(null);setValidatedKey(\'\')
 // Availability can disable commerce, never unmount the delivery address editor.
 assert.ok(view.includes("mode==='delivery'?<div className=\"b3-ci-buyflow-fields\" key=\"delivery-address-form\""));
 assert.ok(!view.includes("mode==='delivery'?(storeCheck.loading||storeCheck.message?null:"));
-assert.ok(view.includes("setStoreCheck(old=>({...old,loading:false,agents:{},message:")));
+assert.ok(view.includes("setStoreCheck(old=>({...old,loading:false,agents:{},message:"));
 assert.ok(view.includes("const availableDelivery=!storeCheck.message&&storeCheck.stores.some(eligible)"));
 assert.ok(view.includes("disabled={locating||busy||search.loading||storeCheck.loading||!availableDelivery}"));
 assert.ok(view.includes("const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule"));
