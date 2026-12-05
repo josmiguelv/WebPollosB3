@@ -389,17 +389,25 @@
 }
 .intro-overlay.b3-mobile-splash::before{display:none}
 .b3-mobile-splash-stage{
-  position:relative;width:min(100vw,56.28dvh);max-width:100%;
-  height:min(100dvh,177.68vw);max-height:100dvh;aspect-ratio:941/1672;
-  background:#100b08;overflow:hidden;
+  position:absolute;inset:0;width:100vw;height:100vh;height:100dvh;
+  background:#100b08 url('/brand/b3-splash-sharp-v2.webp') center/contain no-repeat;overflow:hidden;
 }
-.b3-mobile-splash-art{position:absolute;inset:0;width:100%;height:100%;
+/* Fill the viewport using the same original artwork; keep the sharp foreground intact. */
+.b3-mobile-splash-stage::before{
+  content:'';position:absolute;inset:0;
+  background:url('/brand/b3-splash-sharp-v2.webp') center/cover no-repeat;
+  opacity:.5;pointer-events:none;
+}
+.b3-mobile-splash-art{position:absolute;z-index:1;inset:0;display:block;width:100%;height:100%;
   object-fit:contain;object-position:center center;image-rendering:auto;
   pointer-events:none;user-select:none;-webkit-user-drag:none}
+@media (orientation:portrait) and (max-width:700px) and (min-aspect-ratio:9/19) and (max-aspect-ratio:3/4){
+  .b3-mobile-splash-art{object-fit:cover}
+}
 .b3-mobile-splash-logo{position:absolute;z-index:1;left:10%;top:23%;width:80%;
   height:40%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 16px #0005)}
 .b3-mobile-splash-load{
-  position:absolute;z-index:2;top:83%;left:12%;right:12%;text-align:center;
+  position:absolute;z-index:2;bottom:max(9%,calc(env(safe-area-inset-bottom,0px) + 16px));left:12%;right:12%;max-width:400px;margin-inline:auto;text-align:center;
   color:#ffdb7a;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;
   text-shadow:0 1px 8px #100b0890;
 }
@@ -411,8 +419,7 @@
   border-radius:8px;transition:width .07s linear}
 .b3-mobile-splash-detail{font-size:10px;letter-spacing:.06em;color:#e8cea6}
 @media (orientation:landscape) and (max-height:520px){
-  .b3-mobile-splash-stage{width:min(100vw,56.28dvh);height:100dvh}
-  .b3-mobile-splash-load{top:81%}
+  .b3-mobile-splash-load{bottom:max(5%,calc(env(safe-area-inset-bottom,0px) + 8px));max-width:260px}
 }
 @media (prefers-reduced-motion:reduce){
   .b3-mobile-splash-track i{transition:none}

@@ -48,7 +48,7 @@ export function useDeliverySearch(active:boolean,input:string,onSelect:(p:{latit
  const params=new URLSearchParams({text:/santa\s+anita/i.test(input)?input.trim():input.trim()+', Santa Anita, Lima',format:'json',lang:'es',filter:'countrycode:pe',limit:'15',apiKey:geoKey});
  if(bias)params.set('bias','proximity:'+bias.longitude+','+bias.latitude);
  const r=await fetch('https://api.geoapify.com/v1/geocode/autocomplete?'+params,{signal:c.signal,cache:'no-store'});
- if(!r.ok)throw Error('No pudimos buscar direcciones. Usa tu ubicación o intenta nuevamente.');
+ if(!r.ok)throw Error('No pudimos buscar direcciones. Intenta nuevamente.');
  const x=await r.json();if(g!==generation.current||c.signal.aborted)return;
  const rows=Array.isArray(x.results)?x.results:[];
  const next:Suggestion[]=rows.flatMap((p:Record<string,unknown>,i:number)=>{
@@ -56,8 +56,8 @@ export function useDeliverySearch(active:boolean,input:string,onSelect:(p:{latit
  const address=[p.street,p.housenumber].filter(z=>typeof z==='string'&&z.trim()).join(' ')||String(p.address_line1||p.formatted);
  return [{id:String(p.place_id||i),text:p.formatted,latitude:p.lat,longitude:p.lon,address,district:'Santa Anita'}];
  });
- setSuggestions(next.slice(0,5));if(!next.length)setError('No encontramos esa dirección en Santa Anita. Escribe la calle y número o usa tu ubicación.');
- }catch{if(g===generation.current){setError('No pudimos buscar direcciones. Usa tu ubicación o intenta nuevamente.');setSuggestions([]);}}finally{clearTimeout(timeout);if(g===generation.current)setLoading(false);}},700);
+ setSuggestions(next.slice(0,5));if(!next.length)setError('No encontramos esa dirección en Santa Anita.');
+ }catch{if(g===generation.current){setError('No pudimos buscar direcciones. Intenta nuevamente.');setSuggestions([]);}}finally{clearTimeout(timeout);if(g===generation.current)setLoading(false);}},700);
  return()=>{clearTimeout(timer);c.abort();};
  },[active,editing,input,geoKey,bias?.latitude,bias?.longitude]);
  function select(id:string){const point=suggestions.find(s=>s.id===id);if(!point)return;reset();onSelect(point);}

@@ -12,7 +12,7 @@ assert.ok(!quote.includes('localStorage'), 'Prohibido guardar datos personales e
 assert.ok(view.includes('validateWebCheckout'), 'La Carta debe invocar la validación');
 assert.ok(view.includes('session?.paymentMethods'), 'Usar únicamente métodos publicados y validados');
 assert.ok(!view.includes("['Yape','Plin','Tarjeta','Pago al recibir']"), 'No mostrar medios ficticios');
-assert.ok(view.includes('Revisa el total. Pollos B3 confirmará la solicitud y, después, el pago.'), 'No marcar pagado sin confirmación comercial');
+assert.ok(view.includes('El local confirmará tu pedido y luego el pago.'), 'No marcar pagado sin confirmación comercial');
 const commerce=fs.readFileSync('client/src/lib/storefront/web-commerce-client.ts','utf8');
 for(const route of ['/interactions','/message','/status','/cancel','/payment-receipt','/payment'])
  assert.ok(commerce.includes(route), 'Falta ruta contractual del Integrador: '+route);
@@ -49,7 +49,7 @@ assert.ok(view.includes('rememberQuote(await getReviewQuote())'),'Cotización au
 assert.ok(view.includes('const fresh=await getReviewQuote()')&&view.indexOf('if(changed){')<view.indexOf('prepared=prepareImmediateWebOrder'),'No enviar si cambió sede o tarifa');
 assert.ok(view.includes('displayed.deliveryFeePen*100')&&view.includes('latestFingerprint.current!==fingerprint'),'Comparar importe confirmado y datos vigentes');
 assert.ok(view.includes('if(inFlight.current)')&&view.includes('if(session||readCheckoutSession())'),'Bloquear doble envío y sesiones existentes');
-assert.ok(view.includes('checkStoreAgent(s.id,controller.signal)'),'La selección consulta agentes antes de habilitar sedes');
+assert.ok(view.includes('checkStoreAgent(s.id,controller.signal,true)'),'La selección consulta agentes antes de habilitar sedes');
 assert.ok(!quote.includes('quote.agentCheckedAt < 30_000'),'No reutilizar disponibilidad antes de CREATE');
 assert.ok(view.includes('beginImmediatePayment(result)'), 'Web debe iniciar el pago tras aceptación como Android');
 assert.ok(view.includes('retryUncertainPaymentForm'), 'Reintentar FORM con la misma clave idempotente');

@@ -5,7 +5,7 @@ import {generateKeyPairSync} from 'node:crypto';
 const server=fs.readFileSync('server/b3-maps.mjs','utf8');const view=fs.readFileSync('client/src/pages/CartaCompra.tsx','utf8');const hook=fs.readFileSync('client/src/lib/storefront/delivery-search.ts','utf8');
 for(const x of ['RAILWAY_VOLUME_MOUNT_PATH','/proc/self/mountinfo','B3_GOOGLE_PLACES_ENABLED','location,formattedAddress,addressComponents','B3_MAPS_QA_ONLY','X-Goog-User-Project'])assert.ok(server.includes(x));
 assert.ok(!server.includes('X-Goog-Api-Key'));
-assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/view')&&view.includes('setGpsPoint(null);search.edit()'));
+assert.ok(view.includes('search.select(s.id)')&&view.includes('maps/embed/v1/place')&&view.includes('setGpsPoint(null);search.edit()'));
 assert.ok(hook.includes('},700)')&&!hook.includes('GOOGLE_PLACES_SERVICE_ACCOUNT_JSON'));
 assert.deepEqual(limits,{autocomplete:[250,7750],details:[200,6200]});
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'b3-maps-'));const file=path.join(tmp,'ledger.sqlite');
@@ -34,6 +34,43 @@ assert.ok(view.includes("useDeliverySearch(step==='delivery'&&mode==='delivery',
 assert.ok(server.includes("Embed configuration:")&&server.includes("embedValue")&&view.includes('referrerPolicy="no-referrer-when-downgrade"'));
 
 assert.ok(hook.includes('api.geoapify.com/v1/geocode/autocomplete')&&hook.includes('filter:\'countrycode:pe\'')&&!hook.includes("fetch('/api/b3-maps/details'"));
-assert.ok(view.includes('language=es&region=pe')&&view.includes('Buscar otra dirección sin GPS')&&view.includes('accuracy:null'));
+assert.ok(view.includes('language=es&region=pe')&&view.includes('Buscar otra dirección')&&view.includes('accuracy:null'));
 
 assert.ok(hook.includes('isSantaAnita(p)')&&hook.includes("names.includes('santa anita')")&&hook.includes("district:'Santa Anita'")&&hook.includes('next.slice(0,5)'));
+
+assert.ok(view.includes("if(initial)setStoreCheck")&&view.includes("initial=false")&&view.includes("customerError(message,"));
+assert.ok(!view.includes("Buscar otra dirección sin GPS")&&!view.includes("Segundo formulario pendiente de integración"));
+
+// Exercise actual encoding using TypeScript transpilation, as in other offline tests.
+const ts=(await import('typescript')).default;
+const source=fs.readFileSync('client/src/lib/storefront/delivery-plus-code.ts','utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {deliveryPlusCode}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+assert.equal(deliveryPlusCode(0,0),'6FG22222+222');
+assert.equal(deliveryPlusCode(47.36559,8.524997).slice(0,11),'8FVC9G8F+6X');
+assert.equal(deliveryPlusCode(0,180),deliveryPlusCode(0,-180));
+assert.throws(()=>deliveryPlusCode(NaN,0));
+assert.ok(view.includes("encodeURIComponent(deliveryPlusCode(gpsPoint.latitude,gpsPoint.longitude))"));
+console.log('PASS: local Plus Code and map marker URL');
+
+assert.ok(view.includes('readOnly={addressLocked}')&&view.includes('readOnly={districtLocked}')&&view.includes('if(addressLocked)return')&&view.includes('if(districtLocked)return'));
+assert.ok(view.includes('setResolvedFields({address:false,district:false})')&&view.includes('Añade el número de puerta en Referencia.'));
+assert.ok(view.includes('setGpsPoint(null);setCoords(null);setValidatedKey(\'\');setGpsError(\'\');setDeliveryError(\'\');setAddress(\'\');setDistrict(\'\')'));
+
+// Availability can disable commerce, never unmount the delivery address editor.
+assert.ok(view.includes("mode==='delivery'?<div className=\"b3-ci-buyflow-fields\" key=\"delivery-address-form\""));
+assert.ok(!view.includes("mode==='delivery'?(storeCheck.loading||storeCheck.message?null:"));
+assert.ok(view.includes("setStoreCheck(old=>({...old,loading:false,agents:{},message:"));
+assert.ok(view.includes("const availableDelivery=!storeCheck.message&&storeCheck.stores.some(eligible)"));
+assert.ok(view.includes("disabled={locating||busy||search.loading||storeCheck.loading||!availableDelivery}"));
+assert.ok(view.includes("const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule"));
+assert.ok(view.includes("const biasStore=(data?.stores||[]).find"));
+console.log('PASS: persistent delivery editor and fail-closed availability guard');
+
+assert.ok(view.includes("await checkStoreAgent(s.id,controller.signal,true)"));
+assert.ok(view.includes("const candidates=live.stores.filter(s=>storeModeEnabled(s,'delivery')||storeModeEnabled(s,'pickup'))"));
+assert.ok(view.includes("const eligibleFor=")&&view.includes("=>storeCheck.agents[s.id]===true&&storeModeEnabled"));
+assert.ok(view.includes("const showDeliveryEditor=deliveryEditorOpened||attentionReady&&availableDelivery"));
+assert.ok(view.includes("{availablePickup&&<button")&&view.includes("className={locating?\"b3-location-searching\":undefined}"));
+assert.ok(view.includes("gpsPoint&&!activeQuote&&attentionReady&&availableDelivery"));
+console.log('PASS: agent-first service availability, stable editor, conditional pickup and amber loading');

@@ -57,3 +57,14 @@ for(const part of ['safe-area-inset-top','safe-area-inset-bottom','max-width:360
  assert.ok(css.includes(part),'Falta soporte celular: '+part);
 }
 console.log('PASS: arte Android original, iconos 180/192/512, splash y PWA sin caché de pedidos.');
+
+const splashCss=fs.readFileSync('client/src/pages/carta-inmersiva.css','utf8');
+assert.ok(splashCss.includes('position:absolute;inset:0;width:100vw;height:100vh;height:100dvh'));
+assert.ok(splashCss.includes('.b3-mobile-splash-stage::before')&&splashCss.includes("center/cover no-repeat"));
+assert.ok(splashCss.includes('.b3-mobile-splash-art{object-fit:cover}')&&splashCss.includes('object-fit:contain;object-position:center center'));
+assert.ok(!splashCss.includes('width:min(100vw,56.28dvh)'));
+assert.ok(splashCss.includes('env(safe-area-inset-bottom,0px)'));
+console.log('PASS: full viewport splash, protected original artwork and safe-area loader');
+
+assert.ok(splashCss.includes('position:absolute;z-index:1;inset:0;display:block;width:100%;height:100%'));
+assert.ok(splashCss.includes("url('/brand/b3-splash-sharp-v2.webp') center/contain no-repeat"));

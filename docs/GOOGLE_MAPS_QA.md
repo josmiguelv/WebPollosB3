@@ -12,3 +12,18 @@ Reuse current public Geoapify key for direct autocomplete (700 ms debounce, canc
 
 ## Santa Anita search restriction
 Manual search text defaults to Santa Anita, Lima; returned suggestions must contain Santa Anita in a structured district/suburb/city/county field and PE country. Up to five results. This is a provider administrative-label filter, not a verified polygon boundary. GPS and Integrador coverage unchanged. Addresses missing district metadata may be excluded; test real local addresses before production.
+
+## QA customer copy and stable delivery screen
+Initial store availability still gates checkout. Periodic 30-second checks no longer set the blocking loading flag, so the address input and map remain mounted during a successful background refresh. Fresh availability results still govern the checkout; a confirmed unavailable store blocks delivery. Shortened visible copy; retained payment warnings, privacy and provider attribution. No contract, rate, coverage or payment changes. Runtime validation required.
+
+## QA marker
+Maps Embed place mode uses a locally encoded full 11-digit Plus Code from the selected coordinates, with the same center and zoom. No Places request or extra credential. The code identifies a cell of roughly 3–4 m near Lima; actual accuracy depends on GPS/provider and Google's rendering. Delivery calculations retain original coordinates. Verify the pin visually on both manual and GPS selection.
+
+## QA address lock
+During GPS lookup both address and district are read-only. Resolved fields stay read-only after GPS or suggestion selection; missing or incomplete fields remain editable after lookup to avoid blocking a customer when reverse geocoding lacks data. Reference always editable, including door number. Changing address cancels the pending location lookup and clears point and quote fingerprint. No change to tariff, coverage, map or order contracts. Validate on mobile before promotion.
+
+## QA stable delivery form on polling failures
+Delivery editor now mounts independently of availability; loading/unavailable/error notice sits after the fields rather than replacing the editor. On refresh failure keep last store metadata but clear agent availability; quote confirmation and continue remain blocked, and stale availability is not displayed as available. Location search bias comes from the published catalog, not a changing agent poll. GPS lookup does not require an available agent because it is not a commercial action. No contract or pricing change. Static checks cover mount structure and guards; mobile test over two 30-second intervals still required.
+
+## QA agent-first availability and amber GPS
+Read the published stores, then query the existing Integrador agent-availability endpoint before evaluating reception/schedule and commercial modality. Both modalities share the per-store response. Strict polling distinguishes transport/malformed response errors from a known unavailable response; existing checkout callers retain their boolean contract. Initially gate delivery editor on agent and modality availability; once shown, keep mounted when polling changes, and block commercial continuation. Offer pickup only after its independent eligibility check. Amber GPS/search status, disabled confirm hidden when unavailable. No admin, Integrador or TU VERSO changes. Runtime QA required.
