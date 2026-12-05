@@ -468,3 +468,10 @@
 .b3-website--menu .b3-location-searching{opacity:1;box-shadow:0 0 0 2px #fbbf2433;cursor:wait;}
 .b3-website--menu .b3-address-search-status{display:flex;align-items:center;gap:8px;color:#fcd34d;background:#42270c;border:1px solid #b45309;padding:8px 12px;border-radius:8px;}
 .b3-website--menu .b3-ci-buyflow-clear:disabled{opacity:.45;cursor:not-allowed;}
+
+/* Cart notes belong with the products, not personal or delivery data. */
+.b3-website--menu .b3-cart-observations{gap:5px;margin-top:10px}
+.b3-website--menu .b3-cart-observations textarea{resize:vertical;min-height:88px;box-sizing:border-box;font-size:16px}
+.b3-website--menu .b3-order-note-counter{color:var(--ci-muted);font-size:11px;text-align:right}
+.b3-website--menu .b3-ci-buyflow-summary>div.b3-order-note-summary{flex-direction:column;gap:6px}
+.b3-website--menu .b3-order-note-summary b{max-width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -594,12 +594,12 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
         <motion.div key={step} initial={reduced?false:{opacity:0,x:14}} animate={{opacity:1,x:0}}
           exit={reduced?undefined:{opacity:0,x:-10}} transition={{duration:reduced?0:.18}}>
           {step==='cart'&&<>
-            <p className="b3-ci-buyflow-note">{count?'Revisa los productos antes de continuar.':'Todavía no agregaste productos.'}</p>
+            {!count&&<p className="b3-ci-buyflow-note">Todavía no agregaste productos.</p>}
             {cart.map(item=>{
               const photo=data?.products.find(p=>p.id===item.productId)?.imageUrl;
               return <article className="b3-ci-buyflow-item" key={item.key}>
                 <div className="b3-ci-buyflow-thumb">{photo?<img src={photo} alt="" loading="lazy"/>:<span>B3</span>}</div>
-                <div className="b3-ci-buyflow-item-text"><h2>{item.name}</h2><p>{item.variant}</p>
+                <div className="b3-ci-buyflow-item-text"><h2>{item.name}</h2>{item.variant.trim()&&!/^presentaci[oó]n$/i.test(item.variant.trim())&&<p>{item.variant}</p>}
                   {item.extras.length>0&&<small>{item.extras.join(' · ')}</small>}<strong>{soles(item.qty*item.unit)}</strong></div>
                 <div className="b3-ci-buyflow-quantity">
                   <button type="button" aria-label={'Quitar '+item.name} onClick={()=>setQty(item.key,item.qty-1)} disabled={!!pending}><Minus size={15}/></button>
@@ -610,7 +610,14 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
             })}
             {!cart.length&&<div className="b3-ci-buyflow-empty"><ShoppingBag size={42}/><p>Descubre tu próximo antojo.</p>
               <button onClick={onClose}>Volver a la carta <ArrowRight size={16}/></button></div>}
-            {!!cart.length&&!pending&&<button className="b3-ci-buyflow-clear" onClick={()=>cart.forEach(item=>setQty(item.key,0))}>Vaciar pedido</button>}
+            {!!cart.length&&!pending&&<button className="b3-ci-buyflow-clear" onClick={()=>{cart.forEach(item=>setQty(item.key,0));setPerson(v=>({...v,note:''}));}}>Vaciar pedido</button>}
+            {!!cart.length&&!pending&&<div className="b3-ci-buyflow-fields b3-cart-observations">
+              <label htmlFor="b3-order-note">Observaciones del pedido (opcional)
+                <textarea id="b3-order-note" rows={3} maxLength={200} value={person.note}
+                  onChange={e=>setPerson(v=>({...v,note:e.target.value}))} placeholder="Ej.: Sin ensalada, cremas aparte..."/>
+              </label>
+              <small className="b3-order-note-counter">{person.note.length}/200 caracteres</small>
+            </div>}
           </>}
           {step==='delivery'&&<>
             
@@ -703,8 +710,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                 style={contactAttempted&&emailError?{borderColor:'#ff4938'}:undefined}
                 onChange={e=>setPerson(v=>({...v,email:e.target.value}))} placeholder="correo@ejemplo.com"/>
                 {contactAttempted&&emailError&&<small id="b3-email-error" role="alert" style={{color:'#ff4938'}}>{emailError}</small>}</label>
-              <label>Observaciones (opcional)<textarea rows={3} value={person.note}
-                onChange={e=>setPerson(v=>({...v,note:e.target.value}))} placeholder="Indicaciones de tu pedido"/></label>
+               
               
             </div>
           </>}
@@ -731,6 +737,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
                       <span className="b3-ci-buyflow-product-placeholder" aria-hidden="true">B3</span>}
                     <span>{x.qty} × {x.name}</span><b>{soles(x.qty*x.unit)}</b>
                   </div>)}
+                  {person.note.trim()&&<div className="b3-order-note-summary"><span>Observaciones del pedido</span><b>{person.note.trim()}</b></div>}
                   <div><span>Local</span><b>{storeName}</b></div>
                   <div><span>Reparto</span><b>{activeQuote?soles(activeQuote.deliveryFeePen):mode==='pickup'?soles(0):busy?'Calculando…':'Por confirmar'}</b></div>
                   <div><span>Total</span><b>{activeQuote?soles(total+activeQuote.deliveryFeePen):mode==='pickup'?soles(total):'Por confirmar'}</b></div>

@@ -94,3 +94,13 @@ assert.ok(view.includes('coords,name:person.name,phone:person.phone,email:person
 assert.ok(view.includes("setDeliveryError(")&&view.includes('ref={deliveryErrorRef} role="alert"')&&view.includes('Estás fuera de nuestra zona de delivery'),'Respuesta visible de cobertura en entrega');
 assert.ok(view.indexOf('ref={deliveryErrorRef} role="alert"')<view.indexOf('onClick={confirmDeliveryLocation}'),'Aviso junto a confirmar dirección');
 assert.ok(view.includes("setCoords(null);setQuote(null);setReservationQuote(null);setValidatedKey('')"),'Cotización inválida no puede continuar');
+
+// Keep the existing note payload, but collect it in the cart and show it in review.
+const cartStep=view.indexOf("{step==='cart'&&<>");
+const deliveryStep=view.indexOf("{step==='delivery'&&<>",cartStep);
+assert.ok(cartStep>=0&&deliveryStep>cartStep);
+assert.ok(view.slice(cartStep,deliveryStep).includes('id="b3-order-note"')&&view.slice(cartStep,deliveryStep).includes('maxLength={200}'));
+assert.equal((view.match(/<textarea id="b3-order-note"/g)||[]).length,1);
+assert.ok(!view.includes('Revisa los productos antes de continuar.'));
+assert.ok(view.includes('className="b3-order-note-summary"')&&view.includes('{person.note.trim()}</b>'));
+console.log('PASS: optional order observations in cart, review summary and existing submission payload');
