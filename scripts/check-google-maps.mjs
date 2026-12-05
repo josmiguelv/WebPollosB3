@@ -34,6 +34,9 @@ assert.ok(view.includes("useDeliverySearch(step==='delivery'&&mode==='delivery',
 assert.ok(server.includes("Embed configuration:")&&server.includes("embedValue")&&view.includes('referrerPolicy="no-referrer-when-downgrade"'));
 
 assert.ok(hook.includes('api.geoapify.com/v1/geocode/autocomplete')&&hook.includes('filter:\'countrycode:pe\'')&&!hook.includes("fetch('/api/b3-maps/details'"));
-assert.ok(view.includes('language=es&region=pe')&&view.includes('Buscar otra dirección sin GPS')&&view.includes('accuracy:null'));
+assert.ok(view.includes('language=es&region=pe')&&view.includes('Buscar otra dirección')&&view.includes('accuracy:null'));
 
 assert.ok(hook.includes('isSantaAnita(p)')&&hook.includes("names.includes('santa anita')")&&hook.includes("district:'Santa Anita'")&&hook.includes('next.slice(0,5)'));
+
+assert.ok(view.includes("if(initial)setStoreCheck")&&view.includes("initial=false")&&view.includes("customerError(message,"));
+assert.ok(!view.includes("Buscar otra dirección sin GPS")&&!view.includes("Segundo formulario pendiente de integración"));

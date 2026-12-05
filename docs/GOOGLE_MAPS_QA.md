@@ -12,3 +12,6 @@ Reuse current public Geoapify key for direct autocomplete (700 ms debounce, canc
 
 ## Santa Anita search restriction
 Manual search text defaults to Santa Anita, Lima; returned suggestions must contain Santa Anita in a structured district/suburb/city/county field and PE country. Up to five results. This is a provider administrative-label filter, not a verified polygon boundary. GPS and Integrador coverage unchanged. Addresses missing district metadata may be excluded; test real local addresses before production.
+
+## QA customer copy and stable delivery screen
+Initial store availability still gates checkout. Periodic 30-second checks no longer set the blocking loading flag, so the address input and map remain mounted during a successful background refresh. Fresh availability results still govern the checkout; a confirmed unavailable store blocks delivery. Shortened visible copy; retained payment warnings, privacy and provider attribution. No contract, rate, coverage or payment changes. Runtime validation required.
