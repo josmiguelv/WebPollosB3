@@ -706,7 +706,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </div>
               {paymentScreen==='review'&&<>
                 <h2 className="b3-ci-focus-title">Revisa tu pedido</h2>
-                <p className="b3-ci-focus-subtitle">Confirma los datos antes de enviar tu pedido.</p>
+                <p className="b3-ci-focus-subtitle">El local confirmará tu pedido y luego el pago.</p>
                 {schedule==='later'&&<p role="status">Pedido programado para {date} · {time}</p>}
                 <div className="b3-ci-buyflow-summary b3-ci-focus-order">
                   {cart.map(x=><div key={x.key} className="b3-ci-buyflow-summary-product">
