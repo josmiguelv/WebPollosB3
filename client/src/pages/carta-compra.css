@@ -463,3 +463,8 @@
 
 /* Resolved delivery fields: visually distinct without reducing legibility. */
 .b3-website--menu .b3-ci-buyflow-fields input.b3-location-locked{background:#202420;border-color:#46574a;color:var(--ci-fg);cursor:default;opacity:1;}
+
+/* Amber communicates location lookup without confusing it with the red purchase CTA. */
+.b3-website--menu .b3-location-searching{opacity:1;box-shadow:0 0 0 2px #fbbf2433;cursor:wait;}
+.b3-website--menu .b3-address-search-status{display:flex;align-items:center;gap:8px;color:#fcd34d;background:#42270c;border:1px solid #b45309;padding:8px 12px;border-radius:8px;}
+.b3-website--menu .b3-ci-buyflow-clear:disabled{opacity:.45;cursor:not-allowed;}

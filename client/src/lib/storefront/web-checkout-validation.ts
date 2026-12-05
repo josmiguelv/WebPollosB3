@@ -21,13 +21,14 @@ export type CheckoutQuote = {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
-export async function checkStoreAgent(storeId:string,signal?:AbortSignal):Promise<boolean>{
+export async function checkStoreAgent(storeId:string,signal?:AbortSignal,strict=false):Promise<boolean>{
   const root=import.meta.env.DEV || import.meta.env.VITE_B3_USE_SAME_ORIGIN_PROXY === 'true' ? '/b3-mobile-api' : getB3MobileApiBase();
   const response=await fetch(root+'/stores/'+encodeURIComponent(storeId)+'/agent-availability?appId='+encodeURIComponent(POLLOS_B3_APP_ID),{
     method:'GET',credentials:'omit',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal,
   });
-  if(!response.ok)return false;
+  if(!response.ok){if(strict)throw Error('No pudimos consultar la atención.');return false;}
   const value:unknown=await response.json();
+  if(strict&&(!isRecord(value)||value.storeId!==storeId||typeof value.available!=='boolean'||!['AVAILABLE','UNAVAILABLE'].includes(String(value.status))))throw Error('No pudimos confirmar la atención.');
   return isRecord(value)&&value.available===true&&value.status==='AVAILABLE'&&value.storeId===storeId;
 }
 function safeMoney(value: unknown): number | null {

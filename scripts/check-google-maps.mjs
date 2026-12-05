@@ -66,3 +66,11 @@ assert.ok(view.includes("disabled={locating||busy||search.loading||storeCheck.lo
 assert.ok(view.includes("const validDestination=!storeCheck.loading&&!storeCheck.message&&validSchedule"));
 assert.ok(view.includes("const biasStore=(data?.stores||[]).find"));
 console.log('PASS: persistent delivery editor and fail-closed availability guard');
+
+assert.ok(view.includes("await checkStoreAgent(s.id,controller.signal,true)"));
+assert.ok(view.includes("const candidates=live.stores.filter(s=>storeModeEnabled(s,'delivery')||storeModeEnabled(s,'pickup'))"));
+assert.ok(view.includes("const eligibleFor=")&&view.includes("=>storeCheck.agents[s.id]===true&&storeModeEnabled"));
+assert.ok(view.includes("const showDeliveryEditor=deliveryEditorOpened||attentionReady&&availableDelivery"));
+assert.ok(view.includes("{availablePickup&&<button")&&view.includes("className={locating?\"b3-location-searching\":undefined}"));
+assert.ok(view.includes("gpsPoint&&!activeQuote&&attentionReady&&availableDelivery"));
+console.log('PASS: agent-first service availability, stable editor, conditional pickup and amber loading');

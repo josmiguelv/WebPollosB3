@@ -176,11 +176,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
       try{
         const live=await loadMobileConfig(controller.signal);
         if(live.revision!==data?.revision)throw Error('La carta cambió. Recarga la página para revisar tu pedido.');
-        const candidates=live.stores.filter(s=>storeModeEnabled(s,mode)&&storeCanReceive(s)&&
-          (mode!=='delivery'||s.consultOrderAvailability===true)&&(schedule!=='later'||s.reservationEnabled===true));
+        // Query agents for published service stores first, regardless of reception hours.
+        // Both modalities use the same store-level agent result; commercial restrictions follow.
+        const candidates=live.stores.filter(s=>storeModeEnabled(s,'delivery')||storeModeEnabled(s,'pickup'));
         const entries=await Promise.all(candidates.map(async s=>{
-          try{return [s.id,await checkStoreAgent(s.id,controller.signal)] as const;}
-          catch{return [s.id,false] as const;}
+          return [s.id,await checkStoreAgent(s.id,controller.signal,true)] as const;
         }));
         if(active)setStoreCheck({loading:false,stores:live.stores,agents:Object.fromEntries(entries),message:''});
       }catch(e){if(active)setStoreCheck(old=>({...old,loading:false,agents:{},message:e instanceof Error&&e.message.startsWith('La carta cambió')?e.message:'No pudimos consultar la disponibilidad. Intenta nuevamente.'}));}
@@ -190,16 +190,23 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     const timer=window.setInterval(()=>void refresh(),30000);
     return ()=>{active=false;controller.abort();window.clearInterval(timer);};
   },[step,mode,schedule,data?.revision]);
-  const eligible=(s:B3Store)=>storeModeEnabled(s,mode)&&storeCanReceive(s)&&
-    (mode!=='delivery'||s.consultOrderAvailability===true)&&storeCheck.agents[s.id]===true&&
+  const eligibleFor=(s:B3Store,choice:'delivery'|'pickup')=>storeCheck.agents[s.id]===true&&storeModeEnabled(s,choice)&&storeCanReceive(s)&&
+    (choice!=='delivery'||s.consultOrderAvailability===true)&&
     (schedule!=='later'||s.reservationEnabled===true&&(!date||!time||canReserveAt(s,date,time)));
+  const eligible=(s:B3Store)=>eligibleFor(s,mode);
+  const agentAvailable=!storeCheck.message&&storeCheck.stores.some(s=>storeModeEnabled(s,mode)&&storeCheck.agents[s.id]===true);
+  const availablePickup=!storeCheck.loading&&!storeCheck.message&&storeCheck.stores.some(s=>eligibleFor(s,'pickup'));
+  const serviceNotice=storeCheck.loading?'Consultando atención…':storeCheck.message?'No pudimos consultar la atención.':!agentAvailable?'Por ahora no podemos atender pedidos.':'Modalidad u horario no disponible.';
+  const attentionReady=!storeCheck.loading&&!storeCheck.message&&agentAvailable;
   const stores=storeCheck.stores.filter(s=>storeModeEnabled(s,'pickup'));
   const store=stores.find(s=>s.id===storeId&&eligible(s));
   const availableDelivery=!storeCheck.message&&storeCheck.stores.some(eligible);
+  const [deliveryEditorOpened,setDeliveryEditorOpened]=useState(false);
+  useEffect(()=>{if(step==='delivery'&&mode==='delivery'&&attentionReady&&availableDelivery)setDeliveryEditorOpened(true);},[step,mode,attentionReady,availableDelivery]);
+  const showDeliveryEditor=deliveryEditorOpened||attentionReady&&availableDelivery;
   const validSchedule=schedule==='now'||(Number.isFinite(reservationTime(date,time))&&reservationTime(date,time)>Date.now());
-  const storeStatus=(s:B3Store)=>!storeCanReceive(s)?'Cerrado':
-    schedule==='later'&&s.reservationEnabled!==true?'Sin pedidos programados':
-    storeCheck.loading?'Consultando disponibilidad…':!storeCheck.agents[s.id]?'No disponible':
+  const storeStatus=(s:B3Store)=>storeCheck.loading?'Consultando atención…':!storeCheck.agents[s.id]?'No disponible':
+    !storeCanReceive(s)?'Cerrado':schedule==='later'&&s.reservationEnabled!==true?'Sin pedidos programados':
     schedule==='later'&&date&&time&&!canReserveAt(s,date,time)?'Horario no disponible':
     storeReceptionPhase(s)==='EARLY'?'Atención anticipada':'Disponible';
   const fingerprint=JSON.stringify({
@@ -364,7 +371,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
     setGpsPoint({latitude:p.latitude,longitude:p.longitude,accuracy:null});setAddress(p.address||'');setDistrict(p.district||'');setResolvedFields({address:!!p.address.trim(),district:!!p.district.trim()});
   },reverseKey,biasStore?{latitude:biasStore.latitude!,longitude:biasStore.longitude!}:undefined);
   const locate=()=>{
-    if(mode!=='delivery')return;
+    if(mode!=='delivery'||!attentionReady||!availableDelivery)return;
     if(!navigator.geolocation){setGpsError('No podemos obtener tu ubicación desde este navegador.');return;}
     search.reset();setDeliveryError('');
     const generation=++locationGeneration.current;
@@ -626,10 +633,11 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               </>}
             </div>
             {mode==='delivery'?<div className="b3-ci-buyflow-fields" key="delivery-address-form">
+              {showDeliveryEditor&&<>
               <div style={{display:'grid',gap:8,padding:12,borderRadius:12,border:'1px solid '+(gpsPoint?'#38794e':'#ef3020'),background:gpsPoint?'#14221a':'#211716'}}>
                 <div style={{display:'flex',gap:8,alignItems:'center'}}>{gpsPoint?<CheckCircle2 size={20} color="#4ade80"/>:<MapPin size={20} color="#ff4938"/>}<strong>{coords?'Dirección confirmada':gpsPoint?'Ubicación encontrada':'¿Dónde entregamos tu pedido?'}</strong></div>
                 {!gpsPoint&&<small>Usa tu ubicación o escribe tu dirección.</small>}
-                <button type="button" onClick={locate} disabled={locating} style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8,minHeight:44,borderRadius:10,background:gpsPoint?'transparent':'#e92314',color:'#fff',border:'1px solid '+(gpsPoint?'#38794e':'#e92314'),fontWeight:700}}>
+                <button type="button" onClick={locate} disabled={locating||!attentionReady||!availableDelivery} aria-busy={locating} className={locating?"b3-location-searching":undefined} style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8,minHeight:44,borderRadius:10,background:locating?'#b45309':gpsPoint?'transparent':'#e92314',color:'#fff',border:'1px solid '+(locating?'#fbbf24':gpsPoint?'#38794e':'#e92314'),fontWeight:700}}>
                   {locating?<span className="b3-ci-wait-spinner" aria-hidden="true"/>:<LocateFixed size={18}/>}
                   {locating?'Buscando tu dirección…':gpsPoint?'Actualizar ubicación':'Usar mi ubicación actual'}
                 </button>
@@ -645,7 +653,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               <label>Dirección *<input autoComplete="street-address" readOnly={addressLocked} aria-readonly={addressLocked} className={addressLocked?"b3-location-locked":undefined} value={address} aria-invalid={deliveryAttempted&&address.trim().length<6}
                 onChange={e=>{if(addressLocked)return;locationGeneration.current++;setLocating(false);setAddress(e.target.value);setCoords(null);setValidatedKey('');setDeliveryError('');if(search.searchEnabled&&(!gpsPoint||gpsPoint.accuracy===null)){setGpsPoint(null);search.edit();}}} placeholder="Calle, avenida y número en Santa Anita"/>
                 
-                {search.loading&&<small role="status">Buscando dirección…</small>}
+                {search.loading&&<small role="status" className="b3-address-search-status"><span className="b3-ci-wait-spinner" aria-hidden="true"/> Buscando dirección…</small>}
                 {search.error&&<small role="status">{search.error}</small>}
                 {search.suggestions.length>0&&<div style={{display:'grid',gap:6}}>{search.suggestions.map(s=><button type="button" key={s.id} onClick={()=>void search.select(s.id)} style={{textAlign:'left',padding:12,border:'1px solid #555',borderRadius:8,background:'#242424',color:'#fff'}}>{s.text}</button>)}<small>Direcciones por <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></small></div>}
                 {deliveryAttempted&&address.trim().length<6&&<small role="alert" style={{color:'#ff4938'}}>Completa la calle y número de entrega.</small>}</label>
@@ -657,16 +665,17 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
               {deliveryError&&<div ref={deliveryErrorRef} role="alert" className="b3-ci-buyflow-error" style={{display:'grid',gap:10,padding:14,border:'1px solid #ef3020',borderRadius:12,background:'#211716'}}>
                 {/fuera de nuestra zona de delivery/i.test(deliveryError)?<><strong>Estás fuera de nuestra zona de delivery</strong><p style={{margin:0}}>Elige otra dirección o recoge tu pedido.</p><button type="button" onClick={()=>{locationGeneration.current++;search.reset();setLocating(false);setGpsPoint(null);setCoords(null);setValidatedKey('');setGpsError('');setDeliveryError('');setAddress('');setDistrict('');}} style={{minHeight:44,borderRadius:10,background:'#e92314',color:'#fff',border:0}}>Cambiar ubicación</button><button type="button" onClick={()=>{locationGeneration.current++;search.reset();setLocating(false);setGpsPoint(null);setCoords(null);setValidatedKey('');setDeliveryError('');setGpsError('');setMode('pickup');}} style={{minHeight:44,borderRadius:10,background:'transparent',color:'#fff',border:'1px solid #777'}}>Recojo en tienda</button></>:<><strong>No se pudo confirmar la dirección</strong><p style={{margin:0}}>{deliveryError}</p></>}
               </div>}
-              {gpsPoint&&!activeQuote&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating||busy||search.loading||storeCheck.loading||!availableDelivery} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}} >{busy?'Calculando delivery…':'Confirmar dirección'}</button>}
+              {gpsPoint&&!activeQuote&&attentionReady&&availableDelivery&&<button type="button" className="b3-ci-buyflow-clear" onClick={confirmDeliveryLocation} disabled={locating||busy||search.loading||storeCheck.loading||!availableDelivery} style={{border:'1px solid #e92314',background:'#e92314',borderRadius:10,minHeight:44,color:'#fff',fontWeight:700}} >{busy?'Calculando delivery…':'Confirmar dirección'}</button>}
+              </>}
               <div aria-live="polite" style={{minHeight:24}}>
-                {storeCheck.loading?<small>Consultando disponibilidad…</small>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:!availableDelivery?<div role="status" style={{display:'grid',gap:12,padding:16,border:'1px solid #ef3020',borderRadius:14,background:'#211716'}}>
+                {storeCheck.loading?<small>Consultando atención…</small>:!availableDelivery?<div role="status" style={{display:'grid',gap:12,padding:16,border:'1px solid #ef3020',borderRadius:14,background:'#211716'}}>
               <strong style={{display:'flex',alignItems:'center',gap:10}}><Truck size={24} color="#ff4938"/> Delivery no disponible</strong>
-              <p style={{margin:0}}>Por ahora puedes recoger tu pedido en el local.</p>
-              <button type="button" onClick={()=>{locationGeneration.current++;setLocating(false);setGpsPoint(null);setCoords(null);setGpsError('');setError('');setMode('pickup');}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,minHeight:48,borderRadius:10,background:'#e92314',color:'#fff',border:0,fontWeight:700}}><Store size={20}/> Cambiar a recojo</button>
+              <p style={{margin:0}}>{serviceNotice}</p>
+              {availablePickup&&<button type="button" onClick={()=>{locationGeneration.current++;setLocating(false);setGpsPoint(null);setCoords(null);setGpsError('');setError('');setMode('pickup');}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,minHeight:48,borderRadius:10,background:'#e92314',color:'#fff',border:0,fontWeight:700}}><Store size={20}/> Cambiar a recojo</button>}
             </div>:null}
               </div>
             </div>:<div className="b3-ci-buyflow-fields">
-              {storeCheck.loading?<small role="status">Consultando disponibilidad…</small>:storeCheck.message?<p role="alert">{storeCheck.message}</p>:null}
+              {storeCheck.loading?<small role="status">Consultando atención…</small>:!attentionReady?<p role="status">{serviceNotice}</p>:null}
               <label>Local de recojo<select value={storeId} onChange={e=>setStoreId(e.target.value)}>
                 <option value="">Selecciona un local</option>
                 {stores.map(s=><option key={s.id} value={s.id} disabled={storeCheck.loading||!!storeCheck.message||!eligible(s)}>{s.name} — {storeStatus(s)}</option>)}
@@ -922,7 +931,7 @@ export function CartaCompra({cart,total,data,delivery,demo,setQty,setDelivery,on
           <ArrowRight size={18}/>
         </button>}
       {step==='payment'&&busy&&submitPhase&&<small role="status">{submitPhase}</small>}
-      <small>El pedido y el pago requieren confirmación de Pollos B3.</small>
+      {step==='payment'&&<small>El pedido y el pago requieren confirmación de Pollos B3.</small>}
     </footer>
     {chatOpen&&canChat&&<div className="b3-ci-chat-modal" role="presentation">
       <button type="button" className="b3-ci-chat-backdrop" aria-label="Cerrar conversación"
