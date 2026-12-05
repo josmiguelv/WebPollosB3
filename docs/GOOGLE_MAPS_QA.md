@@ -18,3 +18,6 @@ Initial store availability still gates checkout. Periodic 30-second checks no lo
 
 ## QA marker
 Maps Embed place mode uses a locally encoded full 11-digit Plus Code from the selected coordinates, with the same center and zoom. No Places request or extra credential. The code identifies a cell of roughly 3–4 m near Lima; actual accuracy depends on GPS/provider and Google's rendering. Delivery calculations retain original coordinates. Verify the pin visually on both manual and GPS selection.
+
+## QA address lock
+During GPS lookup both address and district are read-only. Resolved fields stay read-only after GPS or suggestion selection; missing or incomplete fields remain editable after lookup to avoid blocking a customer when reverse geocoding lacks data. Reference always editable, including door number. Changing address cancels the pending location lookup and clears point and quote fingerprint. No change to tariff, coverage, map or order contracts. Validate on mobile before promotion.

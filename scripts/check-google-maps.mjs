@@ -52,3 +52,7 @@ assert.equal(deliveryPlusCode(0,180),deliveryPlusCode(0,-180));
 assert.throws(()=>deliveryPlusCode(NaN,0));
 assert.ok(view.includes("encodeURIComponent(deliveryPlusCode(gpsPoint.latitude,gpsPoint.longitude))"));
 console.log('PASS: local Plus Code and map marker URL');
+
+assert.ok(view.includes('readOnly={addressLocked}')&&view.includes('readOnly={districtLocked}')&&view.includes('if(addressLocked)return')&&view.includes('if(districtLocked)return'));
+assert.ok(view.includes('setResolvedFields({address:false,district:false})')&&view.includes('Añade el número de puerta en Referencia.'));
+assert.ok(view.includes('setGpsPoint(null);setCoords(null);setValidatedKey(\'\');setGpsError(\'\');setDeliveryError(\'\');setAddress(\'\');setDistrict(\'\')'));
